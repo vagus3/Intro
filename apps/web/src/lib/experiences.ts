@@ -1,4 +1,4 @@
-import { empty, parseProfile, type Profile } from "./resume";
+import { empty, parseProfile, type Profile } from "./resume.ts";
 
 export type EntryKind = "career" | "project";
 export type EntryLink = {id:string; url:string};

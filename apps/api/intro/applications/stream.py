@@ -13,12 +13,10 @@ from __future__ import annotations
 
 import json
 import logging
-import time
 from uuid import UUID
 
 from asgiref.sync import sync_to_async
 from django.conf import settings
-from django.core.cache import cache
 from django.db import transaction
 from django.http import JsonResponse, StreamingHttpResponse
 from django.views.decorators.http import require_POST
@@ -34,6 +32,7 @@ from intro.ai.pipeline import (
 )
 from intro.ai.prompts import strip_citations
 from intro.ai.providers import get_provider
+from intro.ai.quota import allow_ai
 from intro.audit.service import record
 from intro.security.rls import owner_scope
 from intro.vault.models import Experience, Profile
@@ -46,17 +45,6 @@ MAX_EXPERIENCES = 6
 
 def sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
-
-
-async def _allow(user_id: UUID) -> bool:
-    window = 3600
-    key = f"rl:ai:{user_id}:{int(time.time() // window)}"
-    if await cache.aadd(key, 1, timeout=window):
-        return True
-    try:
-        return await cache.aincr(key) <= settings.INTRO_AI_RATE_LIMIT_PER_HOUR
-    except ValueError:
-        return True
 
 
 def _load_context(user, answer_id: UUID, experience_ids: list[UUID], tone: str) -> GenerationContext:
@@ -109,7 +97,7 @@ async def generate_answer_stream(request, answer_id: UUID):
     user = await request.auser()
     if not user.is_authenticated:
         return JsonResponse({"detail": "로그인이 필요합니다."}, status=401)
-    if not await _allow(user.pk):
+    if not await allow_ai(user.pk):
         return JsonResponse({"detail": "생성 요청이 너무 많습니다. 잠시 후 다시 시도하세요."}, status=429)
     try:
         body = json.loads(request.body or b"{}")

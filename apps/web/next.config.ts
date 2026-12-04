@@ -63,7 +63,7 @@ const nextConfig: NextConfig = {
           const samplePolicy = csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
           return [
             { source: "/(.*)", headers: securityHeaders },
-            ...["sample-career", "sample-essay"].map(name => ({
+            ...["sample-career", "sample-essay", "sample-ja"].map(name => ({
               source: "/bridge/" + name + ".html",
               headers: [{ key: "Content-Security-Policy", value: samplePolicy }],
             })),
