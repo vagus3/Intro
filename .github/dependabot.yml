@@ -13,3 +13,10 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+  # Dockerfile의 기반 이미지(node, python, rust, uv)와 compose의 postgres·redis
+  - package-ecosystem: docker
+    directories: [/apps/api, /apps/web]
+    schedule: { interval: weekly }
+  - package-ecosystem: docker-compose
+    directory: /infra
+    schedule: { interval: weekly }

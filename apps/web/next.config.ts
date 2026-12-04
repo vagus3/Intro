@@ -7,6 +7,8 @@ const httpsOnly = process.env.HTTPS_ONLY === "1";
 const API_ORIGIN = process.env.API_ORIGIN ?? "http://localhost:8000";
 // 정적 미리보기(STATIC_EXPORT=1): 서버 없이 화면만 보여 주는 빌드. API 연결·보안 헤더는 빠진다.
 const staticExport = process.env.STATIC_EXPORT === "1";
+// Docker 이미지 빌드(apps/web/Dockerfile): 실행에 필요한 파일만 .next/standalone으로 모은다.
+const standalone = process.env.NEXT_STANDALONE === "1";
 
 /**
  * 콘텐츠 보안 정책.
@@ -41,6 +43,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   ...(staticExport ? { output: "export" as const, trailingSlash: true, images: { unoptimized: true } } : {}),
+  ...(standalone && !staticExport ? { output: "standalone" as const } : {}),
   // 정적 내보내기는 Cache Components와 함께 쓸 수 없어 미리보기 빌드에서만 끈다.
   cacheComponents: !staticExport,
   partialPrefetching: !staticExport,

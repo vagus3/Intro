@@ -74,6 +74,23 @@ cd apps/web && npm test && npm run lint && npm run build
 
 > CI(Rust·API·Web 검사)는 `.github/workflows/ci.yml`에서 push와 PR마다 실행됩니다.
 
+### 4) Docker로 전체 실행 · 버전 배포
+
+```bash
+cp infra/.env.example infra/.env        # INTRO_LOCAL_KEK 채우기: (cd apps/api && uv run python manage.py genkek)
+docker compose -f infra/docker-compose.yml --profile app up -d --build
+# → http://localhost:3000  (migrate가 먼저 한 번 돌고, api가 healthy가 되면 web이 뜸)
+```
+
+- 이미지: `apps/api/Dockerfile`(Rust 엔진 wheel + Django/Granian, `/healthz` 헬스체크), `apps/web/Dockerfile`(Next.js standalone).
+- 웹의 API 주소(`API_ORIGIN`)는 **빌드할 때** 정해집니다. 기본값은 compose 서비스 이름 `http://api:8000`이고, 다른 환경은 `--build-arg API_ORIGIN=...`로 빌드하세요.
+- compose의 `--profile app`은 운영 이미지(DEBUG 꺼짐)를 HTTP로 띄웁니다. 보안 쿠키가 붙으므로 Chrome·Firefox의 `localhost`에서는 동작하지만, 패스키는 HTTPS나 `DJANGO_DEBUG=1`에서 확인하세요.
+- `.github/workflows/docker.yml`
+  - PR: 두 이미지가 빌드되는지만 확인
+  - `main` push: `ghcr.io/vagus3/intro-api:edge`, `intro-web:edge`
+  - 버전 태그: `apps/web/package.json`과 `apps/api/pyproject.toml`의 version을 올리고 커밋한 뒤 `git tag v0.2.0 && git push --tags` → `0.2.0`·`0.2`·`latest` (amd64 + arm64). 태그와 두 파일의 버전이 다르면 실패합니다.
+- 올라간 이미지로 띄우기: `infra/.env`에 `INTRO_API_IMAGE`, `INTRO_WEB_IMAGE`를 지정하고 `up -d`(빌드 생략). 이전 버전으로 되돌릴 때도 태그만 바꾸면 됩니다.
+
 ## 이번 작업에서 확인한 것
 
 | 항목 | 결과 |

@@ -1,5 +1,8 @@
-# 로컬 개발용 인프라. 실행: docker compose -f infra/docker-compose.yml up -d
-# 운영 비밀번호가 아닙니다. 공개 서버에 이 설정 그대로 띄우지 마세요.
+# 로컬 실행용 구성. 운영 비밀번호가 아닙니다. 공개 서버에 이 설정 그대로 띄우지 마세요.
+#
+#   DB만(개발 서버는 호스트에서 실행):  docker compose -f infra/docker-compose.yml up -d
+#   전체(웹+API+DB, 운영 이미지로):     docker compose -f infra/docker-compose.yml --profile app up -d --build
+#     → http://localhost:3000. 먼저 infra/.env.example을 infra/.env로 복사하고 INTRO_LOCAL_KEK를 채우세요.
 name: intro
 services:
   postgres:
@@ -22,6 +25,63 @@ services:
     image: redis:7-alpine
     ports:
       - "127.0.0.1:6379:6379"
+
+  # ---- 아래는 --profile app 일 때만 ----
+
+  # 스키마 변경은 앱 기동 전에 한 번만 실행(여러 API 컨테이너가 동시에 migrate하지 않도록 분리)
+  migrate:
+    profiles: [app]
+    image: ${INTRO_API_IMAGE:-intro-api:local}
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    env_file: [{ path: .env, required: false }]
+    environment: &api-env
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-compose-local-only-change-me}
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,api
+      DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:3000
+      # 로컬은 HTTP라 HTTPS 강제를 끈다(운영에서는 지우세요)
+      DJANGO_SECURE_SSL_REDIRECT: "0"
+      FRONTEND_URL: http://localhost:3000
+      POSTGRES_DB: intro
+      POSTGRES_USER: intro_app
+      POSTGRES_PASSWORD: intro_dev_pw
+      POSTGRES_HOST: postgres
+      POSTGRES_SSLMODE: disable
+      INTRO_KEY_PROVIDER: local
+      # infra/.env에서 읽는다(README의 Docker 절 참고)
+      INTRO_LOCAL_KEK: ${INTRO_LOCAL_KEK:-}
+      INTRO_LLM_PROVIDER: ${INTRO_LLM_PROVIDER:-fake}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    profiles: [app]
+    image: ${INTRO_API_IMAGE:-intro-api:local}
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    env_file: [{ path: .env, required: false }]
+    environment: *api-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    # 외부에 열지 않는다. 브라우저는 웹(3000)을 거쳐서만 API에 닿는다(BFF).
+    expose: ["8000"]
+
+  web:
+    profiles: [app]
+    image: ${INTRO_WEB_IMAGE:-intro-web:local}
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        API_ORIGIN: http://api:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api: { condition: service_healthy }
 
 volumes:
   pgdata: {}
