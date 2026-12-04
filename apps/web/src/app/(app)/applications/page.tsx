@@ -1,14 +1,17 @@
+import clsx from "clsx";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ManuscriptMeter } from "@/components/manuscript-meter";
 import { Chip, DDay, LinkButton, PageHeader } from "@/components/ui";
+import { answerProgress } from "@/lib/answer-progress";
 import { postings, recentResults, SOURCE_LABEL } from "@/lib/mock-data";
 import { count, evaluate } from "@/lib/text-rules";
 
 export const metadata: Metadata = { title: "지원서" };
 
 const STATUS_LABEL = { draft: "작성 중", ready: "제출 준비", submitted: "제출 완료", passed: "서류 합격" } as const;
+// 버튼 이름은 눌렀을 때 할 일로: 쓰는 중이면 이어 쓰기, 다 썼으면 검토, 낸 뒤에는 보기만
+const ACTION_LABEL = { draft: "이어 쓰기", ready: "검토하기", submitted: "답변 보기", passed: "답변 보기" } as const;
 
 export default function ApplicationsPage() {
   const sorted = [...postings].sort((a, b) => a.dday - b.dday);
@@ -27,7 +30,7 @@ export default function ApplicationsPage() {
             <tr>
               <th scope="col" className="px-5 py-3 font-medium">마감</th>
               <th scope="col" className="px-5 py-3 font-medium">회사·직무</th>
-              <th scope="col" className="px-5 py-3 font-medium">문항별 분량</th>
+              <th scope="col" className="px-5 py-3 font-medium">문항</th>
               <th scope="col" className="px-5 py-3 font-medium">상태</th>
               <th scope="col" className="px-5 py-3"><span className="sr-only">작업</span></th>
             </tr>
@@ -49,23 +52,30 @@ export default function ApplicationsPage() {
                   </div>
                 </td>
                 <td className="px-5 py-4">
-                  <ul className="flex flex-col gap-2">
+                  <ol className="flex flex-col gap-2">
                     {p.questions.map((q, i) => {
-                      const s = evaluate(count(q.body, q.rule), q.limit);
+                      const progress = answerProgress(evaluate(count(q.body, q.rule), q.limit), q.limit.basis);
                       return (
-                        <li key={q.id} className="flex items-center gap-3">
-                          <span className="w-12 shrink-0 text-2xs text-ink-soft">문항 {i + 1}</span>
-                          <ManuscriptMeter used={s.used} max={q.limit.max} basis={q.limit.basis} columns={50} cellSize={5} showLegend={false} />
+                        <li key={q.id} className="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-x-2.5">
+                          <span className="text-2xs tabular-nums text-ink-faint" aria-hidden="true">{i + 1}</span>
+                          <span className="text-ink" title={q.prompt} lang={p.source === "mynavi" ? "ja" : undefined}>
+                            {q.short}
+                          </span>
+                          <span className={clsx("whitespace-nowrap text-2xs", progress.tone === "over" ? "font-medium text-over" : "text-ink-soft")}>
+                            {progress.label}
+                          </span>
                         </li>
                       );
                     })}
-                  </ul>
+                  </ol>
                 </td>
                 <td className="px-5 py-4">
                   <Chip tone={p.status === "ready" ? "grid" : "plain"}>{STATUS_LABEL[p.status]}</Chip>
                 </td>
                 <td className="px-5 py-4 text-right">
-                  <LinkButton href={`/applications/${p.id}`}>열기</LinkButton>
+                  <LinkButton href={`/applications/${p.id}`} aria-label={`${p.company} 지원서 ${ACTION_LABEL[p.status]}`}>
+                    {ACTION_LABEL[p.status]}
+                  </LinkButton>
                 </td>
               </tr>
             ))}
