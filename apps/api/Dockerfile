@@ -13,7 +13,7 @@ RUN maturin build --release -m crates/textrules-py/Cargo.toml -o /wheels
 # 2단계: 런타임
 FROM ghcr.io/astral-sh/uv:0.11 AS uv
 
-FROM python:3.13-slim-bookworm
+FROM python:3.15-slim-bookworm
 ARG VERSION=dev
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="intro-api" \
