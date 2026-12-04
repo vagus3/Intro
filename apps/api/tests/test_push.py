@@ -11,9 +11,20 @@ from pywebpush import WebPushException
 from intro.applications.stream import GENERATION_DONE
 from intro.notify.models import PushSubscription
 from intro.notify.push import is_allowed_endpoint, send_to_owner
+from intro.security.rls import owner_scope
 
 FCM = "https://fcm.googleapis.com/fcm/send/abc123"
 KEYS = {"p256dh": "BPubKeyForTest", "auth": "authSecretForTest"}
+
+
+def add_device(owner, endpoint=FCM):
+    with owner_scope(owner.pk):  # PostgreSQL에서는 RLS 때문에 소유자 컨텍스트 안에서만 쓸 수 있다
+        return PushSubscription.objects.create(owner=owner, endpoint=endpoint, **KEYS)
+
+
+def endpoints_of(owner) -> list[str]:
+    with owner_scope(owner.pk):
+        return list(PushSubscription.objects.filter(owner=owner).values_list("endpoint", flat=True))
 
 
 @pytest.fixture
@@ -57,14 +68,14 @@ def test_subscribe_stores_one_row_per_device(user, client_for, vapid):
     body = json.dumps({"endpoint": FCM, "keys": KEYS})
     assert c.post("/api/v1/push/subscriptions", body, content_type="application/json").status_code == 201
     assert c.post("/api/v1/push/subscriptions", body, content_type="application/json").status_code == 201
-    assert PushSubscription.objects.filter(owner=user, endpoint=FCM).count() == 1
+    assert endpoints_of(user) == [FCM]
 
 
 def test_subscribe_rejects_unknown_endpoint(user, client_for, vapid):
     body = json.dumps({"endpoint": "https://169.254.169.254/x", "keys": KEYS})
     res = client_for(user).post("/api/v1/push/subscriptions", body, content_type="application/json")
     assert res.status_code == 422
-    assert not PushSubscription.objects.exists()
+    assert endpoints_of(user) == []
 
 
 def test_subscribe_requires_login(client, vapid, db):
@@ -74,19 +85,19 @@ def test_subscribe_requires_login(client, vapid, db):
 
 
 def test_unsubscribe_removes_only_own_device(user, other_user, client_for, vapid):
-    PushSubscription.objects.create(owner=user, endpoint=FCM, **KEYS)
-    PushSubscription.objects.create(owner=other_user, endpoint=FCM, **KEYS)
+    add_device(user)
+    add_device(other_user)
     res = client_for(user).post(
         "/api/v1/push/unsubscribe", json.dumps({"endpoint": FCM}), content_type="application/json"
     )
     assert res.status_code == 204
-    assert not PushSubscription.objects.filter(owner=user).exists()
-    assert PushSubscription.objects.filter(owner=other_user).exists()
+    assert endpoints_of(user) == []
+    assert endpoints_of(other_user) == [FCM]
 
 
 def test_send_reaches_every_device_and_drops_expired_ones(user, vapid):
-    PushSubscription.objects.create(owner=user, endpoint=FCM, **KEYS)
-    PushSubscription.objects.create(owner=user, endpoint="https://web.push.apple.com/gone", **KEYS)
+    add_device(user)
+    add_device(user, "https://web.push.apple.com/gone")
 
     def fake_webpush(subscription_info, data, **kwargs):
         if "gone" in subscription_info["endpoint"]:
@@ -101,11 +112,11 @@ def test_send_reaches_every_device_and_drops_expired_ones(user, vapid):
     assert sender.call_count == 2
     payload = json.loads(sender.call_args_list[0].kwargs["data"])
     assert payload == GENERATION_DONE  # 작성 내용이 아닌 안내 문구만 나간다
-    assert list(PushSubscription.objects.filter(owner=user).values_list("endpoint", flat=True)) == [FCM]
+    assert endpoints_of(user) == [FCM]
 
 
 def test_send_is_skipped_without_keys(user):
-    PushSubscription.objects.create(owner=user, endpoint=FCM, **KEYS)
+    add_device(user)
     with (
         override_settings(VAPID_PUBLIC_KEY=None, VAPID_PRIVATE_KEY=None),
         mock.patch("intro.notify.push.webpush") as sender,
