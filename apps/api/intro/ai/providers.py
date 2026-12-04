@@ -24,12 +24,21 @@ from django.core.exceptions import ImproperlyConfigured
 class LLMProvider(Protocol):
     name: str
 
-    def stream(self, *, system: str, user: str, max_tokens: int = 1500) -> AsyncIterator[str]: ...
+    def stream(
+        self, *, system: str, user: str, max_tokens: int = 1500, temperature: float = 0.7
+    ) -> AsyncIterator[str]: ...
 
 
-async def complete(provider: LLMProvider, *, system: str, user: str, max_tokens: int = 1500) -> str:
+async def complete(
+    provider: LLMProvider, *, system: str, user: str, max_tokens: int = 1500, temperature: float = 0.7
+) -> str:
     return "".join(
-        [chunk async for chunk in provider.stream(system=system, user=user, max_tokens=max_tokens)]
+        [
+            chunk
+            async for chunk in provider.stream(
+                system=system, user=user, max_tokens=max_tokens, temperature=temperature
+            )
+        ]
     )
 
 
@@ -40,11 +49,15 @@ class FakeProvider:
     _EXPERIENCE = re.compile(r'<experience id="(E\d+)" title="([^"]*)">')
     _TARGET = re.compile(r"<target>(\d+)</target>")
     _TEXT = re.compile(r"<text>(.*)</text>", re.S)
+    _ITEM = re.compile(r'<item id="(t\d+)"[^>]*>(.*?)</item>', re.S)
 
     def __init__(self) -> None:
         self.requests: list[dict[str, str]] = []
 
     def _compose(self, user: str) -> str:
+        if "<items>" in user:  # 이력서 번역 요청: 원문 앞에 표시만 붙여 그대로 돌려준다(자리표시자 유지)
+            items = self._ITEM.findall(user)
+            return "\n".join(f'<item id="{ref}">［テスト訳］{text.strip()}</item>' for ref, text in items)
         target = self._TARGET.search(user)
         if target:  # 분량 줄이기 요청
             text = self._TEXT.search(user)
@@ -71,8 +84,10 @@ class FakeProvider:
         lines.append("입사 후에도 같은 방식으로 사용자의 불편을 데이터로 확인하며 개선하겠습니다.")
         return " ".join(lines)
 
-    async def stream(self, *, system: str, user: str, max_tokens: int = 1500) -> AsyncIterator[str]:
-        self.requests.append({"system": system, "user": user})
+    async def stream(
+        self, *, system: str, user: str, max_tokens: int = 1500, temperature: float = 0.7
+    ) -> AsyncIterator[str]:
+        self.requests.append({"system": system, "user": user, "max_tokens": max_tokens})
         text = self._compose(user)
         for i in range(0, len(text), 12):
             await asyncio.sleep(0)
@@ -97,7 +112,9 @@ class OpenAICompatibleProvider:
         self.timeout = timeout
         self._transport = transport
 
-    async def stream(self, *, system: str, user: str, max_tokens: int = 1500) -> AsyncIterator[str]:
+    async def stream(
+        self, *, system: str, user: str, max_tokens: int = 1500, temperature: float = 0.7
+    ) -> AsyncIterator[str]:
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
@@ -105,7 +122,7 @@ class OpenAICompatibleProvider:
             "model": self.model,
             "stream": True,
             "max_tokens": max_tokens,
-            "temperature": 0.7,
+            "temperature": temperature,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},

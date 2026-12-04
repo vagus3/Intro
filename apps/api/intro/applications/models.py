@@ -15,8 +15,14 @@ class JobPosting(OwnedModel):
         SARAMIN = "saramin", "사람인"
         JOBKOREA = "jobkorea", "잡코리아"
         WANTED = "wanted", "원티드"
+        INCRUIT = "incruit", "인크루트"
         COMPANY = "company", "기업 채용 페이지"
+        # 일본 공고(지원서는 보통 일본어로 작성)
         MYNAVI = "mynavi", "マイナビ"
+        MYNAVI_TENSHOKU = "mynavi-tenshoku", "マイナビ転職"
+        RIKUNABI = "rikunabi", "リクナビ"
+        DODA = "doda", "doda"
+        KOREC = "korec", "KOREC"
         OTHER = "other", "기타"
 
     class Status(models.TextChoices):
