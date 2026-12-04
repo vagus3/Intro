@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     "intro.audit",
     "intro.vault",
     "intro.applications",
+    "intro.notify",
 ]
 
 MIDDLEWARE = [
@@ -275,6 +276,12 @@ INTRO_LLM_BASE_URL = env("INTRO_LLM_BASE_URL")
 INTRO_LLM_API_KEY = env("INTRO_LLM_API_KEY")
 INTRO_LLM_MODEL = env("INTRO_LLM_MODEL")
 INTRO_AI_RATE_LIMIT_PER_HOUR = int(env("INTRO_AI_RATE_LIMIT_PER_HOUR", "30") or 30)
+
+# Web Push(VAPID). 두 키는 `python manage.py vapid`로 만든다. 개인키는 시크릿 매니저에 둔다.
+# 키가 없으면 푸시는 꺼진 상태로 동작하고(설정 API 503), 나머지 기능에는 영향이 없다.
+VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY")
+VAPID_PRIVATE_KEY = env("VAPID_PRIVATE_KEY")
+VAPID_SUBJECT = env("VAPID_SUBJECT", "mailto:no-reply@localhost")
 
 # ---------------------------------------------------------------------------
 # 로깅 — 로그에 개인정보가 남지 않도록 마스킹 필터를 기본 적용
