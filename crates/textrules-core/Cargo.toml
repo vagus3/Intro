@@ -1,0 +1,20 @@
+[package]
+name = "textrules-core"
+description = "자소서 텍스트 규칙 엔진: 글자수·바이트 계산, 정규화, 개인정보(PII) 마스킹"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "textrules_core"
+
+[dependencies]
+serde.workspace = true
+regex.workspace = true
+encoding_rs.workspace = true
+unicode-normalization.workspace = true
+unicode-segmentation.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

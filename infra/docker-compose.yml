@@ -1,0 +1,27 @@
+# 로컬 개발용 인프라. 실행: docker compose -f infra/docker-compose.yml up -d
+# 운영 비밀번호가 아닙니다. 공개 서버에 이 설정 그대로 띄우지 마세요.
+name: intro
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_dev_only
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # 앱 전용 일반 역할(intro_app)과 DB 생성 — superuser로 접속하면 RLS가 무시되므로 반드시 분리
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+
+volumes:
+  pgdata: {}

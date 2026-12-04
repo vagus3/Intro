@@ -1,0 +1,34 @@
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+db.sqlite3
+staticfiles/
+
+# Rust
+target/
+*.whl
+
+# WASM 빌드 결과(npm run build:wasm)
+apps/web/public/wasm/textrules/*
+!apps/web/public/wasm/textrules/.gitkeep
+
+# 비밀값
+.env
+.env.*
+!.env.example
+
+# OS / 에디터
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

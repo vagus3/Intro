@@ -1,0 +1,18 @@
+[build-system]
+requires = ["maturin>=1.9.4,<2"]
+build-backend = "maturin"
+
+[project]
+name = "intro-textrules"
+description = "자소서 텍스트 규칙 엔진(Rust) Python 바인딩"
+requires-python = ">=3.12"
+dynamic = ["version"]
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: Implementation :: CPython",
+]
+
+[tool.maturin]
+# 순수 Rust 확장 모듈(타입 스텁: intro_textrules.pyi).
+# maturin >= 1.9.4가 PYO3_BUILD_EXTENSION_MODULE을 자동으로 설정하므로 extension-module 기능 플래그가 필요 없습니다.
+module-name = "intro_textrules"

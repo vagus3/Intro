@@ -1,0 +1,171 @@
+"""AI 초안 생성 스트림(Server-Sent Events).
+
+POST /api/v1/answers/{answer_id}/generate  body: {"experience_ids": [...], "tone": "..."}
+응답 이벤트: delta(조각) → done(최종 텍스트·분량 상태·근거) | error
+
+- Django 비동기 뷰 + ASGI 서버(granian/uvicorn)에서 동작.
+  Ninja가 아닌 일반 Django 뷰라서 CSRF 미들웨어가 그대로 검사한다.
+- DB 접근은 owner_scope(RLS 컨텍스트) 안에서 sync_to_async로 처리하고, 스트리밍 중에는 DB를 잡지 않는다.
+- 생성 결과는 AnswerVersion(source=ai)으로만 저장한다. 답변 반영은 사용자가 '적용'할 때.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+from uuid import UUID
+
+from asgiref.sync import sync_to_async
+from django.conf import settings
+from django.core.cache import cache
+from django.db import transaction
+from django.http import JsonResponse, StreamingHttpResponse
+from django.views.decorators.http import require_POST
+
+from intro import textrules
+from intro.ai.pipeline import (
+    ExperienceSnippet,
+    GenerationContext,
+    StreamingUnmasker,
+    build_prompt,
+    fit_to_limit,
+    rule_kwargs,
+)
+from intro.ai.prompts import strip_citations
+from intro.ai.providers import get_provider
+from intro.audit.service import record
+from intro.security.rls import owner_scope
+from intro.vault.models import Experience, Profile
+
+from .models import Answer, AnswerVersion
+
+logger = logging.getLogger(__name__)
+MAX_EXPERIENCES = 6
+
+
+def sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+async def _allow(user_id: UUID) -> bool:
+    window = 3600
+    key = f"rl:ai:{user_id}:{int(time.time() // window)}"
+    if await cache.aadd(key, 1, timeout=window):
+        return True
+    try:
+        return await cache.aincr(key) <= settings.INTRO_AI_RATE_LIMIT_PER_HOUR
+    except ValueError:
+        return True
+
+
+def _load_context(user, answer_id: UUID, experience_ids: list[UUID], tone: str) -> GenerationContext:
+    with owner_scope(user.pk):
+        answer = Answer.objects.for_owner(user).select_related("question__posting").get(pk=answer_id)
+        question, posting = answer.question, answer.question.posting
+        experiences = Experience.objects.for_owner(user)
+        if experience_ids:
+            experiences = experiences.filter(pk__in=experience_ids)
+        profile = Profile.objects.for_owner(user).first()
+        snippets = [
+            ExperienceSnippet(ref=f"E{i + 1}", id=e.id, title=e.title, star=e.star)
+            for i, e in enumerate(experiences[:MAX_EXPERIENCES])
+        ]
+        record(
+            "ai.generate",
+            actor=user,
+            subject_id=user.pk,
+            target=answer,
+            meta={"experiences": len(snippets), "provider": settings.INTRO_LLM_PROVIDER},
+        )
+        return GenerationContext(
+            question=question.prompt,
+            limit_max=question.limit_max,
+            limit_basis=question.limit_basis,
+            rule=question.count_rule or {},
+            company=posting.company,
+            role=posting.role,
+            experiences=snippets,
+            user_name=((profile.data or {}).get("name") if profile else None),
+            tone=tone,
+        )
+
+
+def _save_version(user, answer_id: UUID, text: str, cited: list[str], meta: dict) -> AnswerVersion:
+    with owner_scope(user.pk):
+        answer = Answer.objects.for_owner(user).get(pk=answer_id)
+        return AnswerVersion.objects.create(
+            owner=user,
+            answer=answer,
+            source=AnswerVersion.Source.AI,
+            body=text,
+            meta={**meta, "cited_experience_ids": cited},
+        )
+
+
+@transaction.non_atomic_requests  # 비동기 뷰는 ATOMIC_REQUESTS 대상이 아님 → owner_scope로 직접 관리
+@require_POST
+async def generate_answer_stream(request, answer_id: UUID):
+    user = await request.auser()
+    if not user.is_authenticated:
+        return JsonResponse({"detail": "로그인이 필요합니다."}, status=401)
+    if not await _allow(user.pk):
+        return JsonResponse({"detail": "생성 요청이 너무 많습니다. 잠시 후 다시 시도하세요."}, status=429)
+    try:
+        body = json.loads(request.body or b"{}")
+        experience_ids = [UUID(str(x)) for x in body.get("experience_ids", [])][:MAX_EXPERIENCES]
+        tone = str(body.get("tone") or "담백하고 구체적으로, 과장 없이")[:60]
+    except (ValueError, TypeError, AttributeError):
+        return JsonResponse({"detail": "요청 형식이 올바르지 않습니다."}, status=400)
+
+    try:
+        ctx = await sync_to_async(_load_context)(user, answer_id, experience_ids, tone)
+    except Answer.DoesNotExist:
+        return JsonResponse({"detail": "답변을 찾을 수 없습니다."}, status=404)
+
+    provider = get_provider()
+    prepared = build_prompt(ctx)
+
+    async def events():
+        unmasker = StreamingUnmasker(prepared.tokens)
+        parts: list[str] = []
+        try:
+            async for chunk in provider.stream(system=prepared.system, user=prepared.user):
+                parts.append(chunk)
+                ready = unmasker.feed(chunk)
+                if ready:
+                    yield sse("delta", {"text": ready})
+            rest = unmasker.flush()
+            if rest:
+                yield sse("delta", {"text": rest})
+
+            masked, refs = strip_citations("".join(parts))
+            text, status, retries = await fit_to_limit(masked, ctx, provider, prepared.tokens)
+            ref_map = ctx.ref_to_id()
+            cited = [str(ref_map[r]) for r in refs if r in ref_map]
+            counts = textrules.count(text, **rule_kwargs(ctx.rule))
+            version = await sync_to_async(_save_version)(
+                user,
+                answer_id,
+                text,
+                cited,
+                {"provider": provider.name, "retries": retries, "counts": counts},
+            )
+            yield sse(
+                "done",
+                {
+                    "version_id": str(version.id),
+                    "text": text,
+                    "counts": counts,
+                    "status": status,
+                    "cited_experience_ids": cited,
+                },
+            )
+        except Exception:
+            logger.exception("AI 생성 실패 answer=%s", answer_id)
+            yield sse("error", {"detail": "생성 중 오류가 발생했습니다. 다시 시도해 주세요."})
+
+    response = StreamingHttpResponse(events(), content_type="text/event-stream; charset=utf-8")
+    response["Cache-Control"] = "no-cache, no-store"
+    response["X-Accel-Buffering"] = "no"  # 프록시 버퍼링 해제
+    return response

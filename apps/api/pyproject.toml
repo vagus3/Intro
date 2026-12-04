@@ -1,0 +1,54 @@
+[project]
+name = "intro-api"
+version = "0.1.0"
+description = "자소서 멀티 플랫폼 백엔드 (Django + Django Ninja)"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=6.1,<6.2",
+    "django-ninja>=1.8,<2",
+    "django-allauth[headless,mfa,socialaccount]>=65.23,<66",
+    "psycopg[binary]>=3.3,<4",
+    "cryptography>=46",
+    "argon2-cffi>=25.1",
+    "httpx>=0.28",
+    "regex>=2024.11.6",
+]
+
+[project.optional-dependencies]
+# Rust 텍스트 규칙 엔진(crates/textrules-py). 설치하지 않으면 순수 Python 폴백이 동작합니다.
+# 두 구현은 fixtures/textrules-vectors.json으로 결과가 같은지 검증합니다.
+rust = ["intro-textrules"]
+# 운영용 ASGI 서버. granian 역시 Rust로 작성된 Python 앱 서버입니다.
+server = ["granian>=2.8"]
+# 운영 키 관리(AWS KMS)
+aws = ["boto3>=1.35"]
+
+[dependency-groups]
+dev = ["pytest>=8.4", "pytest-django>=4.11", "ruff>=0.14"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+intro-textrules = { path = "../../crates/textrules-py" }
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings_test"
+python_files = ["test_*.py"]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["**/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "DJ", "SIM"]
+ignore = [
+    "S101", # pytest assert
+    "DJ001", # 일부 TextField null 허용은 의도적(암호문 컬럼)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106", "S311"]  # 테스트용 상수 비밀값, 재현 가능한 의사난수

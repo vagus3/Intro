@@ -1,0 +1,15 @@
+import { AppSidebar } from "@/components/app-sidebar";
+
+import { WritingTabs } from "@/components/writing-tabs";
+
+export default function AppLayout({ children }: LayoutProps<"/">) {
+  return (
+    <div className="flex min-h-dvh flex-col lg:flex-row">
+      <AppSidebar />
+      <main id="main" className="min-w-0 flex-1 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
+        <WritingTabs />
+        {children}
+      </main>
+    </div>
+  );
+}

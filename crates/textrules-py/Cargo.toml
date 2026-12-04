@@ -1,0 +1,16 @@
+[package]
+name = "textrules-py"
+description = "textrules-core의 Python 바인딩 (PyO3). Python 모듈 이름: intro_textrules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+# Python에서 `import intro_textrules`로 불러오는 이름과 같아야 합니다.
+name = "intro_textrules"
+crate-type = ["cdylib"]
+
+[dependencies]
+textrules-core.workspace = true
+pyo3.workspace = true

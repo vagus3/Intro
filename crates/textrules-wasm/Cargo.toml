@@ -1,0 +1,19 @@
+[package]
+name = "textrules-wasm"
+description = "textrules-core의 WebAssembly 바인딩 (브라우저 에디터·크롬 확장용)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+textrules-core.workspace = true
+wasm-bindgen.workspace = true
+serde-wasm-bindgen.workspace = true
+serde.workspace = true
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-Oz"]

@@ -1,0 +1,15 @@
+# 보안 업데이트를 자동 PR로 받는다(프레임워크 취약점 대응 속도가 곧 보안 수준).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule: { interval: weekly }
+  - package-ecosystem: uv
+    directory: /apps/api
+    schedule: { interval: weekly }
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

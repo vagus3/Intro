@@ -1,0 +1,18 @@
+# 빌드 컨텍스트는 저장소 루트(docker build -f apps/api/Dockerfile .).
+# 비밀값(.env의 SECRET_KEY·로컬 KEK)과 로컬 산출물이 이미지 층에 들어가지 않게 한다.
+**/.env
+**/.env.*
+!**/.env.example
+.git
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/db.sqlite3
+apps/api/staticfiles
+**/node_modules
+**/.next
+apps/web/out
+target
+**/*.whl

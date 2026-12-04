@@ -1,0 +1,77 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test -p textrules-core
+      - run: cargo check -p textrules-wasm --target wasm32-unknown-unknown
+
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: astral-sh/setup-uv@v7
+      - name: 앱 전용 일반 역할 생성(RLS 검증용)
+        run: psql -h localhost -U postgres -f ../../infra/postgres/init.sql
+        env:
+          PGPASSWORD: postgres
+      - run: uv sync --group dev --extra rust
+      - run: uv run ruff check . && uv run ruff format --check .
+      - name: 테스트(SQLite)
+        run: uv run pytest
+      - name: 테스트(PostgreSQL + RLS)
+        run: uv run pytest
+        env:
+          POSTGRES_DB: intro
+          POSTGRES_USER: intro_app
+          POSTGRES_PASSWORD: intro_dev_pw
+          POSTGRES_HOST: localhost
+          POSTGRES_SSLMODE: disable
+      - run: uv run python manage.py makemigrations --check --dry-run
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings_test
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

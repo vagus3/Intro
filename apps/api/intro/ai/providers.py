@@ -1,0 +1,150 @@
+"""LLM 제공자 추상화.
+
+- FakeProvider: 개발·테스트용. API 키 없이 전체 흐름(스트리밍·분량 맞추기·저장)을 돌려볼 수 있다.
+- OpenAICompatibleProvider: `/chat/completions` 스트리밍 호환 API(OpenAI, Upstage, vLLM, Ollama 등).
+
+제공자 선택 시 확인할 것(docs/01-security.md):
+API 입력을 학습에 쓰지 않는 약관인지, 데이터 보관(로그) 기간, 처리 국가(국외 이전 고지 대상).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+from collections.abc import AsyncIterator
+from functools import lru_cache
+from typing import Protocol
+
+import httpx
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
+
+
+class LLMProvider(Protocol):
+    name: str
+
+    def stream(self, *, system: str, user: str, max_tokens: int = 1500) -> AsyncIterator[str]: ...
+
+
+async def complete(provider: LLMProvider, *, system: str, user: str, max_tokens: int = 1500) -> str:
+    return "".join(
+        [chunk async for chunk in provider.stream(system=system, user=user, max_tokens=max_tokens)]
+    )
+
+
+class FakeProvider:
+    """프롬프트에 들어온 경험 카드만으로 결정적인 초안을 만든다. 마지막 요청을 기록해 테스트에 쓴다."""
+
+    name = "fake"
+    _EXPERIENCE = re.compile(r'<experience id="(E\d+)" title="([^"]*)">')
+    _TARGET = re.compile(r"<target>(\d+)</target>")
+    _TEXT = re.compile(r"<text>(.*)</text>", re.S)
+
+    def __init__(self) -> None:
+        self.requests: list[dict[str, str]] = []
+
+    def _compose(self, user: str) -> str:
+        target = self._TARGET.search(user)
+        if target:  # 분량 줄이기 요청
+            text = self._TEXT.search(user)
+            body = text.group(1).strip() if text else ""
+            limit = int(target.group(1))
+            sentences = re.split(r"(?<=[.!?다요])\s+", body)
+            out = ""
+            for s in sentences:
+                if len(out) + len(s) + 1 > limit:
+                    break
+                out = f"{out} {s}".strip()
+            return out or body[:limit]
+
+        experiences = self._EXPERIENCE.findall(user)
+        subject = "저 {{NAME_1}}은(는)" if "{{NAME_1}}" in user else "저는"
+        if not experiences:
+            return "연결된 경험이 없습니다. 경험 보관함에 경험을 추가한 뒤 다시 생성해 주세요."
+        lines = [f"{subject} 맡은 일의 이유를 먼저 묻고, 작은 개선을 끝까지 밀어붙이는 사람입니다."]
+        for ref, title in experiences[:3]:
+            lines.append(
+                f"{title} 경험에서 문제를 수치로 정의하고 "
+                f"팀과 해결 방법을 합의해 결과를 만들었습니다. [{ref}]"
+            )
+        lines.append("입사 후에도 같은 방식으로 사용자의 불편을 데이터로 확인하며 개선하겠습니다.")
+        return " ".join(lines)
+
+    async def stream(self, *, system: str, user: str, max_tokens: int = 1500) -> AsyncIterator[str]:
+        self.requests.append({"system": system, "user": user})
+        text = self._compose(user)
+        for i in range(0, len(text), 12):
+            await asyncio.sleep(0)
+            yield text[i : i + 12]
+
+
+class OpenAICompatibleProvider:
+    name = "openai_compatible"
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        api_key: str | None,
+        model: str,
+        timeout: float = 60.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+        self.model = model
+        self.timeout = timeout
+        self._transport = transport
+
+    async def stream(self, *, system: str, user: str, max_tokens: int = 1500) -> AsyncIterator[str]:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        payload = {
+            "model": self.model,
+            "stream": True,
+            "max_tokens": max_tokens,
+            "temperature": 0.7,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+        }
+        async with (
+            httpx.AsyncClient(timeout=self.timeout, transport=self._transport) as client,
+            client.stream(
+                "POST", f"{self.base_url}/chat/completions", json=payload, headers=headers
+            ) as response,
+        ):
+            response.raise_for_status()
+            async for line in response.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(data)
+                except json.JSONDecodeError:
+                    continue
+                choices = chunk.get("choices") or [{}]
+                delta = (choices[0].get("delta") or {}).get("content")
+                if delta:
+                    yield delta
+
+
+@lru_cache(maxsize=1)
+def get_provider() -> LLMProvider:
+    kind = settings.INTRO_LLM_PROVIDER
+    if kind == "fake":
+        return FakeProvider()
+    if kind == "openai_compatible":
+        if not (settings.INTRO_LLM_BASE_URL and settings.INTRO_LLM_MODEL):
+            raise ImproperlyConfigured("INTRO_LLM_BASE_URL과 INTRO_LLM_MODEL을 설정하세요.")
+        return OpenAICompatibleProvider(
+            base_url=settings.INTRO_LLM_BASE_URL,
+            api_key=settings.INTRO_LLM_API_KEY,
+            model=settings.INTRO_LLM_MODEL,
+        )
+    raise ImproperlyConfigured(f"알 수 없는 INTRO_LLM_PROVIDER: {kind}")
