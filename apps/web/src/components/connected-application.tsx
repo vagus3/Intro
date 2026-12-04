@@ -30,11 +30,14 @@ export function useApplicationTargets(enabled = true) {
   }, []);
   useEffect(() => {
     if (!enabled) return;
-    void refresh();
+    const counter = sequence;
+    // 첫 조회는 렌더 직후로 미룬다(effect 안에서 동기적으로 상태를 바꾸지 않도록)
+    const first = window.setTimeout(refresh, 0);
     window.addEventListener("focus", refresh);
     window.addEventListener("intro-forms-changed", refresh);
     return () => {
-      sequence.current++;
+      window.clearTimeout(first);
+      counter.current++;
       window.removeEventListener("focus", refresh);
       window.removeEventListener("intro-forms-changed", refresh);
     };

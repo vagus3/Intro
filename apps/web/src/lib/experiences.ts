@@ -17,7 +17,7 @@ export function hasEntry(entry:Entry) {
 }
 export function readRecord(raw:string|null):ResumeRecord {
   const profile=parseProfile(raw);
-  let entries:Entry[]=[];
+  const entries:Entry[]=[];
   try {
     const list=JSON.parse(raw || "{}")?.entries;
     if (Array.isArray(list)) {
