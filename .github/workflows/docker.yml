@@ -44,7 +44,7 @@ jobs:
           api=$(grep -m1 '^version' apps/api/pyproject.toml | cut -d'"' -f2)
           echo "tag=$want web=$web api=$api"
           test "$web" = "$want" && test "$api" = "$want"
-      - uses: docker/metadata-action@v5
+      - uses: docker/metadata-action@v6
         id: meta
         with:
           images: ghcr.io/${{ github.repository_owner }}/intro-${{ matrix.app }}
