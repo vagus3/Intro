@@ -2,7 +2,7 @@ import clsx from "clsx";
 
 /**
  * 원고지 한 칸 안에 선 i 모양의 사람. 글자 하나하나를 세는 서비스이자, 그 글을 쓰는 사람이라는 뜻.
- * i의 점은 머리, 세로획은 몸통, 아래로 이어지는 가는 두 다리, 몸통 맨 위에서 내려오는 곧은 팔.
+ * i의 점은 머리, 세로획은 몸통, 아래로 이어지는 가는 두 다리, 몸통 맨 위 어깨에서 내려오는 곧은 팔.
  */
 export function Wordmark({ className, size = 22 }: { className?: string; size?: number }) {
   return (
