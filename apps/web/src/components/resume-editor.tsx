@@ -1,17 +1,17 @@
 "use client";
-import { Suspense, useId, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useId, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { BriefcaseBusiness, Check, FileText, FolderOpen, GraduationCap, Plus, Trash2, UserRound } from "lucide-react";
+import { BriefcaseBusiness, FileText, FolderOpen, GraduationCap, Plus, Trash2, UserRound } from "lucide-react";
 import { birthDateProblem, emailProblem, labels, koreanRegions, nameEnProblem, phoneProblem, postcodeProblem, profileLimits, type ProfileKey } from "@/lib/resume";
 import { blankEntry, maxEntries, type Entry, type EntryKind, type EntryText } from "@/lib/experiences";
 import { removeFiles } from "@/lib/resume-files";
-import { changeResume, updateResume, useResumeRecord } from "./use-resume";
+import { resumeStore, updateProfile, useJapaneseVersion, useJapaneseSnapshot, useResumeSnapshot } from "@/lib/resume-store";
+import { ResumeSyncNotice, SaveStatus } from "./resume-sync-notice";
 import { ConnectedApplication, useApplicationTargets } from "./connected-application";
 import { EntryEvidence } from "./entry-evidence";
 import { useCopy } from "./display-preferences";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { JapaneseResume } from "./japanese-resume";
-import { useJapaneseVersion } from "./use-japanese";
 import { summarize } from "@/lib/japanese";
 import type { ResumeRecord } from "@/lib/experiences";
 
@@ -45,12 +45,25 @@ function Field({label,value,onChange,multiline=false,placeholder="",type="text",
 }
 
 export function ResumeEditor() {
-  const record=useResumeRecord();
+  const resume=useResumeSnapshot();
+  const japaneseSnapshot=useJapaneseSnapshot();
   const sites=useApplicationTargets();
+  const record=resume.value;
   const {profile,entries}=record;
   const t=useCopy();
-  const [persisted,setPersisted]=useState(true);
   const [confirmId,setConfirmId]=useState("");
+  const ready=resume.status==="ready" && japaneseSnapshot.status==="ready";
+  const loading=resume.status==="loading" || japaneseSnapshot.status==="loading";
+  // 편집 화면이 준비되면 주소(#entry-…)로 온 경우 그 항목으로 옮긴다. 상태를 바꾸지 않는다.
+  useEffect(()=>{
+    if (!ready) return;
+    let target="";
+    try { target=decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    const element=target ? document.getElementById(target) : null;
+    if (!element) return;
+    element.scrollIntoView();
+    if (element.tabIndex===-1) element.focus({preventScroll:true});
+  },[ready]);
   const entryLimit:Record<EntryText,number> = {title:200, role:200, period:100, action:4000, result:4000};
   const problems:Partial<Record<ProfileKey,string|false>> = {
     nameEn: nameEnProblem(profile.nameEn) ? t("영문으로 입력하세요. 예: Kim Jiwon","Use Latin letters, e.g. Kim Jiwon") : false,
@@ -60,24 +73,24 @@ export function ResumeEditor() {
     postcode: postcodeProblem(profile.postcode) ? t("우편번호를 확인하세요. 예: 08826","Check the postal code, e.g. 08826") : false,
   };
   function editEntry(id:string, update:(entry:Entry)=>Entry) {
-    setPersisted(changeResume(current=>({...current,entries:current.entries.map(entry=>entry.id===id ? update(entry) : entry)})));
+    resumeStore.change(current=>({...current,entries:current.entries.map(entry=>entry.id===id ? update(entry) : entry)}));
   }
   function add(kind:EntryKind) {
     if (entries.length>=maxEntries) return;
     const entry=blankEntry(kind,crypto.randomUUID());
-    setPersisted(changeResume(current=>({...current,entries:[...current.entries,entry]})));
+    resumeStore.change(current=>({...current,entries:[...current.entries,entry]}));
     requestAnimationFrame(()=>document.getElementById("entry-"+entry.id)?.focus());
   }
   async function remove(id:string) {
     await removeFiles(id);
-    setPersisted(changeResume(current=>({...current,entries:current.entries.filter(entry=>entry.id!==id)})));
+    resumeStore.change(current=>({...current,entries:current.entries.filter(entry=>entry.id!==id)}));
   }
   // One-line text inputs get maxLength; long text gets softMax so pasted text is never cut silently.
   function personal(key:ProfileKey, props:Partial<Omit<FieldProps,"label"|"value"|"onChange">>={}) {
     const multiline=Boolean(props.multiline);
     const limit=profileLimits[key];
     return <Field label={t(labels[key][0],labels[key][1])} value={profile[key]}
-      onChange={value=>setPersisted(updateResume(key,value))}
+      onChange={value=>updateProfile(key,value)}
       {...props}
       maxLength={multiline || props.type==="date" ? undefined : limit}
       softMax={multiline ? limit : undefined}/>;
@@ -130,7 +143,7 @@ export function ResumeEditor() {
   const korean = <div className="studio-layout"><aside className="resume-index">
       <nav aria-label={t("이력서 작성 항목","Résumé sections")}><h2>{t("작성 항목","Sections")}</h2>
         {sections.map(({id,ko,en,icon:Icon})=><a key={id} href={"#"+id}><Icon size={17} aria-hidden="true"/>{t(ko,en)}</a>)}</nav>
-      <span role="status" className="index-save"><Check size={15}/>{persisted ? t("브라우저에 자동 저장","Autosaves in this browser") : t("현재 탭에만 보관 중","Available in this tab only")}</span>
+      <SaveStatus snapshot={resume}/>
     </aside><div className="studio-sections">
       {section("contact",<div className="block-body">
         <p className="section-note">{t("지원서에 같은 칸이 있을 때만 자동으로 채워요. 모두 선택 항목이에요.","Filled in only when an application has a matching field. Every item is optional.")}</p>
@@ -161,10 +174,15 @@ export function ResumeEditor() {
         {personal("motivation",{multiline:true,placeholder:t("어떤 일에 기여하고 싶은지 적어 보세요.","What work do you want to contribute to?")})}
       </div>)}
     </div></div>;
-  return <div lang={t("ko","en")} className="workspace-page resume-studio">
-    <header className="work-heading"><div><h1>{t("내 이력서","My résumé")}</h1>
+  const heading=<header className="work-heading"><div><h1>{t("내 이력서","My résumé")}</h1>
       <p>{t("인적 사항과 학력·경력, 자기소개서를 한곳에 정리하고 지원서마다 골라 쓰세요.","Keep your personal details, education, experience and statement in one place, then use them in each application.")}</p></div>
-      </header>
+      </header>;
+  if (loading) return <div lang={t("ko","en")} className="workspace-page resume-studio">{heading}
+    <p role="status" className="resume-loading">{t("이력서를 불러오는 중…","Loading your résumé…")}</p></div>;
+  if (!ready) return <div lang={t("ko","en")} className="workspace-page resume-studio">{heading}<ResumeSyncNotice/></div>;
+  return <div lang={t("ko","en")} className="workspace-page resume-studio">
+    {heading}
+    <ResumeSyncNotice/>
     <ConnectedApplication record={record} sites={sites} showReviewLink/>
     {/* ?view=ja 는 브라우저에서만 읽는다. 미리 렌더링할 때는 한국어 원본 화면을 보여 준다. */}
     <Suspense fallback={<LanguageViews view="ko" korean={korean} record={record}/>}>
@@ -182,7 +200,7 @@ function LanguageViews({view, korean, record}:{view:"ko" | "ja"; korean:ReactNod
   const t=useCopy();
   const router=useRouter();
   const pathname=usePathname();
-  const status=summarize(record,useJapaneseVersion());
+  const status=summarize(record,useJapaneseVersion().version);
   const attention=status.stale+status.missing;
   function show(next:"ko" | "ja") {
     if (next!==view) router.replace(next==="ja" ? pathname+"?view=ja" : pathname,{scroll:false});

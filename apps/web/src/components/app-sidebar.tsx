@@ -49,6 +49,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
 
 function SealNote() {
   const t = useCopy();
+  const session = useSession();
   return (
     <Link
       href="/settings/privacy"
@@ -57,7 +58,9 @@ function SealNote() {
       <Lock size={15} className="mt-0.5 shrink-0 text-grid-ink" aria-hidden="true" />
       <span>
         <span className="block font-medium text-ink">{t("내 기록의 저장 위치","Where your data lives")}</span>
-        {t("작성한 원본은 이 브라우저에 보관돼요.","Your résumé is saved in this browser.")}
+        {session.status === "authenticated"
+          ? t("이력서는 계정에 암호화해 저장돼요.", "Your résumé is saved to your account, encrypted.")
+          : t("이력서는 이 브라우저에 보관돼요.", "Your résumé is saved in this browser.")}
       </span>
     </Link>
   );

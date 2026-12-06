@@ -9,7 +9,7 @@ import { countries, languageOf, siteOf as findSite, sites, type Language, type S
 import { fillConnectedApplication, hasResumeContent, useApplicationTargets } from "./connected-application";
 import { useCopy } from "./display-preferences";
 import { Dropdown } from "./dropdown";
-import { useResumeRecord } from "./use-resume";
+import { useResumeRecord } from "@/lib/resume-store";
 import { AutofillConsent, destinationLabel } from "./autofill-consent";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { aiPending, ConversionMessage, useLocalizedResume } from "./japanese-conversion";
@@ -22,7 +22,7 @@ function siteOf(target: ConnectedTarget) {
 }
 
 export function JobSites() {
-  const record = useResumeRecord();
+  const {record, status} = useResumeRecord();
   const t = useCopy();
   const {paired, targets, refresh} = useApplicationTargets();
   const [choices, setChoices] = useState<Record<string,string>>({});
@@ -178,7 +178,7 @@ export function JobSites() {
     <header className="work-heading"><div><h1>{t("채용 사이트", "Job sites")}</h1>
       <p>{t("지원할 사이트를 고르세요. 작성 버튼을 누르면 저장한 이력서로 해당 지원서의 빈칸을 채웁니다.",
         "Choose a job site. Select Write to fill the application’s empty fields with your saved résumé.")}</p></div></header>
-    {!hasResume && <p className="source-strip"><span>{t("지원서에 사용할 이력서를 먼저 작성하세요.", "Write a résumé to use in your applications.")}</span>
+    {status === "ready" && !hasResume && <p className="source-strip"><span>{t("지원서에 사용할 이력서를 먼저 작성하세요.", "Write a résumé to use in your applications.")}</span>
       <Link className="text-action" href="/dashboard">{t("내 이력서 작성", "Write my résumé")}</Link></p>}
     {groups.map(group => <section key={group.id} className="job-group" aria-labelledby={"group-"+group.id}>
       <div className="job-group-heading"><h2 id={"group-"+group.id}>{group.title}</h2>

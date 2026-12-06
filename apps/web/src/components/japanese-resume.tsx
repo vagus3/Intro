@@ -5,7 +5,7 @@ import { BriefcaseBusiness, FileText, FolderOpen, GraduationCap, Languages, User
 import type { ResumeRecord } from "@/lib/experiences";
 import { fieldState, japaneseValue, setJapanese, suggestKana, summarize, type TranslationField } from "@/lib/japanese";
 import { aiPending, ConversionConsent, ConversionMessage, useJapaneseConversion } from "./japanese-conversion";
-import { changeJapanese, useJapaneseVersion } from "./use-japanese";
+import { changeJapanese, useJapaneseVersion } from "@/lib/resume-store";
 import { useCopy } from "./display-preferences";
 import { AiMark } from "./ui";
 
@@ -28,21 +28,20 @@ function term(field: TranslationField) {
 
 export function JapaneseResume({record}: {record: ResumeRecord}) {
   const t = useCopy();
-  const version = useJapaneseVersion();
+  const {version, sync} = useJapaneseVersion();
   const conversion = useJapaneseConversion();
   const [consent, setConsent] = useState(false);
-  const [persisted, setPersisted] = useState(true);
   const [notice, setNotice] = useState("");
   const summary = summarize(record, version);
   const pendingAi = aiPending(record, version);
   const reading = suggestKana(record.profile.name);
 
   function edit(field: TranslationField, value: string) {
-    setPersisted(changeJapanese(current => setJapanese(current, field.path, value, field.text)).saved);
+    changeJapanese(current => setJapanese(current, field.path, value, field.text));
   }
   function suggestName() {
-    setPersisted(changeJapanese(current => setJapanese(setJapanese(current, "profile.name", reading, record.profile.name),
-      "profile.kana", reading, record.profile.name)).saved);
+    changeJapanese(current => setJapanese(setJapanese(current, "profile.name", reading, record.profile.name),
+      "profile.kana", reading, record.profile.name));
   }
   async function convert() {
     setNotice("");
@@ -99,7 +98,7 @@ export function JapaneseResume({record}: {record: ResumeRecord}) {
         <h2 id="japanese-status-heading"><Languages size={21} aria-hidden="true"/>{t("일본 지원용 이력서", "Résumé for Japanese applications")}</h2>
         <p>{t("일본 채용 사이트에 자동 작성할 때 이 일본어판을 써요. 경험 추가·삭제와 첨부는 한국어 원본에서 하고, 원본을 고치면 바뀐 항목에 표시가 생겨요.",
           "Japanese job sites are filled from this version. Add or remove experience and files in the Korean original; edited originals are flagged here.")}</p>
-        <p className="japanese-counts" role="status">{counts}{persisted ? "" : t(" · 현재 탭에만 보관 중", " · Kept in this tab only")}</p>
+        <p className="japanese-counts" role="status">{counts}{sync === "memory" ? t(" · 현재 탭에만 보관 중", " · Kept in this tab only") : ""}</p>
       </div>
       <div className="japanese-actions">
         <button type="button" className="action-solid" disabled={conversion.busy || !summary.pending.length}

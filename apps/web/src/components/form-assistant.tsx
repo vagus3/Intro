@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useResumeRecord } from "./use-resume";
+import { useResumeRecord } from "@/lib/resume-store";
 import { notifyCompleted, useCopy } from "./display-preferences";
 import { applicationProfile, hasEntry } from "@/lib/experiences";
 import { labels, profileKeys, sample } from "@/lib/resume";
@@ -11,7 +11,7 @@ import { japaneseSample, localize, summarize } from "@/lib/japanese";
 import { languageOf, type Language } from "@/lib/job-sites";
 import { connect, draft, fillEmptyFields, type ConnectedTarget, type Request, type Reply, type Source, type Proposal } from "@/lib/application-form";
 import { aiPending, ConversionConsent, ConversionMessage, useJapaneseConversion } from "./japanese-conversion";
-import { useJapaneseVersion } from "./use-japanese";
+import { useJapaneseVersion } from "@/lib/resume-store";
 import { ConnectedApplication, useApplicationTargets } from "./connected-application";
 import { Button } from "@/components/ui";
 import { ConfirmationDialog } from "./confirmation-dialog";
@@ -31,8 +31,8 @@ const nameSources: {value:Source; ko:string; en:string}[] = [
 ];
 
 export function FormAssistant() {
-  const record = useResumeRecord();
-  const japanese = useJapaneseVersion();
+  const {record, status} = useResumeRecord();
+  const japanese = useJapaneseVersion().version;
   const conversion = useJapaneseConversion();
   const experiences = record.entries.filter(hasEntry);
   const [entryId,setEntryId] = useState("");
@@ -178,7 +178,7 @@ export function FormAssistant() {
         <p>{t("로그인한 지원서 탭을 연결해 빈칸을 자동 작성하고, 기존 답변은 문항별로 수정하세요.","Connect a signed-in application to fill empty fields or review edits to existing answers.")}</p></div>
       </header>
       <div className="source-strip"><strong>{t("내 이력서","My résumé")}</strong>
-        <span>{own ? t("저장한 이력서 사용 중","Using your saved résumé") : t("아직 작성한 이력서가 없어요.","Your résumé is empty.")}</span>
+        <span>{status === "loading" ? t("불러오는 중…","Loading…") : own ? t("저장한 이력서 사용 중","Using your saved résumé") : t("아직 작성한 이력서가 없어요.","Your résumé is empty.")}</span>
         <Link href="/dashboard" className="text-action">{own ? t("이력서 편집","Edit résumé") : t("이력서 작성","Write résumé")}</Link>
       </div>
       <section className="sheet p-5 sm:p-7">

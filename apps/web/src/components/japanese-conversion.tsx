@@ -8,7 +8,7 @@ import type { Language } from "@/lib/job-sites";
 import { applyChanges, convertToJapanese, type TranslationFailure } from "@/lib/translate";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { useCopy } from "./display-preferences";
-import { changeJapanese, useJapaneseVersion } from "./use-japanese";
+import { changeJapanese, resumeStore, useJapaneseVersion } from "@/lib/resume-store";
 
 export type ConversionProblem = {reason: TranslationFailure; detail?: string} | {reason: "partial"; missing: number};
 const local = new Set(["profile.name", "profile.kana"]);
@@ -25,8 +25,10 @@ export function useJapaneseConversion() {
     setBusy(true);
     setProblem(null);
     try {
+      // 서버가 최신 인적 사항을 알고 있어야 번역 요청에서 가려진다.
+      await resumeStore.flush();
       const outcome = await convertToJapanese(record, version, summarize(record, version).pending);
-      const latest = outcome.changes.length ? changeJapanese(current => applyChanges(current, outcome.changes)).version : version;
+      const latest = outcome.changes.length ? changeJapanese(current => applyChanges(current, outcome.changes)) : version;
       if (outcome.error) setProblem({reason:outcome.error.reason, detail:outcome.error.reason === "failed" ? outcome.error.message : undefined});
       else if (outcome.missing.length) setProblem({reason:"partial", missing:outcome.missing.length});
       return {...outcome, version:latest};
@@ -40,7 +42,7 @@ export function useJapaneseConversion() {
  * 변환을 하나도 못 했으면(로그인·서버 문제) null을 돌려 작성을 멈춘다. 이유는 conversion.problem에 남는다.
  */
 export function useLocalizedResume() {
-  const japanese = useJapaneseVersion();
+  const japanese = useJapaneseVersion().version;
   const conversion = useJapaneseConversion();
   async function prepare(record: ResumeRecord, language: Language) {
     if (language === "ko") return {record, skipped:0};
