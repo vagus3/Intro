@@ -1,21 +1,13 @@
-import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { OverviewPostings } from "@/components/overview/overview-postings";
+import { VaultSummary } from "@/components/vault/vault-summary";
 import { Chip, SectionTitle } from "@/components/ui";
-import { experiences, persona, postings, recentResults } from "@/lib/mock-data";
+import { persona, postings, recentResults } from "@/lib/mock-data";
 import { sortByDeadline } from "@/lib/posting-list";
 
 export const metadata: Metadata = { title: "지원 현황" };
-
-const COMPETENCIES = [
-  { name: "문제해결", count: 3 },
-  { name: "협업", count: 2 },
-  { name: "성능 개선", count: 1 },
-  { name: "리더십", count: 1 },
-  { name: "도전", count: 0 },
-];
 
 export default function DashboardPage() {
   const upcoming = sortByDeadline(postings);
@@ -46,30 +38,7 @@ export default function DashboardPage() {
               <span id="vault-heading">경험 보관함</span>
             </SectionTitle>
             <div className="sheet p-5">
-              <p className="text-ink">
-                경험 카드 <strong className="font-semibold">{experiences.length}개</strong>로 지원서 {postings.length}곳을 쓰고 있어요.
-              </p>
-              <p className="mt-1 text-sm text-ink-soft">자주 묻는 역량별로 연결된 경험 수예요.</p>
-              <p className="mt-2 text-sm text-ink">
-                {COMPETENCIES.map((c, i) => (
-                  <Fragment key={c.name}>
-                    {i > 0 ? " · " : null}
-                    {c.count === 0 ? (
-                      <span className="font-medium text-over">{c.name} 0(연결된 경험 없음)</span>
-                    ) : (
-                      <>
-                        {c.name} {c.count}
-                      </>
-                    )}
-                  </Fragment>
-                ))}
-              </p>
-              <p className="mt-4 border-t border-rule pt-3 text-sm text-ink-soft">
-                &lsquo;도전&rsquo;을 묻는 문항이 3곳에 있는데 연결된 경험이 없어요.{" "}
-                <Link href="/vault" className="font-medium text-ink text-action">
-                  경험 추가하기
-                </Link>
-              </p>
+              <VaultSummary />
             </div>
           </section>
 

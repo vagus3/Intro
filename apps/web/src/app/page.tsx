@@ -9,7 +9,7 @@ import "./landing.css";
 
 const WORKSPACE = "/applications/hanbit-frontend";
 const tools = [
-  { href: "/vault", icon: FolderOpen, title: "경험 보관함", detail: "활동과 성과를 기록한 카드" },
+  { href: "/vault", icon: FolderOpen, title: "경험 보관함", detail: "기술 스택·강점·활동을 모아 공고별로 골라 쓰기" },
   { href: "/postings/new", icon: FileText, title: "공고 가져오기", detail: "공고 본문에서 문항과 조건 찾기" },
   { href: WORKSPACE, icon: NotebookPen, title: "자소서 작성실", detail: "문항별 초안 편집과 복사" },
 ];

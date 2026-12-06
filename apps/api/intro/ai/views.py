@@ -12,6 +12,13 @@ POST /api/v1/ai/feedback
   200:  {"summary": "...", "strengths": ["..."],
          "improvements": [{"issue": "...", "suggestion": "...", "quote": "..." | null}], "provider": "fake"}
 
+POST /api/v1/ai/recommend
+  body: {"posting": {"company", "role", "talent": [...], "required": [...],
+                     "preferred": [...], "questions": [...]},
+         "items": [{"id", "kind", "title", "text", "period", "tags": [...]}], "name": "김지원"}
+  200:  {"fit_summary": "...", "per_item": [{"id", "relevance", "how_to_use", "target_question"}],
+         "gaps": ["..."], "suggested_order": ["..."], "provider": "fake"}
+
 - 로그인 필요(세션 + CSRF). Ninja가 아닌 일반 Django 비동기 뷰라서 CSRF 미들웨어가 그대로 검사하고,
   LLM 응답을 기다리는 동안 동기 스레드를 잡지 않는다.
 - 초안 생성과 같은 시간당 한도(INTRO_AI_RATE_LIMIT_PER_HOUR)를 쓴다.
@@ -36,6 +43,7 @@ from intro.vault.resume import known_pii
 from .feedback import FeedbackRequest, review_answer
 from .providers import get_provider
 from .quota import allow_ai
+from .recommend import InvalidRecommendation, RecommendationError, parse_request, recommend
 from .translate import TranslationItem, translate_items
 
 logger = logging.getLogger(__name__)
@@ -266,3 +274,44 @@ async def answer_feedback(request):
         logger.warning("답변 피드백 출력을 쓸 수 없음 user=%s", user.pk)
         return JsonResponse({"detail": "피드백을 만들지 못했습니다. 다시 시도해 주세요."}, status=502)
     return JsonResponse({**feedback, "provider": provider.name})
+
+
+@transaction.non_atomic_requests
+@require_POST
+async def recommend_items(request):
+    user = await request.auser()
+    if not user.is_authenticated:
+        return JsonResponse({"detail": "로그인이 필요합니다."}, status=401)
+    try:
+        inp = parse_request(json.loads(request.body or b"{}"))
+    except InvalidRecommendation as exc:
+        return JsonResponse({"detail": str(exc)}, status=400)
+    except ValueError:
+        return JsonResponse({"detail": "요청 형식이 올바르지 않습니다."}, status=400)
+    if not await allow_ai(user.pk):
+        return JsonResponse({"detail": "AI 요청이 너무 많습니다. 잠시 후 다시 시도하세요."}, status=429)
+
+    provider = get_provider()
+    # 회사명·문항·항목 글은 남기지 않고 개수와 분량만 기록한다.
+    await sync_to_async(record)(
+        "ai.recommend",
+        actor=user,
+        subject_id=user.pk,
+        meta={
+            "items": len(inp.items),
+            "kinds": sorted({item.kind for item in inp.items}),
+            "questions": len(inp.questions),
+            "chars": inp.total_chars(),
+            "provider": settings.INTRO_LLM_PROVIDER,
+        },
+    )
+    try:
+        known = await sync_to_async(_known_for)(user)
+        result = await recommend(inp, provider, known=known)
+    except Exception:
+        logger.exception("보관함 추천 실패 user=%s", user.pk)
+        return JsonResponse({"detail": "추천을 만들지 못했어요. 다시 시도해 주세요."}, status=502)
+    except RecommendationError:
+        logger.warning("보관함 추천 출력을 쓸 수 없음 user=%s", user.pk)
+        return JsonResponse({"detail": "추천을 만들지 못했어요. 다시 시도해 주세요."}, status=502)
+    return JsonResponse({**result, "provider": provider.name})

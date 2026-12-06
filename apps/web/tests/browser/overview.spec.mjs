@@ -12,7 +12,7 @@ test("지원서 목록 주소는 지원 현황으로 옮겨지고 메뉴에서 �
 });
 
 test("지원 현황은 모든 공고를 마감 순서로 문항 상태·다음 할 일과 함께 보여 준다", async ({page}) => {
-  await page.goto("/overview");
+  await page.goto("/overview", { waitUntil: "networkidle" });
   const list = page.getByRole("region", {name:"진행 중인 지원서"});
   await expect(list.getByRole("heading", {level:3})).toHaveText(["누리소프트", "한빛테크", "모아페이", "Sakura Systems"]);
   const hanbit = list.getByRole("listitem").filter({has: page.getByRole("heading", {name:"한빛테크"})});

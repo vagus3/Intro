@@ -11,7 +11,7 @@ from intro import textrules
 from intro.applications.models import JobPosting
 from intro.audit.service import record
 from intro.security.crypto import vault
-from intro.vault.models import Experience, Profile, ResumeDocument
+from intro.vault.models import BankDocument, Experience, Profile, ResumeDocument
 
 router = Router(tags=["내 계정"])
 
@@ -76,6 +76,11 @@ def update_consents(request, payload: ConsentIn):
     return me(request)
 
 
+def _bank_data(user, kind: str):
+    doc = BankDocument.objects.for_owner(user).filter(kind=kind).first()
+    return doc.data if doc else None
+
+
 @router.post("/me/export")
 def export_my_data(request):
     """내 데이터 전체를 복호화해 JSON으로 내려준다(열람·전송 요구 대응)."""
@@ -90,6 +95,8 @@ def export_my_data(request):
         "profile": profile.data if profile else None,
         "resume": resume.data if resume else None,
         "resume_ja": resume_ja.data if resume_ja else None,
+        "bank_items": _bank_data(user, BankDocument.Kind.ITEMS),
+        "resume_variants": _bank_data(user, BankDocument.Kind.VARIANTS),
         "experiences": [
             {"kind": e.kind, "title": e.title, "star": e.star, "tags": e.tags}
             for e in Experience.objects.for_owner(user)

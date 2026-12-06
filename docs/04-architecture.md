@@ -75,7 +75,7 @@ apps/api/intro/
 ├── accounts/      사용자(UUIDv7, 이메일 로그인), 내 계정 API(동의·내보내기·탈퇴)
 ├── security/      봉투 암호화(crypto), 봉인 필드(sealed), 키 제공자(keys), RLS(rls), 로그 마스킹
 ├── audit/         추가 전용 감사 로그, 요청 컨텍스트 미들웨어
-├── vault/         이력서 문서(ResumeDocument, 봉인 JSON·버전), 경험 카드(STAR), 프로필(예약)
+├── vault/         이력서 문서(ResumeDocument), 보관함 문서(BankDocument: 항목·공고별 이력서, 봉인 JSON·버전), 경험 카드(STAR), 프로필(예약)
 ├── applications/  공고, 문항(분량 규칙), 답변, 버전, AI 생성 스트림(SSE)
 ├── ai/            프롬프트, 제공자 추상화, 파이프라인(마스킹 → 생성 → 복원 → 분량 맞추기)
 ├── textrules/     Rust 엔진 어댑터 + 순수 Python 폴백
