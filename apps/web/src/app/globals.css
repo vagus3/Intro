@@ -383,7 +383,7 @@ html:has(.confirm-dialog[open]) { overflow: hidden; }
 .job-site-card { display: flex; flex-direction: column; align-items: stretch; gap: 1rem; padding: clamp(1.1rem, 2.5vw, 1.5rem); border: 1px solid var(--color-rule); border-radius: 1rem; background: var(--color-sheet); }
 .job-site-card:focus-within { border-color: var(--color-rule-strong); }
 .job-site-heading { display: flex; justify-content: space-between; align-items: start; gap: .65rem; }
-.job-site-heading h2 { font-size: 1.4rem; line-height: 1.3; font-weight: 650; letter-spacing: -.035em; }
+.job-site-heading h3 { font-size: 1.4rem; line-height: 1.3; font-weight: 650; letter-spacing: -.035em; }
 .job-site-heading span, .job-target small { color: var(--color-ink-soft); font-size: .82rem; overflow-wrap: anywhere; }
 .job-site-heading a { display: inline-flex; align-items: center; gap: .2rem; flex: none; padding: .3rem .4rem; font-size: .86rem; }
 .job-description, .job-target, .job-waiting, .job-result, .job-guide ol { font-size: .94rem; line-height: 1.6; color: var(--color-ink-soft); }
@@ -397,6 +397,65 @@ html:has(.confirm-dialog[open]) { overflow: hidden; }
 .job-guide { padding: .8rem 0; }
 .job-guide ol { margin-top: .6rem; }
 @media (max-width: 40rem) { .job-site-grid { grid-template-columns: minmax(0, 1fr); } }
+.job-group { margin-top: 1.4rem; }
+.job-group + .job-group { margin-top: 2.4rem; }
+.job-group-heading { display: grid; gap: .45rem; padding-bottom: .9rem; border-bottom: 1px solid var(--color-rule); }
+.job-group-heading h2 { font-size: 1.15rem; font-weight: 650; letter-spacing: -.03em; }
+.job-group-heading p { max-width: 50rem; color: var(--color-ink-soft); font-size: .94rem; line-height: 1.65; }
+.job-group-status { color: var(--color-ink); font-weight: 550; }
+
+/* 일본 지원: 작성 언어 선택, 일본어판 */
+:lang(ja), .resume-field :is(input, textarea):lang(ja) {
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", "Yu Gothic", Meiryo, var(--font-sans);
+}
+.language-choice { display: grid; gap: .5rem; margin-top: 1rem; padding: 0; border: 0; }
+.language-choice legend { margin-bottom: .5rem; font-size: .92rem; font-weight: 600; }
+.language-choice label { display: flex; align-items: flex-start; gap: .65rem; padding: .7rem .8rem; border: 1px solid var(--color-rule); border-radius: .65rem; cursor: pointer; }
+.language-choice label:has(input:checked) { border-color: #b7c4f0; background: var(--color-accent-wash); }
+.language-choice input { flex: none; width: 1rem; height: 1rem; margin-top: .28rem; accent-color: var(--color-accent); }
+.language-choice span { display: grid; gap: .15rem; }
+.language-choice strong { font-size: .95rem; font-weight: 600; }
+.language-choice small { color: var(--color-ink-soft); font-size: .86rem; line-height: 1.55; }
+.conversion-problem { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .75rem; margin-top: .6rem; padding: .7rem .85rem; border-radius: .6rem; background: var(--color-over-wash); color: #8a2a1f; font-size: .92rem; line-height: 1.6; }
+.language-switch { display: inline-flex; flex-wrap: wrap; gap: .25rem; margin-bottom: 1.25rem; padding: .25rem; border: 1px solid var(--color-rule); border-radius: .75rem; background: var(--color-sheet); }
+.language-switch button { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem; padding: .45rem .9rem; border-radius: .55rem; color: var(--color-ink-soft); font-size: .93rem; font-weight: 550; }
+.language-switch button:hover { color: var(--color-accent); }
+.language-switch button[aria-pressed="true"] { color: #2943a6; background: var(--color-accent-wash); font-weight: 650; }
+.switch-badge { padding: .05rem .45rem; border-radius: 99px; background: var(--color-mark); color: var(--color-ink); font-size: .75rem; font-weight: 600; }
+.japanese-resume { display: grid; gap: 1.45rem; width: min(100%, 62rem); }
+.japanese-status { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem 1.5rem; align-items: start; padding: clamp(1.1rem, 2.4vw, 1.6rem); border: 1px solid #c9d3f3; border-radius: 1rem; background: #f6f8ff; }
+.japanese-intro h2 { display: flex; align-items: center; gap: .6rem; font-size: 1.3rem; font-weight: 650; letter-spacing: -.04em; }
+.japanese-intro h2 svg { color: var(--color-accent); }
+.japanese-intro p { max-width: 44rem; margin-top: .45rem; color: var(--color-ink-soft); font-size: .95rem; line-height: 1.65; }
+.japanese-intro .japanese-counts { color: var(--color-ink); font-weight: 550; }
+.japanese-actions { display: grid; justify-items: end; gap: .55rem; }
+.japanese-actions .action-solid:disabled { color: #566276; background: var(--color-desk); cursor: default; }
+.japanese-ai-note { display: inline-flex; align-items: center; gap: .4rem; color: var(--color-ink-soft); font-size: .82rem; }
+.japanese-status .conversion-problem, .japanese-notice { grid-column: 1 / -1; margin-top: 0; }
+.japanese-notice { padding: .7rem .85rem; border-radius: .6rem; background: var(--color-grid-wash); color: var(--color-grid-ink); font-size: .92rem; }
+.block-heading h2 small, .translation-target > span small { margin-left: .2rem; color: var(--color-ink-soft); font-size: .8em; font-weight: 500; letter-spacing: 0; }
+.translation-list { display: grid; gap: 1.15rem; }
+.translation-entry { display: grid; gap: 1rem; }
+.translation-entry + .translation-entry { padding-top: 1.2rem; border-top: 1px solid var(--color-rule); }
+.translation-entry h3 { font-size: 1.05rem; font-weight: 650; }
+.translation-row { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: .9rem 1.25rem; align-items: start; }
+.translation-source { display: grid; gap: .4rem; min-width: 0; padding: .8rem .9rem; border-radius: .6rem; background: var(--color-desk); }
+.translation-source span { color: var(--color-ink-soft); font-size: .8rem; font-weight: 600; }
+.translation-source p { color: var(--color-ink); font-size: .94rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.translation-target > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .45rem; }
+.translation-state { padding: .1rem .45rem; border-radius: 99px; font-size: .75rem; font-style: normal; font-weight: 600; }
+.translation-state[data-state="stale"] { color: var(--color-soon); background: #fff3dc; }
+.translation-state[data-state="missing"] { color: var(--color-ink-soft); border: 1px solid var(--color-rule); }
+.translation-row[data-state="stale"] .translation-target :is(input, textarea) { border-color: #dfae55; }
+.translation-count { align-self: flex-end; color: var(--color-ink-soft); font-size: .82rem; }
+.translation-note { color: var(--color-ink-soft); font-size: .88rem; line-height: 1.6; }
+.japanese-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-bottom: .9rem; padding: .75rem .95rem; border-radius: .65rem; background: var(--color-accent-wash); font-size: .9rem; }
+.japanese-strip .conversion-problem { flex-basis: 100%; margin-top: 0; }
+@media (max-width: 52rem) {
+  .translation-row, .japanese-status { grid-template-columns: minmax(0, 1fr); }
+  .translation-row { gap: .5rem; }
+  .japanese-actions { justify-items: start; }
+}
 
 /* 로그인·회원가입·계정 */
 .auth-page { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; gap: 1.5rem; padding: clamp(1.5rem, 5vw, 3.5rem) 1rem; background: var(--color-desk); }

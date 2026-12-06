@@ -1,6 +1,11 @@
 [
-  {"id":"wanted","domain":"wanted.co.kr","name":"원티드","en":"Wanted","url":"https://www.wanted.co.kr/wdlist","description":"직무별 채용 공고","descriptionEn":"Open roles by profession"},
-  {"id":"saramin","domain":"saramin.co.kr","name":"사람인","en":"Saramin","url":"https://www.saramin.co.kr/zf_user/jobs/list/domestic","description":"지역별 채용 공고","descriptionEn":"Open roles by region"},
-  {"id":"jobkorea","domain":"jobkorea.co.kr","name":"잡코리아","en":"JobKorea","url":"https://www.jobkorea.co.kr/recruit/joblist","description":"지역·직무별 채용 공고","descriptionEn":"Search by region and role"},
-  {"id":"incruit","domain":"incruit.com","name":"인크루트","en":"Incruit","url":"https://job.incruit.com/","description":"기업별 채용 정보","descriptionEn":"Explore hiring companies"}
+  {"id":"wanted","domain":"wanted.co.kr","name":"원티드","en":"Wanted","local":"원티드","url":"https://www.wanted.co.kr/wdlist","country":"kr","language":"ko","description":"직무별 채용 공고","descriptionEn":"Open roles by profession"},
+  {"id":"saramin","domain":"saramin.co.kr","name":"사람인","en":"Saramin","local":"사람인","url":"https://www.saramin.co.kr/zf_user/jobs/list/domestic","country":"kr","language":"ko","description":"지역별 채용 공고","descriptionEn":"Open roles by region"},
+  {"id":"jobkorea","domain":"jobkorea.co.kr","name":"잡코리아","en":"JobKorea","local":"잡코리아","url":"https://www.jobkorea.co.kr/recruit/joblist","country":"kr","language":"ko","description":"지역·직무별 채용 공고","descriptionEn":"Search by region and role"},
+  {"id":"incruit","domain":"incruit.com","name":"인크루트","en":"Incruit","local":"인크루트","url":"https://job.incruit.com/","country":"kr","language":"ko","description":"기업별 채용 정보","descriptionEn":"Explore hiring companies"},
+  {"id":"mynavi","domain":"job.mynavi.jp","name":"마이나비","en":"Mynavi","local":"マイナビ","url":"https://job.mynavi.jp/2028/","country":"jp","language":"ja","description":"일본 신입 채용·인턴십(졸업 연도별 사이트)","descriptionEn":"New-graduate jobs and internships, by graduation year"},
+  {"id":"korec","domain":"app.korec.kr","aliases":["app.korec.jp"],"name":"KOREC","en":"KOREC","local":"KOREC","url":"https://app.korec.kr/","country":"jp","language":"ja","description":"한국인 인재를 찾는 일본 기업 공고","descriptionEn":"Japanese companies hiring Korean talent"},
+  {"id":"rikunabi","domain":"job.rikunabi.com","name":"리쿠나비","en":"Rikunabi","local":"リクナビ","url":"https://job.rikunabi.com/","country":"jp","language":"ja","description":"일본 신입 채용·인턴십","descriptionEn":"New-graduate jobs and internships in Japan"},
+  {"id":"mynavi-tenshoku","domain":"tenshoku.mynavi.jp","name":"마이나비 전직","en":"Mynavi Tenshoku","local":"マイナビ転職","url":"https://tenshoku.mynavi.jp/","country":"jp","language":"ja","description":"일본 경력직 채용","descriptionEn":"Mid-career jobs in Japan"},
+  {"id":"doda","domain":"doda.jp","name":"doda","en":"doda","local":"doda","url":"https://doda.jp/","country":"jp","language":"ja","description":"일본 경력직 채용·이직 상담","descriptionEn":"Mid-career jobs and career advice in Japan"}
 ]

@@ -3,22 +3,22 @@
 import Link from "next/link";
 import { ArrowUpRight, ChevronDown, Pencil } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import catalog from "../../public/bridge/job-sites.json";
 import { connect, type ConnectedTarget } from "@/lib/application-form";
+import { summarize } from "@/lib/japanese";
+import { countries, languageOf, siteOf as findSite, sites, type Language, type Site } from "@/lib/job-sites";
 import { fillConnectedApplication, hasResumeContent, useApplicationTargets } from "./connected-application";
 import { useCopy } from "./display-preferences";
 import { Dropdown } from "./dropdown";
 import { useResumeRecord } from "./use-resume";
 import { AutofillConsent, destinationLabel } from "./autofill-consent";
 import { ConfirmationDialog } from "./confirmation-dialog";
+import { aiPending, ConversionMessage, useLocalizedResume } from "./japanese-conversion";
 
-type Site = typeof catalog[number];
 type Journey = {siteId:string; id:string; stage:"portal" | "target"};
-const other = {id:"other", name:"기타 지원서", en:"Other applications", domain:"", url:"", description:"", descriptionEn:""};
+const other: Site = {id:"other", name:"기타 지원서", en:"Other applications", local:"", domain:"", url:"", country:"", language:"ko", description:"", descriptionEn:""};
 
 function siteOf(target: ConnectedTarget) {
-  return catalog.find(site => site.id === target.siteId) ?? catalog.find(site =>
-    target.host === site.domain || target.host.endsWith("." + site.domain)) ?? other;
+  return findSite(target) ?? other;
 }
 
 export function JobSites() {
@@ -31,38 +31,57 @@ export function JobSites() {
   const writing = useRef(false);
   const [busy, setBusy] = useState("");
   const [consent, setConsent] = useState<{site:Site;target?:ConnectedTarget} | null>(null);
-  const [notice, setNotice] = useState({siteId:"", text:""});
+  const [language, setLanguage] = useState<Language>("ja");
+  const [notice, setNotice] = useState({siteId:"", text:"", conversion:false});
+  const localized = useLocalizedResume();
   const hasResume = hasResumeContent(record);
-  const cards = targets.some(target => siteOf(target) === other) ? [...catalog, other] : catalog;
+  const japaneseStatus = summarize(record, localized.japanese);
+  const groups = [
+    ...countries.map(country => ({id:country.id, title:t(country.ko + " 채용 사이트", "Job sites in " + country.en),
+      cards:sites.filter(site => site.country === country.id)})),
+    ...(targets.some(target => siteOf(target) === other) ? [{id:"other", title:t("직접 연결한 지원서", "Applications you connected"), cards:[other]}] : []),
+  ];
+
+  function ask(site: Site, target?: ConnectedTarget) {
+    // 일본 공고는 일본어 작성을 먼저 권한다. 확인 창에서 한국어 원본으로 바꿀 수 있다.
+    if (target) setLanguage(languageOf(target) === "ja" ? "ja" : "ko");
+    setConsent({site, target});
+  }
 
   function setJourney(next: Journey | null) {
     journey.current = next;
     setPending(next);
   }
 
-  async function write(siteId: string, target: ConnectedTarget) {
+  async function write(siteId: string, target: ConnectedTarget, writingLanguage: Language) {
     if (writing.current) return;
     if (!targets.some(item => item.connection === target.connection)) {
-      setNotice({siteId, text:t("지원서 연결이 바뀌었어요. 작성할 공고를 다시 선택하세요.", "The connection changed. Select the posting again.")});
+      setNotice({siteId, text:t("지원서 연결이 바뀌었어요. 작성할 공고를 다시 선택하세요.", "The connection changed. Select the posting again."), conversion:false});
       return;
     }
     if (!hasResume) {
-      setNotice({siteId, text:t("내 자기소개서에 원본을 먼저 작성하세요.", "Write your résumé first.")});
+      setNotice({siteId, text:t("내 자기소개서에 원본을 먼저 작성하세요.", "Write your résumé first."), conversion:false});
       return;
     }
     writing.current = true;
     setBusy(siteId);
-    setNotice({siteId, text:""});
+    setNotice({siteId, text:"", conversion:false});
     try {
-      const result = await fillConnectedApplication(record, target, t);
+      const prepared = await localized.prepare(record, writingLanguage);
+      if (!prepared) {
+        setNotice({siteId, text:t("일본어로 변환하지 못해 작성하지 않았어요.", "Nothing was filled because the Japanese translation failed."), conversion:true});
+        return;
+      }
+      const result = await fillConnectedApplication(prepared.record, target, t);
       let text = result.message;
+      if (prepared.skipped) text += t(" 변환하지 못한 " + prepared.skipped + "개 항목은 비워 뒀어요.", " Left " + prepared.skipped + " untranslated fields empty.");
       if (result.total) {
         try { await connect({op:"open", connection:target.connection}, t("지원서 탭을 직접 확인하세요.", "Check the application tab.")); }
         catch { text += t(" 지원서 탭을 직접 확인하세요.", " Check the application tab."); }
       }
-      setNotice({siteId, text});
+      setNotice({siteId, text, conversion:false});
     } catch (error) {
-      setNotice({siteId, text:error instanceof Error ? error.message : t("지원서를 다시 연결하세요.", "Reconnect the application.")});
+      setNotice({siteId, text:error instanceof Error ? error.message : t("지원서를 다시 연결하세요.", "Reconnect the application."), conversion:false});
       void refresh();
     } finally {
       writing.current = false;
@@ -77,8 +96,8 @@ export function JobSites() {
       const connected = targets.filter(target => siteOf(target).id === current.siteId);
       if (connected.length) {
         setJourney(null);
-        if (connected.length === 1) setConsent({site:siteOf(connected[0]), target:connected[0]});
-        else setNotice({siteId:current.siteId, text:t("작성할 공고를 선택하세요.", "Select the posting you want to fill.")});
+        if (connected.length === 1) ask(siteOf(connected[0]), connected[0]);
+        else setNotice({siteId:current.siteId, text:t("작성할 공고를 선택하세요.", "Select the posting you want to fill."), conversion:false});
         return;
       }
       setJourney({...current, stage:"target"});
@@ -88,21 +107,21 @@ export function JobSites() {
       } catch (error) {
         if (journey.current?.id !== current.id) return;
         setJourney(null);
-        setNotice({siteId:current.siteId, text:error instanceof Error ? error.message : t("채용 사이트를 다시 여세요.", "Reopen the job site.")});
+        setNotice({siteId:current.siteId, text:error instanceof Error ? error.message : t("채용 사이트를 다시 여세요.", "Reopen the job site."), conversion:false});
       }
       return;
     }
     const target = targets.find(item => item.launchId === current.id && item.siteId === current.siteId);
     if (target) {
       setJourney(null);
-      setConsent({site:siteOf(target), target});
+      ask(siteOf(target), target);
     }
   });
   useEffect(() => { void advance(); }, [paired, targets, pending]);
 
   const expire = useEffectEvent((id: string) => {
     if (journey.current?.id !== id) return;
-    setNotice({siteId:journey.current.siteId, text:t("연결 대기가 끝났어요. 작성 버튼을 눌러 다시 시작하세요.", "Connection timed out. Select Write to try again.")});
+    setNotice({siteId:journey.current.siteId, text:t("연결 대기가 끝났어요. 작성 버튼을 눌러 다시 시작하세요.", "Connection timed out. Select Write to try again."), conversion:false});
     setJourney(null);
   });
   const pendingId = pending?.id;
@@ -114,51 +133,68 @@ export function JobSites() {
 
   function start(site: Site) {
     if (journey.current || writing.current) return;
-    setNotice({siteId:"", text:""});
+    setNotice({siteId:"", text:"", conversion:false});
     setJourney({siteId:site.id, id:crypto.randomUUID(), stage:"portal"});
   }
 
   const extension = <a className="text-action" href="/bridge/intro-form-bridge.zip" download>{t("Chrome 연결 확장 다운로드", "Download the Chrome extension")}</a>;
+  function card(site: Site) {
+    const matches = targets.filter(target => siteOf(target).id === site.id);
+    const selected = matches.length === 1 ? matches[0] : matches.find(target => target.connection === choices[site.id]);
+    const waiting = pending?.siteId === site.id ? pending : null;
+    const localName = site.local && site.local !== site.name && site.local !== site.en ? site.local : "";
+    return <article className="job-site-card" key={site.id} aria-labelledby={"site-"+site.id}>
+      <div className="job-site-heading"><div><h3 id={"site-"+site.id}>{t(site.name,site.en)}</h3>
+        {site.domain && <span>{localName && <><span lang="ja">{localName}</span> · </>}{site.domain}</span>}</div>
+        {site.url && <a className="text-action" href={site.url} target="_blank" rel="noopener noreferrer"
+          aria-label={t(site.name+" 공고 보기", "Browse "+site.en+" jobs")}>{t("공고 보기", "Browse jobs")}<ArrowUpRight size={15} aria-hidden="true"/></a>}
+      </div>
+      {matches.length > 1 ? <div className="job-target">
+        <label id={site.id+"-target-label"} htmlFor={site.id+"-target"}>{t("작성할 지원서", "Application to fill")}</label>
+        <Dropdown id={site.id+"-target"} value={selected?.connection ?? ""} disabled={Boolean(busy || pending)}
+          options={[{value:"",label:t("공고를 선택하세요", "Choose a posting")}, ...matches.map(target => ({
+            value:target.connection, label:target.title+" · "+target.host+target.path,
+          }))]} onChange={value=>setChoices(prev=>({...prev,[site.id]:value}))}/>
+      </div> : selected ? <div className="job-target"><span>{t("연결한 지원서", "Connected application")}</span>
+        <strong>{selected.title || selected.host}</strong><small>{selected.host}{selected.path}</small></div> :
+        <p className="job-description">{t(site.description,site.descriptionEn)}</p>}
+      {waiting && <div className="job-waiting"><p role="status">{waiting.stage === "portal" ?
+        t("PC Chrome에 연결 확장 0.7.0을 설치한 뒤, 이 Intro 탭에서 확장 아이콘을 누르세요.", "Install extension 0.7.0 in desktop Chrome, then click its icon on this Intro tab.") :
+        t("지원서 화면에서 확장 아이콘을 누른 뒤 Intro로 돌아오세요. 공고를 확인하고 자동 작성에 동의할 수 있어요.", "Click the extension on the application form, then return to Intro to confirm the posting and allow autofill.")}</p>
+        {waiting.stage === "portal" && extension}
+        <button type="button" className="text-action" onClick={()=>setJourney(null)}>{t("대기 취소", "Cancel request")}</button>
+      </div>}
+      {notice.siteId === site.id && notice.text && <p role="status" className="job-result">{notice.text}</p>}
+      {notice.siteId === site.id && notice.conversion && <ConversionMessage problem={localized.conversion.problem}/>}
+      <button type="button" className="action-solid job-write" aria-label={t(site.name+" 지원서 작성", "Write "+site.en+" application")}
+        disabled={!hasResume || Boolean(pending || busy) || (matches.length > 1 && !selected)} onClick={()=>ask(site, selected)}>
+        <Pencil size={16} aria-hidden="true"/>{busy === site.id ? (localized.conversion.busy ? t("일본어로 변환 중…","Translating…") : t("작성 중…","Filling…")) :
+          waiting ? t("연결 대기 중","Waiting for connection") : t("작성","Write")}
+      </button>
+    </article>;
+  }
+  const japanese = consent?.target && languageOf(consent.target) === "ja";
   return <div className="workspace-page job-directory" lang={t("ko","en")}>
     <header className="work-heading"><div><h1>{t("채용 사이트", "Job sites")}</h1>
       <p>{t("지원할 사이트를 고르세요. 작성 버튼을 누르면 저장한 이력서로 해당 지원서의 빈칸을 채웁니다.",
         "Choose a job site. Select Write to fill the application’s empty fields with your saved résumé.")}</p></div></header>
     {!hasResume && <p className="source-strip"><span>{t("지원서에 사용할 자기소개서를 먼저 작성하세요.", "Write a résumé to use in your applications.")}</span>
       <Link className="text-action" href="/dashboard">{t("내 자기소개서 작성", "Write my résumé")}</Link></p>}
-    <div className="job-site-grid">{cards.map(site => {
-      const matches = targets.filter(target => siteOf(target).id === site.id);
-      const selected = matches.length === 1 ? matches[0] : matches.find(target => target.connection === choices[site.id]);
-      const waiting = pending?.siteId === site.id ? pending : null;
-      return <article className="job-site-card" key={site.id} aria-labelledby={"site-"+site.id}>
-        <div className="job-site-heading"><div><h2 id={"site-"+site.id}>{t(site.name,site.en)}</h2>
-          {site.domain && <span>{site.domain}</span>}</div>
-          {site.url && <a className="text-action" href={site.url} target="_blank" rel="noopener noreferrer"
-            aria-label={t(site.name+" 공고 보기", "Browse "+site.en+" jobs")}>{t("공고 보기", "Browse jobs")}<ArrowUpRight size={15} aria-hidden="true"/></a>}
-        </div>
-        {matches.length > 1 ? <div className="job-target">
-          <label id={site.id+"-target-label"} htmlFor={site.id+"-target"}>{t("작성할 지원서", "Application to fill")}</label>
-          <Dropdown id={site.id+"-target"} value={selected?.connection ?? ""} disabled={Boolean(busy || pending)}
-            options={[{value:"",label:t("공고를 선택하세요", "Choose a posting")}, ...matches.map(target => ({
-              value:target.connection, label:target.title+" · "+target.host+target.path,
-            }))]} onChange={value=>setChoices(prev=>({...prev,[site.id]:value}))}/>
-        </div> : selected ? <div className="job-target"><span>{t("연결한 지원서", "Connected application")}</span>
-          <strong>{selected.title || selected.host}</strong><small>{selected.host}{selected.path}</small></div> :
-          <p className="job-description">{t(site.description,site.descriptionEn)}</p>}
-        {waiting && <div className="job-waiting"><p role="status">{waiting.stage === "portal" ?
-          t("PC Chrome에 연결 확장 0.6.0을 설치한 뒤, 이 Intro 탭에서 확장 아이콘을 누르세요.", "Install extension 0.6.0 in desktop Chrome, then click its icon on this Intro tab.") :
-          t("지원서 화면에서 확장 아이콘을 누른 뒤 Intro로 돌아오세요. 공고를 확인하고 자동 작성에 동의할 수 있어요.", "Click the extension on the application form, then return to Intro to confirm the posting and allow autofill.")}</p>
-          {waiting.stage === "portal" && extension}
-          <button type="button" className="text-action" onClick={()=>setJourney(null)}>{t("대기 취소", "Cancel request")}</button>
-        </div>}
-        {notice.siteId === site.id && notice.text && <p role="status" className="job-result">{notice.text}</p>}
-        <button type="button" className="action-solid job-write" aria-label={t(site.name+" 지원서 작성", "Write "+site.en+" application")}
-          disabled={!hasResume || Boolean(pending || busy) || (matches.length > 1 && !selected)} onClick={()=>setConsent({site, target:selected})}>
-          <Pencil size={16} aria-hidden="true"/>{busy === site.id ? t("작성 중…","Filling…") : waiting ? t("연결 대기 중","Waiting for connection") : t("작성","Write")}
-        </button>
-      </article>;
-    })}</div>
+    {groups.map(group => <section key={group.id} className="job-group" aria-labelledby={"group-"+group.id}>
+      <div className="job-group-heading"><h2 id={"group-"+group.id}>{group.title}</h2>
+        {group.id === "jp" && <p>{t("일본 공고는 보통 일본어로 지원해요. 작성할 때 일본어로 변환해 쓸지 고를 수 있어요.",
+          "Japanese postings usually expect Japanese. When you write, you can choose to translate your résumé first.")}{" "}
+          <span className="job-group-status">{japaneseStatus.current
+            ? t("일본어판 " + japaneseStatus.current + "개 항목", "Japanese version: " + japaneseStatus.current + " fields") +
+              (japaneseStatus.stale ? t(" · 원문이 바뀐 항목 " + japaneseStatus.stale + "개", " · " + japaneseStatus.stale + " outdated") : "")
+            : t("일본어판이 아직 없어요.", "No Japanese version yet.")}</span>{" "}
+          <Link className="text-action" href="/dashboard?view=ja">{t("일본어판 보기", "Open the Japanese version")}</Link></p>}
+      </div>
+      <div className="job-site-grid">{group.cards.map(card)}</div>
+    </section>)}
     {consent && (consent.target ? <AutofillConsent destination={destinationLabel(consent.target)} showResultTab
-      onDismiss={()=>setConsent(null)} onConfirm={()=>write(consent.site.id, consent.target!)}/> :
+      language={japanese ? {value:language, onChange:setLanguage, pending:aiPending(record, localized.japanese), ready:japaneseStatus.current} : undefined}
+      onDismiss={()=>setConsent(null)} onConfirm={()=>write(consent.site.id, consent.target!, japanese ? language : "ko")}/> :
       <ConfirmationDialog title={t("채용 사이트를 열까요?", "Open the job site?")}
         description={t(consent.site.name+"("+consent.site.domain+")의 공고 목록을 새 탭으로 엽니다. 지원서를 연결하면 이력서를 입력하기 전에 해당 공고를 다시 확인합니다.",
           "Open "+consent.site.en+" ("+consent.site.domain+") in a new tab. After connecting an application, you’ll confirm the exact posting before any résumé details are filled.")}

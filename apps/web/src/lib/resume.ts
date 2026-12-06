@@ -4,11 +4,12 @@ export const labels = {
   portfolio: ["포트폴리오 링크", "Portfolio URL"], project: ["프로젝트명", "Project name"], period: ["활동 기간", "Period"],
   company: ["회사·기관명", "Employer"], role: ["직무", "Role"], action: ["담당 업무", "Responsibilities"],
   result: ["주요 성과", "Achievements"], motivation: ["지원 동기", "Motivation"],
+  kana: ["이름 읽기(フリガナ)", "Name reading (furigana)"],
 } as const;
 export type ProfileKey = keyof typeof labels;
 export type Profile = Record<ProfileKey, string>;
 export const profileKeys = Object.keys(labels) as ProfileKey[];
-export const empty: Profile = {body:"", name:"", school:"", email:"", phone:"", major:"", portfolio:"", project:"", period:"", company:"", role:"", action:"", result:"", motivation:""};
+export const empty: Profile = {body:"", name:"", school:"", email:"", phone:"", major:"", portfolio:"", project:"", period:"", company:"", role:"", action:"", result:"", motivation:"", kana:""};
 export const sample: Profile = {
   ...empty,
   name:"김지원", school:"한빛대학교", company:"가온물류", role:"프론트엔드 인턴",
@@ -31,9 +32,9 @@ export function parseProfile(raw: string | null): Profile {
 
 // Plain text can be reused as a whole or by section when the writer supplies headings.
 const headings = {
-  motivation: /^(지원\s*동기|motivation)$/i, action: /^(담당\s*업무|내가 한 일|responsibilities)$/i,
-  result: /^(주요\s*성과|성과|achievements?)$/i, experience: /^(프로젝트(?:\s*경험)?|경험|경력|experience)$/i,
-  body: /^(자기\s*소개(?:서)?|소개|about me|personal statement)$/i,
+  motivation: /^(지원\s*동기|motivation|志望動機|志望理由)$/i, action: /^(담당\s*업무|내가 한 일|responsibilities|担当業務|業務内容)$/i,
+  result: /^(주요\s*성과|성과|achievements?|実績|成果|主な実績)$/i, experience: /^(프로젝트(?:\s*경험)?|경험|경력|experience|職務経歴|経験|プロジェクト経験)$/i,
+  body: /^(자기\s*소개(?:서)?|소개|about me|personal statement|自己PR|自己ＰＲ|自己紹介)$/i,
 };
 export function resumeSections(body: string): Record<string, string> {
   const sections: Record<string, string> = {};
