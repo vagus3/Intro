@@ -12,7 +12,7 @@ import { count, evaluate } from "@/lib/text-rules";
  * detail: 공고별 추가 영역(덜 쓴 부분, AI 피드백 등). 다음 줄에서 2~3열 너비를 차지한다.
  *   상태가 필요한 UI는 "use client" 컴포넌트로 만들어 넘기고, 여러 개는 <>…</>로 묶는다.
  */
-export function PostingRow({ posting: p, detail }: { posting: Posting; detail?: ReactNode }) {
+export function PostingRow({ posting: p, detail, bodies }: { posting: Posting; detail?: ReactNode; bodies?: Record<string, string> }) {
   const action = postingAction(p);
   const lang = p.source === "mynavi" ? "ja" : undefined;
   return (
@@ -29,7 +29,7 @@ export function PostingRow({ posting: p, detail }: { posting: Posting; detail?: 
         </div>
         <ol className="mt-3 flex flex-col gap-2 text-sm">
           {p.questions.map((q, i) => {
-            const progress = answerProgress(evaluate(count(q.body, q.rule), q.limit), q.limit.basis);
+            const progress = answerProgress(evaluate(count(bodies?.[q.id] ?? q.body, q.rule), q.limit), q.limit.basis);
             return (
               <li key={q.id} className="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-baseline gap-x-2.5">
                 <span className="text-2xs tabular-nums text-ink-faint" aria-hidden="true">{i + 1}</span>

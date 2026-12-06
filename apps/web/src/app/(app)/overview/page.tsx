@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { PostingRow } from "@/components/overview/posting-row";
+import { OverviewPostings } from "@/components/overview/overview-postings";
 import { Chip, SectionTitle } from "@/components/ui";
 import { experiences, persona, postings, recentResults } from "@/lib/mock-data";
 import { sortByDeadline } from "@/lib/posting-list";
@@ -37,11 +37,7 @@ export default function DashboardPage() {
             <span id="applications-heading">진행 중인 지원서</span>
           </SectionTitle>
           <p className="mb-3 text-sm text-ink-soft">마감이 가까운 순서로 보여 드려요.</p>
-          {upcoming.length > 0 ? (
-            <ol className="sheet divide-y divide-rule">{upcoming.map((p) => <PostingRow key={p.id} posting={p} />)}</ol>
-          ) : (
-            <p className="sheet p-5 text-sm text-ink-soft">아직 가져온 공고가 없어요. 공고를 가져오면 문항과 마감일을 여기에서 볼 수 있어요.</p>
-          )}
+          <OverviewPostings />
         </section>
 
         <div className="flex flex-col gap-8">
