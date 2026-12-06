@@ -3,12 +3,12 @@
 import json
 import warnings
 
-import pytest
+from asgiref.sync import async_to_sync
+from django.test import AsyncClient
 
 from intro.ai.providers import get_provider
-from intro.applications.models import Answer, AnswerVersion, JobPosting, Question
+from intro.applications.models import Answer, AnswerVersion
 from intro.security.rls import owner_scope
-from intro.vault.models import Experience, Profile
 
 
 def parse_sse(response) -> list[tuple[str, dict]]:
@@ -22,34 +22,30 @@ def parse_sse(response) -> list[tuple[str, dict]]:
     return events
 
 
-@pytest.fixture
-def answer(user):
-    with owner_scope(user.pk):
-        Profile(owner=user, data={"name": "김지원", "phone": "010-1234-5678"}).save()
-        exp = Experience(
-            owner=user,
-            title="물류 대시보드 개선",
-            star={
-                "situation": "팀장 김지원으로 참여. 담당자 연락처 010-1234-5678로 문의가 몰림",
-                "result": "문의 40% 감소",
-            },
+def _stream_generation(user, answer):
+    """비동기 뷰는 같은 이벤트 루프에서 본문을 끝까지 읽어야 백그라운드 생성 작업이 끝난다."""
+    client = AsyncClient()
+    client.force_login(user)
+
+    async def run():
+        res = await client.post(
+            f"/api/v1/answers/{answer.id}/generate", data="{}", content_type="application/json"
         )
-        exp.save()
-        posting = JobPosting(owner=user, company="한빛테크", role="웹 개발")
-        posting.save()
-        q = Question.objects.create(owner=user, posting=posting, prompt="지원 동기", limit_max=120)
-        ans = Answer.objects.create(owner=user, question=q)
-    ans._experience_id = exp.id
-    return ans
+        body = b"".join([chunk async for chunk in res.streaming_content])
+        return res, body
+
+    res, body = async_to_sync(run)()
+    events = []
+    for block in body.decode().strip().split("\n\n"):
+        lines = dict(line.split(": ", 1) for line in block.splitlines())
+        events.append((lines["event"], json.loads(lines["data"])))
+    return res, events
 
 
-def test_generation_masks_pii_and_saves_ai_version(user, client_for, answer):
-    res = client_for(user).post(
-        f"/api/v1/answers/{answer.id}/generate", data="{}", content_type="application/json"
-    )
+def test_generation_masks_pii_and_saves_ai_version(user, answer):
+    res, events = _stream_generation(user, answer)
     assert res.status_code == 200
     assert res["Content-Type"].startswith("text/event-stream")
-    events = parse_sse(res)
 
     kinds = [e for e, _ in events]
     assert kinds[0] == "delta" and kinds[-1] == "done"

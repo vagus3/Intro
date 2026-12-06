@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronRight, FileText, ShieldCheck, UserRound } from "lucide-react";
 import { type setDisplayPreference, useCopy } from "./display-preferences";
 import { PreferenceSelect, useSystemPreferences } from "./preference-select";
+import { PushAlertRow } from "./push-notifications";
 
 interface ChoiceProps {
   name: Parameters<typeof setDisplayPreference>[0];
@@ -42,6 +43,7 @@ export function SystemSettings({editor = false}: {editor?:boolean}) {
       </SettingsGroup>
       <SettingsGroup title={t("알림","Notifications")}>
         <Choice name="completionAlerts" {...preferences.completionAlerts} description={t("선택한 칸을 채우면 앱 안에 알림을 띄워요.","Show an in-app notification after selected fields are filled.")} onSaved={setSaved}/>
+        <PushAlertRow/>
       </SettingsGroup>
       <SettingsGroup title={t("계정","Account")}>
         <Link href="/settings/account" className="policy-link"><UserRound size={18}/>{t("로그인·로그아웃·탈퇴","Sign in, sign out and delete account")}<ChevronRight size={17}/></Link>

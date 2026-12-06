@@ -11,6 +11,7 @@ POST /api/v1/answers/{answer_id}/generate  body: {"experience_ids": [...], "tone
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from uuid import UUID
@@ -34,6 +35,7 @@ from intro.ai.prompts import strip_citations
 from intro.ai.providers import get_provider
 from intro.ai.quota import allow_ai
 from intro.audit.service import record
+from intro.notify.push import notify_owner
 from intro.security.rls import owner_scope
 from intro.vault.models import Experience, Profile
 
@@ -91,6 +93,66 @@ def _save_version(user, answer_id: UUID, text: str, cited: list[str], meta: dict
         )
 
 
+_background: set[asyncio.Task] = set()
+
+GENERATION_DONE = {
+    "title": "자기소개서 초안이 준비됐어요",
+    "body": "작업실에서 확인하고 적용해 보세요.",
+    "url": "/dashboard",
+}
+GENERATION_FAILED = {
+    "title": "초안 생성에 실패했어요",
+    "body": "작업실에서 다시 시도해 주세요.",
+    "url": "/dashboard",
+}
+
+
+async def _run_generation(user, answer_id: UUID, ctx, prepared, provider, out: asyncio.Queue) -> None:
+    unmasker = StreamingUnmasker(prepared.tokens)
+    parts: list[str] = []
+    try:
+        async for chunk in provider.stream(system=prepared.system, user=prepared.user):
+            parts.append(chunk)
+            ready = unmasker.feed(chunk)
+            if ready:
+                await out.put(sse("delta", {"text": ready}))
+        rest = unmasker.flush()
+        if rest:
+            await out.put(sse("delta", {"text": rest}))
+
+        masked, refs = strip_citations("".join(parts))
+        text, status, retries = await fit_to_limit(masked, ctx, provider, prepared.tokens)
+        ref_map = ctx.ref_to_id()
+        cited = [str(ref_map[r]) for r in refs if r in ref_map]
+        counts = textrules.count(text, **rule_kwargs(ctx.rule))
+        version = await sync_to_async(_save_version)(
+            user,
+            answer_id,
+            text,
+            cited,
+            {"provider": provider.name, "retries": retries, "counts": counts},
+        )
+        await out.put(
+            sse(
+                "done",
+                {
+                    "version_id": str(version.id),
+                    "text": text,
+                    "counts": counts,
+                    "status": status,
+                    "cited_experience_ids": cited,
+                },
+            )
+        )
+        await notify_owner(user.pk, GENERATION_DONE)
+    except Exception:
+        logger.exception("AI 생성 실패 answer=%s", answer_id)
+        await out.put(sse("error", {"detail": "생성 중 오류가 발생했습니다. 다시 시도해 주세요."}))
+        await notify_owner(user.pk, GENERATION_FAILED)
+    finally:
+        await out.put(None)
+
+
 @transaction.non_atomic_requests  # 비동기 뷰는 ATOMIC_REQUESTS 대상이 아님 → owner_scope로 직접 관리
 @require_POST
 async def generate_answer_stream(request, answer_id: UUID):
@@ -114,44 +176,16 @@ async def generate_answer_stream(request, answer_id: UUID):
     provider = get_provider()
     prepared = build_prompt(ctx)
 
-    async def events():
-        unmasker = StreamingUnmasker(prepared.tokens)
-        parts: list[str] = []
-        try:
-            async for chunk in provider.stream(system=prepared.system, user=prepared.user):
-                parts.append(chunk)
-                ready = unmasker.feed(chunk)
-                if ready:
-                    yield sse("delta", {"text": ready})
-            rest = unmasker.flush()
-            if rest:
-                yield sse("delta", {"text": rest})
+    # 생성은 요청(연결)과 분리된 백그라운드 작업으로 돌린다. 화면을 떠나도 끝까지 실행되어
+    # 결과가 저장되고, 끝나면 푸시 알림을 보낸다. 연결이 살아 있으면 같은 이벤트를 스트림으로 전달한다.
+    queue: asyncio.Queue[str | None] = asyncio.Queue()
+    task = asyncio.create_task(_run_generation(user, answer_id, ctx, prepared, provider, queue))
+    _background.add(task)
+    task.add_done_callback(_background.discard)
 
-            masked, refs = strip_citations("".join(parts))
-            text, status, retries = await fit_to_limit(masked, ctx, provider, prepared.tokens)
-            ref_map = ctx.ref_to_id()
-            cited = [str(ref_map[r]) for r in refs if r in ref_map]
-            counts = textrules.count(text, **rule_kwargs(ctx.rule))
-            version = await sync_to_async(_save_version)(
-                user,
-                answer_id,
-                text,
-                cited,
-                {"provider": provider.name, "retries": retries, "counts": counts},
-            )
-            yield sse(
-                "done",
-                {
-                    "version_id": str(version.id),
-                    "text": text,
-                    "counts": counts,
-                    "status": status,
-                    "cited_experience_ids": cited,
-                },
-            )
-        except Exception:
-            logger.exception("AI 생성 실패 answer=%s", answer_id)
-            yield sse("error", {"detail": "생성 중 오류가 발생했습니다. 다시 시도해 주세요."})
+    async def events():
+        while (item := await queue.get()) is not None:
+            yield item
 
     response = StreamingHttpResponse(events(), content_type="text/event-stream; charset=utf-8")
     response["Cache-Control"] = "no-cache, no-store"
