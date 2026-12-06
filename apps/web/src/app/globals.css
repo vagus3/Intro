@@ -523,3 +523,51 @@ html:has(.confirm-dialog[open]) { overflow: hidden; }
 .recovery-codes code { font: 600 .95rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; }
 .recovery-tools { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .recovery-tools .auth-secondary { flex: 1 1 8rem; width: auto; }
+
+/* 고객센터 */
+.help-page { display: grid; gap: 2.5rem; }
+.help-section { scroll-margin-top: 5rem; display: grid; gap: 1.1rem; min-width: 0; }
+.help-section > h2 { font-size: 1.25rem; font-weight: 650; letter-spacing: -.01em; }
+.help-board { display: grid; gap: 1rem; }
+.help-search { display: flex; align-items: center; gap: .6rem; min-height: 3rem; padding: 0 .9rem; border: 1px solid #c7d1e0; border-radius: .7rem; background: #fbfcff; color: var(--color-ink-soft); transition: border-color .15s ease; }
+.help-search:focus-within { border-color: var(--color-accent); color: var(--color-accent); }
+.help-search input { flex: 1; min-width: 0; min-height: 2.9rem; background: transparent; color: var(--color-ink); font: 400 1rem/1.5 var(--font-sans); border: 0; outline: 0; }
+.help-search input::placeholder { color: #647188; }
+.help-chips { display: inline-flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; border: 1px solid var(--color-rule); border-radius: .75rem; background: var(--color-sheet); }
+.help-chips button { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: .45rem .8rem; border-radius: .55rem; color: var(--color-ink-soft); font-size: .93rem; font-weight: 550; }
+.help-chips button:hover { color: var(--color-accent); }
+.help-chips button[aria-pressed="true"] { color: #2943a6; background: var(--color-accent-wash); font-weight: 650; }
+.help-chips small { font-size: .78rem; font-variant-numeric: tabular-nums; color: var(--color-ink-soft); }
+.help-status { font-size: .92rem; color: var(--color-ink-soft); }
+.faq-list { border-top: 1px solid var(--color-rule); }
+.faq-entry { scroll-margin-top: 5rem; border-bottom: 1px solid var(--color-rule); }
+.faq-question { min-height: 3.5rem; padding: 1rem .25rem; font-weight: 600; color: var(--color-ink); }
+.faq-question:hover { color: var(--color-accent); }
+.faq-question small { flex: none; padding: .1rem .5rem; border-radius: var(--radius-chip); background: var(--color-desk); color: var(--color-ink-soft); font-size: .78rem; font-weight: 500; }
+.faq-question .dropdown-chevron { margin-inline-start: 0; }
+.faq-entry:target .faq-question { color: var(--color-accent); }
+.faq-answer { display: grid; gap: .6rem; padding: 0 .25rem 1.1rem; }
+.faq-answer p { line-height: 1.75; color: var(--color-ink-soft); }
+.faq-answer .text-action { justify-self: start; min-height: 2.75rem; display: inline-flex; align-items: center; padding: 0 .25rem; font-weight: 600; }
+.help-hit { border-radius: .2rem; padding: 0 .08rem; background: var(--color-accent-wash); color: #20367f; }
+.help-empty { display: grid; gap: .6rem; padding: 1.25rem; border: 1px dashed var(--color-rule-strong); border-radius: var(--radius-sheet); background: var(--color-sheet); color: var(--color-ink-soft); }
+.help-empty p { line-height: 1.6; }
+.help-empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+.inquiry-block { display: grid; gap: .9rem; }
+.inquiry-form { display: grid; gap: 1.25rem; padding: clamp(1.1rem, 2.4vw, 1.6rem); }
+.inquiry-form .resume-field > label { font-size: 1rem; font-weight: 600; }
+.inquiry-form small { display: block; }
+.inquiry-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.mail-fallback { display: grid; gap: .65rem; padding: clamp(1rem, 2vw, 1.3rem); border: 1px solid var(--color-rule); border-radius: var(--radius-sheet); background: var(--color-sheet); }
+.mail-fallback .action-solid { justify-self: start; }
+.mail-address { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .6rem .75rem; border-radius: var(--radius-control); background: var(--color-desk); }
+.mail-address span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .95rem; overflow-wrap: anywhere; }
+.my-inquiries { display: grid; border-top: 1px solid var(--color-rule); }
+.my-inquiries > li { border-bottom: 1px solid var(--color-rule); }
+.my-inquiry > summary { min-height: 3.5rem; padding: .9rem .25rem; flex-wrap: wrap; }
+.my-inquiry > summary strong { min-width: 0; font-weight: 600; }
+.my-inquiry > summary small { color: var(--color-ink-soft); font-size: .85rem; }
+.my-inquiry-body { display: grid; gap: .6rem; padding: 0 .25rem 1.1rem; }
+.my-inquiry-label { font-size: .85rem; font-weight: 600; color: var(--color-ink-soft); }
+.my-inquiry-text { white-space: pre-wrap; line-height: 1.7; overflow-wrap: anywhere; }
+.my-inquiry-answer { display: grid; gap: .45rem; padding: .85rem 1rem; border-radius: var(--radius-control); background: var(--color-desk); }
