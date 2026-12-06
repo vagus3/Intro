@@ -1,8 +1,8 @@
-import { KeyRound, ShieldCheck, EyeOff } from "lucide-react";
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { PostingRow } from "@/components/overview/posting-row";
+import { OverviewPostings } from "@/components/overview/overview-postings";
 import { Chip, SectionTitle } from "@/components/ui";
 import { experiences, persona, postings, recentResults } from "@/lib/mock-data";
 import { sortByDeadline } from "@/lib/posting-list";
@@ -20,7 +20,6 @@ const COMPETENCIES = [
 export default function DashboardPage() {
   const upcoming = sortByDeadline(postings);
   const thisWeek = upcoming.filter((p) => p.dday <= 7).length;
-  const maxComp = Math.max(...COMPETENCIES.map((c) => c.count), 1);
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-10">
@@ -38,11 +37,7 @@ export default function DashboardPage() {
             <span id="applications-heading">진행 중인 지원서</span>
           </SectionTitle>
           <p className="mb-3 text-sm text-ink-soft">마감이 가까운 순서로 보여 드려요.</p>
-          {upcoming.length > 0 ? (
-            <ol className="sheet divide-y divide-rule">{upcoming.map((p) => <PostingRow key={p.id} posting={p} />)}</ol>
-          ) : (
-            <p className="sheet p-5 text-sm text-ink-soft">아직 가져온 공고가 없어요. 공고를 가져오면 문항과 마감일을 여기에서 볼 수 있어요.</p>
-          )}
+          <OverviewPostings />
         </section>
 
         <div className="flex flex-col gap-8">
@@ -55,20 +50,20 @@ export default function DashboardPage() {
                 경험 카드 <strong className="font-semibold">{experiences.length}개</strong>로 지원서 {postings.length}곳을 쓰고 있어요.
               </p>
               <p className="mt-1 text-sm text-ink-soft">자주 묻는 역량별로 연결된 경험 수예요.</p>
-              <ul className="mt-4 flex flex-col gap-2.5">
-                {COMPETENCIES.map((c) => (
-                  <li key={c.name} className="grid grid-cols-[72px_minmax(0,1fr)_28px] items-center gap-3 text-sm">
-                    <span className="text-ink">{c.name}</span>
-                    <span className="h-1.5 rounded-full bg-desk">
-                      <span
-                        className="block h-full rounded-full bg-ink/80"
-                        style={{ width: `${(c.count / maxComp) * 100}%` }}
-                      />
-                    </span>
-                    <span className={c.count === 0 ? "font-medium text-over" : "text-ink-soft"}>{c.count}</span>
-                  </li>
+              <p className="mt-2 text-sm text-ink">
+                {COMPETENCIES.map((c, i) => (
+                  <Fragment key={c.name}>
+                    {i > 0 ? " · " : null}
+                    {c.count === 0 ? (
+                      <span className="font-medium text-over">{c.name} 0(연결된 경험 없음)</span>
+                    ) : (
+                      <>
+                        {c.name} {c.count}
+                      </>
+                    )}
+                  </Fragment>
                 ))}
-              </ul>
+              </p>
               <p className="mt-4 border-t border-rule pt-3 text-sm text-ink-soft">
                 &lsquo;도전&rsquo;을 묻는 문항이 3곳에 있는데 연결된 경험이 없어요.{" "}
                 <Link href="/vault" className="font-medium text-ink text-action">
@@ -76,33 +71,6 @@ export default function DashboardPage() {
                 </Link>
               </p>
             </div>
-          </section>
-
-          <section aria-labelledby="security-heading">
-            <SectionTitle>
-              <span id="security-heading">이번 달 데이터 보호</span>
-            </SectionTitle>
-            <ul className="sheet flex flex-col gap-3 p-5 text-sm">
-              <li className="flex gap-3">
-                <EyeOff size={17} className="mt-0.5 shrink-0 text-grid-ink" aria-hidden="true" />
-                <span>
-                  AI 초안 요청 14건 모두 <strong className="font-semibold">이름·연락처를 가린 채</strong> 보냈어요.
-                </span>
-              </li>
-              <li className="flex gap-3">
-                <KeyRound size={17} className="mt-0.5 shrink-0 text-grid-ink" aria-hidden="true" />
-                <span>패스키로만 로그인했어요. 마지막 로그인: 오늘 09:12</span>
-              </li>
-              <li className="flex gap-3">
-                <ShieldCheck size={17} className="mt-0.5 shrink-0 text-grid-ink" aria-hidden="true" />
-                <span>
-                  운영자가 내 데이터를 연 기록은 없어요.{" "}
-                  <Link href="/settings/security" className="text-action">
-                    접근 기록
-                  </Link>
-                </span>
-              </li>
-            </ul>
           </section>
 
           <section aria-labelledby="results-heading">
