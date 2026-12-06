@@ -25,7 +25,8 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <ul className="flex flex-col gap-0.5">
       {NAV.map(({ href, label, en, icon: Icon }) => {
-        const active = pathname === href || pathname.startsWith(href + "/") || (href === "/dashboard" && ["/apply-assist","/writing-preferences"].includes(pathname));
+        // 지원서 목록을 지원 현황에 합쳐 작성실에서는 지원 현황을 표시
+        const active = pathname === href || pathname.startsWith(href + "/") || (href === "/dashboard" && ["/apply-assist","/writing-preferences"].includes(pathname)) || (href === "/overview" && pathname.startsWith("/applications/"));
         return (
           <li key={href}>
             <Link

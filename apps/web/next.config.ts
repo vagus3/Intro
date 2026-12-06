@@ -59,6 +59,11 @@ const nextConfig: NextConfig = {
   ...(staticExport
     ? {}
     : {
+        // 지원서 목록(/applications)은 지원 현황(/overview)으로 합쳤다. 작성실(/applications/[id])은 그대로.
+        // 정적 미리보기에서는 redirects가 동작하지 않아 app/(app)/applications/page.tsx가 안내와 링크를 보여 준다.
+        async redirects() {
+          return [{ source: "/applications", destination: "/overview", permanent: false }];
+        },
         async headers() {
           const samplePolicy = csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
           return [

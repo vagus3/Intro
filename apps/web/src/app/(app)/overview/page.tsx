@@ -2,19 +2,12 @@ import { KeyRound, ShieldCheck, EyeOff } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ManuscriptMeter } from "@/components/manuscript-meter";
-import { Chip, DDay, LinkButton, SectionTitle } from "@/components/ui";
-import { experiences, persona, postings, recentResults, SOURCE_LABEL } from "@/lib/mock-data";
-import { count, evaluate } from "@/lib/text-rules";
+import { PostingRow } from "@/components/overview/posting-row";
+import { Chip, SectionTitle } from "@/components/ui";
+import { experiences, persona, postings, recentResults } from "@/lib/mock-data";
+import { sortByDeadline } from "@/lib/posting-list";
 
 export const metadata: Metadata = { title: "지원 현황" };
-
-function postingProgress(postingId: string) {
-  const p = postings.find((x) => x.id === postingId)!;
-  const isDone = (q: (typeof p.questions)[number]) => !!q.body && !evaluate(count(q.body, q.rule), q.limit).over;
-  const next = p.questions.find((q) => !isDone(q));
-  return { done: p.questions.filter(isDone).length, total: p.questions.length, next };
-}
 
 const COMPETENCIES = [
   { name: "문제해결", count: 3 },
@@ -25,13 +18,14 @@ const COMPETENCIES = [
 ];
 
 export default function DashboardPage() {
-  const upcoming = [...postings].sort((a, b) => a.dday - b.dday);
+  const upcoming = sortByDeadline(postings);
   const thisWeek = upcoming.filter((p) => p.dday <= 7).length;
   const maxComp = Math.max(...COMPETENCIES.map((c) => c.count), 1);
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-10">
       <header className="flex flex-col gap-2">
+        {/* 목데이터의 D-day·마감일이 11월 29일(일) 기준이라 날짜도 고정한다. 실제 공고 데이터로 바꿀 때 D-day와 함께 계산한다. */}
         <p className="text-ink-soft">11월 29일 일요일</p>
         <h1 className="max-w-3xl font-serif text-[2rem] font-semibold leading-snug tracking-[-0.015em] sm:text-[2.25rem]">
           {persona.firstName} 님, 7일 안에 마감되는 지원서가 {thisWeek}건 있어요.
@@ -39,49 +33,16 @@ export default function DashboardPage() {
       </header>
 
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <section aria-labelledby="deadline-heading">
-          <SectionTitle aside={<Link href="/applications" className="text-action">전체 보기</Link>}>
-            <span id="deadline-heading">마감 순서</span>
+        <section aria-labelledby="applications-heading">
+          <SectionTitle aside={<Link href="/postings/new" className="text-action">공고 가져오기</Link>}>
+            <span id="applications-heading">진행 중인 지원서</span>
           </SectionTitle>
-          <ol className="sheet divide-y divide-rule">
-            {upcoming.map((p) => {
-              const { done, total, next } = postingProgress(p.id);
-              const current = next ?? p.questions[p.questions.length - 1];
-              const cur = evaluate(count(current.body, current.rule), current.limit);
-              return (
-                <li key={p.id} className="grid gap-4 p-5 sm:grid-cols-[72px_minmax(0,1fr)_auto] sm:items-center">
-                  <div className="flex items-baseline gap-2 sm:flex-col sm:gap-0">
-                    <DDay days={p.dday} size="lg" />
-                    <span className="text-2xs text-ink-soft">{p.deadline.split(" ").slice(0, 2).join(" ")}</span>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-semibold text-ink">{p.company}</h3>
-                      <span className="text-ink-soft">{p.role}</span>
-                      <Chip>{SOURCE_LABEL[p.source]}</Chip>
-                    </div>
-                    <p className="mt-2 text-sm text-ink-soft">
-                      문항 {done}/{total} 완료
-                      {next ? (
-                        <>
-                          , 다음 문항: <span className="text-ink">{next.short}</span>
-                          {cur.over ? <span className="text-over"> ({Math.abs(cur.remaining)}자 초과)</span> : null}
-                        </>
-                      ) : (
-                        ", 모두 제한 안에 들어왔어요"
-                      )}
-                    </p>
-                    <div className="mt-2">
-                      <ManuscriptMeter used={cur.used} max={cur.max} basis={current.limit.basis} columns={35} cellSize={7} showLegend={false} />
-                    </div>
-                  </div>
-                  <LinkButton href={`/applications/${p.id}`} variant={p.dday <= 3 ? "primary" : "secondary"}>
-                    이어 쓰기
-                  </LinkButton>
-                </li>
-              );
-            })}
-          </ol>
+          <p className="mb-3 text-sm text-ink-soft">마감이 가까운 순서로 보여 드려요.</p>
+          {upcoming.length > 0 ? (
+            <ol className="sheet divide-y divide-rule">{upcoming.map((p) => <PostingRow key={p.id} posting={p} />)}</ol>
+          ) : (
+            <p className="sheet p-5 text-sm text-ink-soft">아직 가져온 공고가 없어요. 공고를 가져오면 문항과 마감일을 여기에서 볼 수 있어요.</p>
+          )}
         </section>
 
         <div className="flex flex-col gap-8">

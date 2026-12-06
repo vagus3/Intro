@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test src/lib/text-rules/count.test.ts src/lib/japanese.test.ts src/lib/resume.test.ts src/lib/doc-sync.test.ts",
+    "test": "node --test src/lib/text-rules/count.test.ts src/lib/japanese.test.ts src/lib/resume.test.ts src/lib/doc-sync.test.ts src/lib/posting-list.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install chromium",
     "typecheck": "tsc --noEmit",
