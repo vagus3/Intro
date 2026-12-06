@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useDisplayPreference } from "@/components/display-preferences";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { ManuscriptMeter } from "@/components/manuscript-meter";
+import { answerProgress } from "@/lib/answer-progress";
 import { AiMark, Button, Chip, DDay } from "@/components/ui";
 import { MarkedEditor } from "@/components/workspace/marked-editor";
 import { getExperience, ruleChips, SOURCE_LABEL, type Posting, type Question } from "@/lib/mock-data";
@@ -187,6 +188,7 @@ export function Workspace({ posting }: { posting: Posting }) {
           <ol className="flex gap-2 overflow-x-auto pb-1 xl:flex-col xl:overflow-visible">
             {posting.questions.map((item, i) => {
               const m = measure(bodies[item.id] ?? "", item);
+              const progress = answerProgress(m.status, item.limit.basis);
               const selected = i === active;
               return (
                 <li key={item.id} className="min-w-60 xl:min-w-0">
@@ -204,12 +206,8 @@ export function Workspace({ posting }: { posting: Posting }) {
                       <span className="truncate text-sm text-ink-soft">{item.short}</span>
                     </span>
                     <ManuscriptMeter used={m.status.used} max={item.limit.max} basis={item.limit.basis} columns={25} cellSize={6} showLegend={false} />
-                    <span className={clsx("text-2xs", m.status.over ? "font-medium text-over" : "text-ink-soft")}>
-                      {m.status.used === 0
-                        ? "아직 비어 있어요"
-                        : m.status.over
-                          ? `${Math.abs(m.status.remaining)}${item.limit.basis === "bytes" ? "바이트" : "자"} 초과`
-                          : `${m.status.used.toLocaleString("ko-KR")} / ${item.limit.max.toLocaleString("ko-KR")}${item.limit.basis === "bytes" ? "바이트" : "자"}`}
+                    <span className={clsx("text-2xs", progress.tone === "over" ? "font-medium text-over" : "text-ink-soft")}>
+                      {progress.label}
                     </span>
                   </button>
                 </li>

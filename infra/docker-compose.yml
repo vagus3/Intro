@@ -51,6 +51,8 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_SSLMODE: disable
       INTRO_KEY_PROVIDER: local
+      # DEBUG가 꺼진 운영 이미지는 로컬 마스터키를 기본으로 거부한다. 로컬 실행에서만 허용(운영은 aws-kms)
+      INTRO_ALLOW_LOCAL_KEK: "1"
       # infra/.env에서 읽는다(README의 Docker 절 참고)
       INTRO_LOCAL_KEK: ${INTRO_LOCAL_KEK:-}
       INTRO_LLM_PROVIDER: ${INTRO_LLM_PROVIDER:-fake}

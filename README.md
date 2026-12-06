@@ -107,5 +107,6 @@ docker compose -f infra/docker-compose.yml --profile app up -d --build
 1. 로그인·가입·탈퇴 화면은 완료(`apps/web/README.md`). 남은 일: 이력서를 계정(서버)에 저장, API 운영 배포와 메일 발송 설정
 2. 경험·답변 자동 저장, 버전 비교
 3. Web Push 마감 알림(서비스 워커)
-4. 크롬 확장(MV3)의 사이트별 입력 컨트롤 지원 확대와 글자수 규칙 검증
+4. 크롬 확장(MV3)의 사이트별 입력 컨트롤 지원 확대와 글자수 규칙 검증. 일본 사이트(마이나비·KOREC 등)는 실제 지원서 양식에서 칸 인식 확인 필요
+5. 일본어 변환: 실제 AI 제공자(`INTRO_LLM_PROVIDER=openai_compatible`)를 연결해 번역 품질 점검, 출시 전 처리방침에 제공자·처리 국가 명시
 5. 공개 출시 전: KMS 전환, 키 저장소 분리, nonce CSP, 개인정보 처리방침·AI 이용 안내(01-security.md 5장)

@@ -65,7 +65,7 @@ const nextConfig: NextConfig = {
             { source: "/(.*)", headers: securityHeaders },
             // 서비스 워커는 항상 최신을 받아야 알림 처리 변경이 바로 반영된다
             { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
-            ...["sample-career", "sample-essay"].map(name => ({
+            ...["sample-career", "sample-essay", "sample-ja"].map(name => ({
               source: "/bridge/" + name + ".html",
               headers: [{ key: "Content-Security-Policy", value: samplePolicy }],
             })),
