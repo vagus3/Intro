@@ -525,10 +525,10 @@ html:has(.confirm-dialog[open]) { overflow: hidden; }
 .recovery-tools .auth-secondary { flex: 1 1 8rem; width: auto; }
 
 /* 고객센터 */
-.help-page { display: grid; gap: 2.5rem; }
-.help-section { scroll-margin-top: 5rem; display: grid; gap: 1.1rem; min-width: 0; }
+.help-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+.help-section { scroll-margin-top: 5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; min-width: 0; }
 .help-section > h2 { font-size: 1.25rem; font-weight: 650; letter-spacing: -.01em; }
-.help-board { display: grid; gap: 1rem; }
+.help-board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .help-search { display: flex; align-items: center; gap: .6rem; min-height: 3rem; padding: 0 .9rem; border: 1px solid #c7d1e0; border-radius: .7rem; background: #fbfcff; color: var(--color-ink-soft); transition: border-color .15s ease; }
 .help-search:focus-within { border-color: var(--color-accent); color: var(--color-accent); }
 .help-search input { flex: 1; min-width: 0; min-height: 2.9rem; background: transparent; color: var(--color-ink); font: 400 1rem/1.5 var(--font-sans); border: 0; outline: 0; }
