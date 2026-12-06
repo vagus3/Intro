@@ -43,4 +43,9 @@ test("보관함 항목을 추가하고 공고에 맞춰 바로 확인한 뒤 공
   await expect(page.getByRole("button", { name: /위로|Up/ }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "미리 보기" })).toBeVisible();
   await expect(page.getByRole("complementary").getByText("React", { exact: true })).toBeVisible();
+
+  await page.goto("/vault?view=timeline");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("status").filter({ hasText: "활동 1개" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "교내 해커톤" })).toBeVisible();
 });
