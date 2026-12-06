@@ -18,6 +18,7 @@ uv run pytest                           # PostgreSQL 환경변수를 주면 RLS 
 | `intro/applications` | 공고·문항·답변·버전, AI 생성 스트림(SSE) |
 | `intro/ai` | 프롬프트, LLM 제공자(fake / OpenAI 호환), 마스킹→생성→복원 파이프라인 |
 | `intro/textrules` | Rust 엔진 어댑터 + Python 폴백 |
+| `intro/support` | 고객센터 문의(`Inquiry`, 평문 저장·운영자 RLS 정책), 알림 메일(내용 없음). 관리자 답변 경로: `/admin/support/inquiry/`, 권한 확인 후에만 운영자 범위를 켬(`support/admin.py`) |
 
 API 문서(개발): http://localhost:8000/api/v1/docs
 
