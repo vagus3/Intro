@@ -9,7 +9,7 @@ export function limitUnit(basis: LimitBasis = "with_spaces") {
 
 /**
  * 문항 하나의 분량 상태를 짧은 글로 만든다.
- * 지원서 목록과 작성실의 문항 목록이 같은 표현을 쓰도록 한곳에 둔다.
+ * 지원 현황의 지원서 목록과 작성실의 문항 목록이 같은 표현을 쓰도록 한곳에 둔다.
  */
 export function answerProgress(
   status: Pick<LimitStatus, "used" | "max" | "remaining" | "over">,

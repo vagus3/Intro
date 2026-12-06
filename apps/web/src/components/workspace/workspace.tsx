@@ -160,8 +160,8 @@ export function Workspace({ posting }: { posting: Posting }) {
       <header className="flex flex-col gap-4 border-b border-rule pb-5 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
           <nav aria-label="경로" className="text-sm text-ink-soft">
-            <Link href="/applications" className="text-action">
-              지원서
+            <Link href="/overview" className="text-action">
+              지원 현황
             </Link>
             <span aria-hidden="true"> / </span>
             <span>{posting.company}</span>
