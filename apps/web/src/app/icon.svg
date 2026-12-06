@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <rect width="64" height="64" rx="14" fill="#eef1eb"/>
   <rect x="10" y="10" width="44" height="44" rx="4" fill="#ffffff" stroke="#2e7550" stroke-width="3"/>
-  <!-- 원고지 칸 안의 i를 사람으로: 점은 머리, 세로획은 몸통, 아래 끝은 가는 두 다리, 몸에 붙은 곧은 팔 -->
+  <!-- 원고지 칸 안의 i를 사람으로: 점은 머리, 세로획은 몸통, 아래 끝은 가는 두 다리, 어깨에서 내려오는 곧은 팔 -->
   <g fill="none" stroke="#1b2440" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M27 35 32 29.2l5 5.8" stroke-width="3.2"/>
-    <path d="M32 28v12" stroke-width="6"/>
-    <path d="M32 39.5l-2.6 6.5M32 39.5l2.6 6.5" stroke-width="3.2"/>
+    <path d="M27.6 34.6 32 29.4l4.4 5.2" stroke-width="2.2"/>
+    <path d="M32 28v12" stroke-width="4.2"/>
+    <path d="M32 39.5l-2.2 6.5M32 39.5l2.2 6.5" stroke-width="2.2"/>
   </g>
-  <circle cx="32" cy="19.5" r="3.6" fill="#1b2440"/>
+  <circle cx="32" cy="20" r="3.2" fill="#1b2440"/>
 </svg>
