@@ -14,6 +14,7 @@ import { MarkedEditor } from "@/components/workspace/marked-editor";
 import { getExperience, ruleChips, SOURCE_LABEL, type Posting, type Question } from "@/lib/mock-data";
 import { count, enableWasm, evaluate, getEngine, type CountRule } from "@/lib/text-rules";
 import { overflowIndex } from "@/lib/text-rules/overflow";
+import { saveAnswerDraft, usePostingBodies } from "@/components/use-answer-drafts";
 
 const AI_DRAFTS: Record<string, string> = {
   q2: `인턴으로 일하던 물류 스타트업에서 가장 어려웠던 문제는 배차 관제 대시보드의 첫 화면이 4초 넘게 걸리던 일이었습니다. 아침 배차 시간에는 담당자 여러 명이 동시에 화면을 새로 고치면서 불만이 계속 쌓였습니다.
@@ -72,9 +73,8 @@ function fitToLimit(text: string, q: Question): { text: string; note: string } {
 export function Workspace({ posting }: { posting: Posting }) {
   const reduceMotion = useDisplayPreference("reduceMotion");
   const [active, setActive] = useState(0);
-  const [bodies, setBodies] = useState<Record<string, string>>(() =>
-    Object.fromEntries(posting.questions.map((q) => [q.id, q.body])),
-  );
+  const bodies = usePostingBodies(posting);
+  const setBody = (id: string, text: string) => { saveAnswerDraft(posting.id, id, text); };
   const [draft, setDraft] = useState<{ status: "idle" | "streaming" | "ready"; text: string }>({ status: "idle", text: "" });
   const [notice, setNotice] = useState<string | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
@@ -139,7 +139,7 @@ export function Workspace({ posting }: { posting: Posting }) {
   }
 
   function applyDraft() {
-    setBodies((b) => ({ ...b, [q.id]: draft.text }));
+    setBody(q.id, draft.text);
     setDraft({ status: "idle", text: "" });
     setNotice("AI 초안을 이 문항에 적용했어요.");
   }
@@ -150,7 +150,7 @@ export function Workspace({ posting }: { posting: Posting }) {
     setConfirmation({
       title: "답변 분량을 줄일까요?", confirmLabel: "분량 줄이기",
       description: "문항 " + (active + 1) + "의 빈 줄을 합치고, 제한을 넘으면 뒤에서부터 문장을 덜어내요.",
-      onConfirm: () => { setBodies((b) => ({ ...b, [q.id]: result.text })); setNotice(result.note); },
+      onConfirm: () => { setBody(q.id, result.text); setNotice(result.note); },
     });
   }
 
@@ -236,7 +236,7 @@ export function Workspace({ posting }: { posting: Posting }) {
           <div className="sheet focus-within:border-ink">
             <MarkedEditor
               value={body}
-              onChange={(v) => setBodies((b) => ({ ...b, [q.id]: v }))}
+              onChange={(v) => setBody(q.id, v)}
               terms={matchedTerms}
               overflowAt={overflowAt}
               label={`문항 ${active + 1} 답변`}
@@ -400,6 +400,7 @@ export function Workspace({ posting }: { posting: Posting }) {
             글자수는 {engine === "wasm" ? "Rust 엔진(WASM)" : "브라우저 엔진(TS)"}으로 세고, 저장할 때 서버가 같은 규칙으로 다시
             확인해요.
           </p>
+          <p className="text-2xs text-ink-faint">고친 답변은 이 브라우저에 저장되고, 지원 현황의 점검에도 쓰여요.</p>
         </aside>
       </div>
 
