@@ -17,6 +17,9 @@ const SAMPLE = `[한빛테크] 2026 하반기 신입 프론트엔드 개발자 �
 2. 직무와 관련된 경험 중 가장 어려웠던 문제와 해결 과정을 구체적으로 작성해 주세요. (공백 포함 1,000자 이내)
 3. 협업 과정에서 의견 충돌을 해결한 경험을 작성해 주세요. (500자 이내)
 
+인재상: 현장 사용자의 불편을 끝까지 파고드는 사람, 동료와 기준을 맞추며 협업하는 사람
+자격 요건: React, TypeScript
+
 우대 사항: React, 웹 접근성, 데이터 시각화 경험`;
 
 interface ParsedQuestion {
@@ -50,7 +53,13 @@ function parse(text: string) {
     .split(/[,·]/)
     .map((s) => s.replace(/경험$/, "").trim())
     .filter(Boolean);
-  return { company, role, deadline, questions, keywords };
+  const talent = splitList(text.match(/^\s*(인재상|이런 분을 찾아요|求める人物像)\s*[:：]\s*(.+)$/m)?.[2]);
+  const required = splitList(text.match(/^\s*(자격\s*요건|필수\s*(?:기술|사항|역량)?|必須)\s*[:：]\s*(.+)$/m)?.[2]);
+  return { company, role, deadline, questions, keywords, talent, required };
+}
+
+function splitList(text: string | undefined) {
+  return (text ?? "").split(/[,·、]/).map((s) => s.trim()).filter(Boolean);
 }
 
 const PROBE = "가나다 라마\n바사😀😀";
@@ -174,6 +183,12 @@ export function PostingImport() {
                 {k}
               </Chip>
             ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-rule p-5 text-sm">
+            <span className="text-ink-soft">인재상</span>
+            {parsed.talent.length ? parsed.talent.map((k) => <Chip key={k}>{k}</Chip>) : <span className="text-ink-faint">찾지 못했어요</span>}
+            <span className="ml-2 text-ink-soft">필수 기술</span>
+            {parsed.required.length ? parsed.required.map((k) => <Chip key={k}>{k}</Chip>) : <span className="text-ink-faint">찾지 못했어요</span>}
           </div>
         </div>
 

@@ -9,7 +9,7 @@ import { useDisplayPreference } from "@/components/display-preferences";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { ManuscriptMeter } from "@/components/manuscript-meter";
 import { answerProgress } from "@/lib/answer-progress";
-import { AiMark, Button, Chip, DDay } from "@/components/ui";
+import { AiMark, Button, Chip, DDay, LinkButton } from "@/components/ui";
 import { MarkedEditor } from "@/components/workspace/marked-editor";
 import { getExperience, ruleChips, SOURCE_LABEL, type Posting, type Question } from "@/lib/mock-data";
 import { count, enableWasm, evaluate, getEngine, type CountRule } from "@/lib/text-rules";
@@ -176,10 +176,13 @@ export function Workspace({ posting }: { posting: Posting }) {
             <Chip>{SOURCE_LABEL[posting.source]}</Chip>
           </div>
         </div>
-        <Button variant="primary" onClick={() => setSubmitOpen(true)}>
-          <ClipboardCopy size={16} aria-hidden="true" />
-          제출 도우미
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <LinkButton href={`/vault?view=resumes&posting=${posting.id}`}>공고별 이력서</LinkButton>
+          <Button variant="primary" onClick={() => setSubmitOpen(true)}>
+            <ClipboardCopy size={16} aria-hidden="true" />
+            제출 도우미
+          </Button>
+        </div>
       </header>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[220px_minmax(0,1fr)_300px]">
@@ -267,6 +270,9 @@ export function Workspace({ posting }: { posting: Posting }) {
 
           {/* AI 작업 */}
           <div className="flex flex-col gap-3 rounded-sheet border border-dashed border-rule-strong p-4">
+            <Link href={`/vault?posting=${posting.id}`} scroll={false} className="w-fit text-sm underline underline-offset-4">
+              보관함에서 항목을 골라 이 공고 추천 받기
+            </Link>
             <div className="flex flex-wrap gap-2">
               <Button id="generate-draft" variant="primary" onClick={() => leaveDraft(() => startDraft("draft"), "버리고 다시 쓰기")} disabled={draft.status === "streaming"}>
                 <PenLine size={16} aria-hidden="true" />
