@@ -87,8 +87,14 @@ export function VaultWorkspace() {
       </nav>
 
       <div role="status" className="flex flex-col gap-2 text-sm text-ink-soft">
-        <SyncNotice label={t("보관함 항목", "Library items")} snapshot={itemSnap} retry={() => itemStore.retry()} />
-        <SyncNotice label={t("공고별 이력서", "Résumés")} snapshot={variantSnap} retry={() => variantStore.retry()} />
+        {sameState(itemSnap, variantSnap) ? (
+          <SyncNotice snapshot={itemSnap} retry={() => { itemStore.retry(); variantStore.retry(); }} />
+        ) : (
+          <>
+            <SyncNotice label={t("보관함 항목", "Library items")} snapshot={itemSnap} retry={() => itemStore.retry()} />
+            <SyncNotice label={t("공고별 이력서", "Résumés")} snapshot={variantSnap} retry={() => variantStore.retry()} />
+          </>
+        )}
       </div>
 
       {serverMode && hasLocalCopy && !dismissed ? (
@@ -134,14 +140,18 @@ export function VaultWorkspace() {
   );
 }
 
-function SyncNotice({ label, snapshot, retry }: { label: string; snapshot: DocSnapshot<unknown>; retry: () => void }) {
+function sameState(a: DocSnapshot<unknown>, b: DocSnapshot<unknown>) {
+  return a.status === b.status && a.sync === b.sync && a.source === b.source;
+}
+
+function SyncNotice({ label, snapshot, retry }: { label?: string; snapshot: DocSnapshot<unknown>; retry: () => void }) {
   const t = useCopy();
   const text = noticeFor(snapshot.status, snapshot.sync, snapshot.source, t);
   if (!text) return null;
   const problem = snapshot.status === "error" || snapshot.sync === "offline" || snapshot.sync === "conflict";
   return (
     <p>
-      <span className="font-medium text-ink">{label}: </span>
+      {label ? <span className="font-medium text-ink">{label}: </span> : null}
       {text}
       {problem ? (
         <button type="button" onClick={retry} className="ml-2 underline underline-offset-4">

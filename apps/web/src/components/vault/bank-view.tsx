@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import clsx from "clsx";
 import { useState } from "react";
 
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
@@ -10,7 +11,6 @@ import { postings } from "@/lib/mock-data";
 import { pruneRefs } from "@/lib/resume-variants";
 import { CARD_KIND_LABEL, completeness, LEVEL_LABEL, type BankCard, type VaultItem } from "@/lib/vault-items";
 import { itemStore, variantStore } from "@/lib/vault-store";
-import clsx from "clsx";
 
 import { ItemForm } from "./item-form";
 import { RecommendPanel } from "./recommend-panel";
@@ -64,8 +64,11 @@ export function BankView({ items, cards, postingId, addKind, editId, editable, n
     setPending(null);
   }
 
+  const subtitleOf = (card: BankCard) => (card.kind === "skill" ? (card.level ? t(LEVEL_LABEL[card.level][0], LEVEL_LABEL[card.level][1]) : "") : card.subtitle);
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className={clsx("grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]", selectedCards.length > 0 && "pb-20 lg:pb-0")}>
+    <div className="flex min-w-0 flex-col gap-6">
       <div className="flex flex-wrap items-center gap-2">
         <LinkButton id="add-skill" href="/vault?add=skill" scroll={false} variant="secondary">
           {t("기술 스택 추가", "Add skill")}
@@ -144,11 +147,11 @@ export function BankView({ items, cards, postingId, addKind, editId, editable, n
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2 text-2xs text-ink-soft">
                     <Chip>{t(CARD_KIND_LABEL[card.kind][0], CARD_KIND_LABEL[card.kind][1])}</Chip>
-                    {card.source === "resume" ? <Chip tone="grid">{t("이력서", "Résumé")}</Chip> : null}
+                    {card.source === "resume" ? <Chip>{t("이력서", "Résumé")}</Chip> : null}
                     {card.period ? <span>{card.period}</span> : null}
                   </div>
                   <p className="font-semibold text-ink">{title}</p>
-                  {card.subtitle ? <p className="text-sm text-ink-soft">{card.kind === "skill" ? t(LEVEL_LABEL[card.level][0], LEVEL_LABEL[card.level][1]) : card.subtitle}</p> : null}
+                  {subtitleOf(card) ? <p className="text-sm text-ink-soft">{subtitleOf(card)}</p> : null}
                   {card.text ? <p className="prose-writing line-clamp-2 font-serif text-sm text-ink">{card.text}</p> : null}
                   {card.tags.length ? (
                     <div className="flex flex-wrap gap-1.5">
@@ -183,6 +186,8 @@ export function BankView({ items, cards, postingId, addKind, editId, editable, n
         </ul>
       )}
 
+    </div>
+
       <RecommendPanel
         selected={selectedCards}
         allCards={cards}
@@ -191,6 +196,21 @@ export function BankView({ items, cards, postingId, addKind, editId, editable, n
         onPosting={id => onQuery({ posting: id || null })}
         postingOptions={postings}
       />
+
+      {selectedCards.length > 0 ? (
+        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-rule bg-sheet p-3 lg:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              document.getElementById("recommend-panel")?.scrollIntoView({ block: "start" });
+              document.getElementById("recommend-heading")?.focus();
+            }}
+            className="h-11 w-full rounded-full bg-ink text-sm font-semibold text-white"
+          >
+            {t(`${selectedCards.length}개 선택됨 · 추천 받기`, `${selectedCards.length} selected · Get advice`)}
+          </button>
+        </div>
+      ) : null}
 
       {pending ? (
         <ConfirmationDialog

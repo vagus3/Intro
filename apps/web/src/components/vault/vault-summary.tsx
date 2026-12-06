@@ -42,11 +42,11 @@ export function VaultSummary() {
 
   return (
     <div className="flex flex-col gap-3">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+      <dl className="flex flex-col text-sm">
         {rows.map(([label, value]) => (
-          <div key={label} className="flex items-baseline justify-between gap-2 border-b border-rule py-1">
+          <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 border-b border-rule py-2">
             <dt className="text-ink-soft">{label}</dt>
-            <dd className="font-semibold text-ink">{value}{t("개", "")}</dd>
+            <dd className="whitespace-nowrap font-semibold text-ink">{t(`${value}개`, String(value))}</dd>
           </div>
         ))}
       </dl>

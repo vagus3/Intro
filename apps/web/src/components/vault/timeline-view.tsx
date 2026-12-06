@@ -109,7 +109,7 @@ function Row({ entry }: { entry: TimelineEntry }) {
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2 text-2xs text-ink-soft">
           <Chip>{t(CARD_KIND_LABEL[card.kind][0], CARD_KIND_LABEL[card.kind][1])}</Chip>
-          {card.source === "resume" ? <Chip tone="grid">{t("이력서", "Résumé")}</Chip> : null}
+          {card.source === "resume" ? <Chip>{t("이력서", "Résumé")}</Chip> : null}
         </div>
         <p className="font-semibold">{card.title || t("제목 없는 항목", "Untitled item")}</p>
         {card.subtitle ? <p className="text-sm text-ink-soft">{card.subtitle}</p> : null}

@@ -49,3 +49,24 @@ test("보관함 항목을 추가하고 공고에 맞춰 바로 확인한 뒤 공
   await expect(page.getByRole("status").filter({ hasText: "활동 1개" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "교내 해커톤" })).toBeVisible();
 });
+
+test("이력서 경력 카드의 '이력서에서 수정'은 대시보드의 그 항목으로 이동해 포커스를 둔다", async ({ page }) => {
+  await page.goto("/vault");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "intro.resume.source.v1",
+      JSON.stringify({
+        name: "김지원",
+        entries: [{ id: "career-main", kind: "career", title: "가온물류", role: "프론트엔드 인턴", period: "", action: "", result: "", links: [] }],
+      }),
+    ),
+  );
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  const card = page.getByRole("listitem").filter({ hasText: "가온물류" });
+  await expect(card.getByText("이력서", { exact: true })).toBeVisible();
+  await card.getByRole("link", { name: "이력서에서 수정" }).click();
+  await expect(page).toHaveURL(/\/dashboard#entry-career-main$/);
+  await expect(page.locator("#entry-career-main")).toBeFocused();
+});
