@@ -57,3 +57,24 @@ class ResumeDocument(OwnedModel):
 
     class Meta(OwnedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["owner", "kind"], name="vault_resume_owner_kind")]
+
+
+class BankDocument(OwnedModel):
+    """경험 보관함 문서: 직접 추가한 항목(items)과 공고별 이력서(variants).
+
+    회원·종류마다 한 행이고, 내용은 통째로 봉인한다.
+    """
+
+    SEAL_NAMESPACE = "vault.bank_document"
+
+    class Kind(models.TextChoices):
+        ITEMS = "items", "보관함 항목"
+        VARIANTS = "variants", "공고별 이력서"
+
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    data_ct = models.BinaryField(editable=False)
+    data = SealedJSON("data_ct")  # items: {"items": [...]}, variants: {"variants": [...]}
+    version = models.PositiveIntegerField(default=0)
+
+    class Meta(OwnedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=["owner", "kind"], name="vault_bank_owner_kind")]

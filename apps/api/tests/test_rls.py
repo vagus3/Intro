@@ -56,3 +56,12 @@ def test_resume_documents_are_isolated_by_owner(user, other_user):
         ResumeDocument(owner=user, kind="source", version=1, data={"name": "김지원"}).save()
     with owner_scope(other_user.pk):
         assert ResumeDocument.objects.count() == 0
+
+
+def test_bank_documents_are_isolated_by_owner(user, other_user):
+    from intro.vault.models import BankDocument
+
+    with owner_scope(user.pk):
+        BankDocument(owner=user, kind="items", version=1, data={"items": []}).save()
+    with owner_scope(other_user.pk):
+        assert BankDocument.objects.count() == 0

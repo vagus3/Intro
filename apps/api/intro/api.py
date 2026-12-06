@@ -8,6 +8,7 @@ from intro.applications.api import router as applications_router
 from intro.notify.api import router as notify_router
 from intro.security.rls import set_current_owner
 from intro.vault.api import router as vault_router
+from intro.vault.bank_api import router as bank_router
 
 
 class OwnerSessionAuth(SessionAuth):
@@ -29,5 +30,6 @@ api = NinjaAPI(
 )
 api.add_router("/", accounts_router)
 api.add_router("/vault", vault_router)
+api.add_router("/vault/bank", bank_router)
 api.add_router("/", applications_router)
 api.add_router("/push", notify_router)
