@@ -50,8 +50,17 @@ export interface Keyword {
   terms: string[];
 }
 
+export interface PostingStack {
+  required: string[];
+  preferred: string[];
+}
+
 export interface Posting {
   id: string;
+  /** 인재상 문장(공고 원문 한 줄을 쉼표로 나눈 것). 없으면 비워 둔다. */
+  talent?: string[];
+  /** 필수·우대 기술. 없으면 비워 둔다. */
+  stack?: PostingStack;
   company: string;
   role: string;
   source: SourceSite;
@@ -160,6 +169,8 @@ const NURI_Q1 = `저는 불편을 그냥 넘기지 못하는 개발자입니다.
 export const postings: Posting[] = [
   {
     id: "hanbit-frontend",
+    talent: ["현장 사용자의 불편을 끝까지 파고드는 사람", "동료와 기준을 맞추며 협업하는 사람", "접근성을 기본값으로 생각하는 사람"],
+    stack: { required: ["React", "TypeScript"], preferred: ["웹 접근성", "데이터 시각화", "Next.js"] },
     company: "한빛테크",
     role: "프론트엔드 개발자 (신입)",
     source: "saramin",
@@ -211,6 +222,8 @@ export const postings: Posting[] = [
   },
   {
     id: "nuri-backend",
+    talent: ["불편을 그냥 넘기지 않는 문제 해결형 인재", "데이터 모델을 꼼꼼히 설계하는 사람"],
+    stack: { required: ["Python", "SQL"], preferred: ["Django", "Docker"] },
     company: "누리소프트",
     role: "백엔드 개발자",
     source: "jobkorea",
@@ -245,6 +258,8 @@ export const postings: Posting[] = [
   },
   {
     id: "moa-intern",
+    talent: ["빠르게 배우고 성장하는 사람", "사용자 관점에서 생각하는 사람"],
+    stack: { required: ["TypeScript", "React"], preferred: ["Next.js"] },
     company: "모아페이",
     role: "웹 개발 인턴",
     source: "wanted",
@@ -266,6 +281,8 @@ export const postings: Posting[] = [
   },
   {
     id: "sakura-web",
+    talent: ["チームで成果を出せる人", "挑戦を楽しめる人"],
+    stack: { required: ["JavaScript"], preferred: ["React", "AWS"] },
     company: "Sakura Systems",
     role: "Webエンジニア(新卒)",
     source: "mynavi",
