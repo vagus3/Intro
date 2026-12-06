@@ -12,7 +12,7 @@ import { Wordmark } from "@/components/wordmark";
 import { applicationLinks } from "@/lib/workspace-navigation";
 
 const NAV = [
-  { href: "/dashboard", label: "자기소개서 작업실", en:"Résumé workspace", icon: NotebookPen },
+  { href: "/dashboard", label: "이력서", en:"Résumé", icon: NotebookPen },
   ...applicationLinks,
   { href: "/guide", label: "사용 가이드", en:"User guide", icon: BookOpen },
   { href: "/settings/system", label: "시스템 설정", en:"System settings", icon: Settings },

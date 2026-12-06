@@ -9,9 +9,17 @@ function accessIntroForm(request) {
     ["givenKana", /^(?:メイ|めい|名(?:カナ|フリガナ)|名[(（](?:全角)?(?:カナ|カタカナ|フリガナ|ふりがな)[)）]|(?:フリガナ|ふりがな)[(（](?:名|メイ|めい)[)）])$/],
     ["familyName", /^(?:姓|氏|名字|苗字|姓[(（]漢字[)）]|(?:氏名|お名前)[(（]姓[)）])$/],
     ["givenName", /^(?:名|名[(（]漢字[)）]|(?:氏名|お名前)[(（]名[)）])$/],
+    ["nameEn", /^(?:영문\s*(?:이름|성명|명)|(?:이름|성명)\s*[(（]\s*영문\s*[)）]|english\s*name|name\s*(?:in\s*english|[(（]\s*english\s*[)）])|ローマ字(?:氏名|表記)?|(?:氏名|お名前)\s*[(（]\s*(?:ローマ字|英字|英語|アルファベット)\s*[)）]|英字氏名|英文氏名)$/i],
     ["name", /^(성명|이름|지원자명|성명\(한글\)|full name|applicant name|氏名|お名前|名前|(?:氏名|お名前)[(（](?:漢字|全角)[)）])$/i],
     ["email", /^(이메일(?: 주소)?|전자우편|e-?mail(?: address)?|メールアドレス|メール|Eメール(?:アドレス)?|電子メール(?:アドレス)?|(?:PC|携帯)メール(?:アドレス)?)$/i],
     ["phone", /^(연락처|전화번호|휴대폰(?: 번호)?|휴대전화(?:번호)?|phone(?: number)?|mobile|電話番号|携帯電話(?:番号)?|携帯番号|電話|連絡先(?:電話番号)?|TEL)$/i],
+    ["birthDate", /^(?:생년월일|생일|출생일|date\s*of\s*birth|birth\s*date|birthday|dob|生年月日|誕生日)$/i],
+    ["postcode", /^(?:우편\s*번호|postal\s*code|zip(?:\s*code)?|post\s*code|郵便番号|〒)$/i],
+    ["addressDetail", /^(?:상세\s*주소|나머지\s*주소|주소\s*[(（]\s*상세\s*[)）]|address\s*line\s*2|番地(?:・建物名)?|番地以降|建物名(?:・部屋番号)?|住所\s*2)$/i],
+    ["region", /^(?:시\s*[\/·・]\s*도|광역\s*시\s*[\/·・]\s*도|state|province|state\s*\/\s*province|prefecture|都道府県)$/i],
+    ["city", /^(?:시\s*[\/·・]\s*군\s*[\/·・]\s*구|시군구|city|市区町村|市町村|市区郡)$/i],
+    ["residence", /^(?:거주지|현\s*거주지|거주\s*지역|현재\s*거주지|residence|place\s*of\s*residence|居住地|お住まいの地域)$/i],
+    ["address", /^(?:주소|현\s*주소|자택\s*주소|집\s*주소|거주지\s*주소|address|home\s*address|current\s*address|住所|現住所|現在の住所|ご住所)$/i],
     ["portfolio", /^(포트폴리오(?: (?:링크|주소|url))?|프로젝트 (?:링크|url)|portfolio(?: (?:link|url))?|project url|ポートフォリオ(?:URL|サイト)?|作品(?:URL|集)|GitHub(?: ?URL)?)$/i],
     ["period", /^(활동 기간|근무 기간|프로젝트 기간|employment period|在籍期間|勤務期間|活動期間|プロジェクト期間|期間)$/i],
     ["project", /^(프로젝트명|프로젝트 이름|project name|プロジェクト名)$/i],
@@ -29,6 +37,16 @@ function accessIntroForm(request) {
   // Required/optional badges: "（必須）", "[필수]", or a "必須" tag rendered right after the label text.
   const required = /[(（【\[]\s*(?:必須|任意|필수|선택)\s*[)）】\]]|^\s*(?:必須|任意)\s*|\s*(?:必須|任意)\s*$|\s(?:필수|선택)\s*$|[＊*※]/g;
   const digits = text => Number(text.replace(/[０-９]/g, digit => String.fromCharCode(digit.charCodeAt(0) - 0xFEE0)).replace(/[,，]/g, ""));
+  // Which date layout a birth-date box expects: the placeholder or label usually shows it (YYYY-MM-DD, YYYYMMDD ...).
+  function birthFormat(node, label) {
+    if (node.type === "date") return "iso";
+    const hint = (label + " " + (node.placeholder || "")).toLowerCase();
+    if (/yyyymmdd|\d{8}|8\s*자리|8桁/.test(hint)) return "compact";
+    if (/yyyy\s*-\s*mm|\d{4}-\d{1,2}-\d{1,2}/.test(hint)) return "iso";
+    if (/yyyy\s*\/\s*mm|\d{4}\/\d{1,2}\/\d{1,2}/.test(hint)) return "slash";
+    if (/yyyy\s*\.\s*mm|\d{4}\.\s*\d{1,2}\.\s*\d{1,2}/.test(hint)) return "dot";
+    return /[぀-ヿ]|生年月日|誕生日/.test(label) ? "slash" : "dot";
+  }
   function labelOf(node) {
     const described = (node.getAttribute("aria-labelledby") || "").split(/\s+/).map(id => document.getElementById(id)?.textContent || "").join(" ").trim();
     // Many hiring sites lay out forms as tables or definition lists without <label> elements.
@@ -38,7 +56,7 @@ function accessIntroForm(request) {
       header || (term?.tagName === "DT" ? term.innerText : "") || node.placeholder || "";
   }
   const fields = [];
-  const nodes = document.querySelectorAll('textarea, input:not([type]), input[type="text"], input[type="url"], input[type="email"], input[type="tel"]');
+  const nodes = document.querySelectorAll('textarea, input:not([type]), input[type="text"], input[type="url"], input[type="email"], input[type="tel"], input[type="date"]');
   for (const node of nodes) {
     if (node.matches(":disabled, [readonly]") || node.closest('[hidden], [inert], [aria-hidden="true"]') || !node.getClientRects().length || getComputedStyle(node).visibility !== "visible") continue;
     if (node.form?.querySelector('input[type="password"]') || /(?:password|one-time-code|cc-)/i.test(node.autocomplete || "")) continue;
@@ -51,9 +69,12 @@ function accessIntroForm(request) {
       /직무|협업|협력|리더십|도전|기여|역량|갈등|경험|실패|자기\s*소개|describe a time|tell us about|cover letter|teamwork|collaborat|leadership|conflict|経験|挑戦|困難|苦労|チーム|協力|協働|リーダー|強み|弱み|貢献|失敗|乗り越え|学んだ|工夫|エピソード|取り組/i.test(clean);
     const kind = identified || (essayQuestion ? "choose" : null);
     if (!kind) continue;
+    // A date input can only hold a birth date; other date pickers are left alone.
+    if (node.type === "date" && kind !== "birthDate") continue;
     const stated = limits.length ? Math.max(...limits) : -1;
     const max = node.maxLength >= 0 ? (stated > 0 ? Math.min(node.maxLength, stated) : node.maxLength) : stated;
-    fields.push({node, kind, label, key: JSON.stringify([kind, label, node.id, node.name]), max});
+    const format = kind === "birthDate" ? birthFormat(node, label) : undefined;
+    fields.push({node, kind, label, key: JSON.stringify([kind, label, node.id, node.name]), max, format});
   }
   const seen = new Set(), duplicates = new Set();
   for (const field of fields) {
@@ -69,7 +90,7 @@ function accessIntroForm(request) {
       declared.startsWith("ja") ? "ja" : declared.startsWith("ko") ? "ko" : "";
     return {
       host: location.host, lang,
-      fields: unique.map(({node, kind, key, label, max}) => ({kind, key, label, max, value:node.value})),
+      fields: unique.map(({node, kind, key, label, max, format}) => ({kind, key, label, max, value:node.value, ...(format ? {format} : {})})),
     };
   }
   if (request.op !== "apply") throw new Error("지원하지 않는 요청입니다.");

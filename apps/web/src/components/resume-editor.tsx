@@ -1,9 +1,9 @@
 "use client";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useId, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { BriefcaseBusiness, Check, FileText, FolderOpen, GraduationCap, Plus, Trash2, UserRound } from "lucide-react";
-import { labels, type ProfileKey } from "@/lib/resume";
-import { blankEntry, type Entry, type EntryKind, type EntryText } from "@/lib/experiences";
+import { birthDateProblem, emailProblem, labels, koreanRegions, nameEnProblem, phoneProblem, postcodeProblem, profileLimits, type ProfileKey } from "@/lib/resume";
+import { blankEntry, maxEntries, type Entry, type EntryKind, type EntryText } from "@/lib/experiences";
 import { removeFiles } from "@/lib/resume-files";
 import { changeResume, updateResume, useResumeRecord } from "./use-resume";
 import { ConnectedApplication, useApplicationTargets } from "./connected-application";
@@ -16,19 +16,32 @@ import { summarize } from "@/lib/japanese";
 import type { ResumeRecord } from "@/lib/experiences";
 
 const sections=[
-  {id:"introduction",ko:"자기소개",en:"Personal statement",icon:FileText},
-  {id:"contact",ko:"기본 정보",en:"Contact",icon:UserRound},
+  {id:"contact",ko:"인적 사항",en:"Personal details",icon:UserRound},
   {id:"education",ko:"학력",en:"Education",icon:GraduationCap},
   {id:"career",ko:"경력",en:"Work experience",icon:BriefcaseBusiness},
   {id:"project",ko:"프로젝트·활동",en:"Projects & activities",icon:FolderOpen},
+  {id:"introduction",ko:"자기소개서",en:"Personal statement",icon:FileText},
 ] as const;
 
-function Field({label,value,onChange,multiline=false,placeholder="",type="text"}:{
-  label:string;value:string;onChange:(text:string)=>void;multiline?:boolean;placeholder?:string;type?:string;
-}) {
+type FieldProps = {
+  label:string; value:string; onChange:(text:string)=>void; multiline?:boolean; placeholder?:string; type?:string;
+  autoComplete?:string; inputMode?:"numeric"|"tel"|"email"|"url"|"text"; maxLength?:number; list?:string; lang?:string;
+  min?:string; hint?:string; problem?:string|false; softMax?:number;
+};
+
+function Field({label,value,onChange,multiline=false,placeholder="",type="text",autoComplete,inputMode,maxLength,list,lang,min,hint,problem,softMax}:FieldProps) {
+  const t=useCopy();
+  const hintId=useId();
+  // Long text is never cut silently: we show how far over the limit the text is instead.
+  const count=Array.from(value).length;
+  const over=softMax!==undefined && count>softMax;
+  const invalid=Boolean(over || problem);
+  const message=over ? t(softMax+"자까지 저장할 수 있어요. 지금 "+count+"자예요.","Up to "+softMax+" characters can be saved (now "+count+").") : problem || hint || "";
+  const common={value, placeholder, autoComplete, lang, "aria-invalid":invalid || undefined, "aria-describedby":message ? hintId : undefined};
   return <label className="resume-field"><span>{label}</span>{multiline ?
-    <textarea rows={3} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/> :
-    <input type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/>}</label>;
+    <textarea rows={3} {...common} onChange={e=>onChange(e.target.value)}/> :
+    <input type={type} inputMode={inputMode} maxLength={maxLength} list={list} min={min} {...common} onChange={e=>onChange(e.target.value)}/>}
+    {message && <small id={hintId} className="field-hint" data-invalid={invalid || undefined}>{message}</small>}</label>;
 }
 
 export function ResumeEditor() {
@@ -38,10 +51,19 @@ export function ResumeEditor() {
   const t=useCopy();
   const [persisted,setPersisted]=useState(true);
   const [confirmId,setConfirmId]=useState("");
+  const entryLimit:Record<EntryText,number> = {title:200, role:200, period:100, action:4000, result:4000};
+  const problems:Partial<Record<ProfileKey,string|false>> = {
+    nameEn: nameEnProblem(profile.nameEn) ? t("영문으로 입력하세요. 예: Kim Jiwon","Use Latin letters, e.g. Kim Jiwon") : false,
+    birthDate: birthDateProblem(profile.birthDate) ? t("날짜를 확인하세요.","Check the date.") : false,
+    phone: phoneProblem(profile.phone) ? t("전화번호 형식을 확인하세요. 예: 010-1234-5678","Check the number, e.g. 010-1234-5678") : false,
+    email: emailProblem(profile.email) ? t("이메일 형식을 확인하세요.","Check the email address.") : false,
+    postcode: postcodeProblem(profile.postcode) ? t("우편번호를 확인하세요. 예: 08826","Check the postal code, e.g. 08826") : false,
+  };
   function editEntry(id:string, update:(entry:Entry)=>Entry) {
     setPersisted(changeResume(current=>({...current,entries:current.entries.map(entry=>entry.id===id ? update(entry) : entry)})));
   }
   function add(kind:EntryKind) {
+    if (entries.length>=maxEntries) return;
     const entry=blankEntry(kind,crypto.randomUUID());
     setPersisted(changeResume(current=>({...current,entries:[...current.entries,entry]})));
     requestAnimationFrame(()=>document.getElementById("entry-"+entry.id)?.focus());
@@ -50,15 +72,22 @@ export function ResumeEditor() {
     await removeFiles(id);
     setPersisted(changeResume(current=>({...current,entries:current.entries.filter(entry=>entry.id!==id)})));
   }
-  function personal(key:ProfileKey, multiline=false, placeholder="",type="text") {
-    return <Field label={t(labels[key][0],labels[key][1])} value={profile[key]} multiline={multiline} type={type} placeholder={placeholder}
-      onChange={value=>setPersisted(updateResume(key,value))}/>;
+  // One-line text inputs get maxLength; long text gets softMax so pasted text is never cut silently.
+  function personal(key:ProfileKey, props:Partial<Omit<FieldProps,"label"|"value"|"onChange">>={}) {
+    const multiline=Boolean(props.multiline);
+    const limit=profileLimits[key];
+    return <Field label={t(labels[key][0],labels[key][1])} value={profile[key]}
+      onChange={value=>setPersisted(updateResume(key,value))}
+      {...props}
+      maxLength={multiline || props.type==="date" ? undefined : limit}
+      softMax={multiline ? limit : undefined}/>;
   }
   function entryCard(entry:Entry, position:number) {
     const career=entry.kind==="career";
     const name=career ? t("경력","Work experience") : t("프로젝트·활동","Project or activity");
     function input(key:EntryText,label:string,multiline=false,placeholder="") {
       return <Field label={label} value={entry[key]} multiline={multiline} placeholder={placeholder}
+        maxLength={multiline ? undefined : entryLimit[key]} softMax={multiline ? entryLimit[key] : undefined}
         onChange={value=>editEntry(entry.id,original=>({...original,[key]:value}))}/>;
     }
     const title=entry.title || name+" "+(position+1);
@@ -94,26 +123,47 @@ export function ResumeEditor() {
     </section>;
   }
   function experienceSection(kind:EntryKind) {
+    const full=entries.length>=maxEntries;
     return section(kind,entries.filter(entry=>entry.kind===kind).map(entryCard),
-      <button id={"add-"+kind} className="add-entry" type="button" onClick={()=>add(kind)}><Plus size={17}/>{kind==="career" ? t("경력 추가","Add experience") : t("프로젝트·활동 추가","Add project")}</button>);
+      <button id={"add-"+kind} className="add-entry" type="button" disabled={full} onClick={()=>add(kind)}><Plus size={17}/>{kind==="career" ? t("경력 추가","Add experience") : t("프로젝트·활동 추가","Add project")}</button>);
   }
   const korean = <div className="studio-layout"><aside className="resume-index">
       <nav aria-label={t("이력서 작성 항목","Résumé sections")}><h2>{t("작성 항목","Sections")}</h2>
         {sections.map(({id,ko,en,icon:Icon})=><a key={id} href={"#"+id}><Icon size={17} aria-hidden="true"/>{t(ko,en)}</a>)}</nav>
       <span role="status" className="index-save"><Check size={15}/>{persisted ? t("브라우저에 자동 저장","Autosaves in this browser") : t("현재 탭에만 보관 중","Available in this tab only")}</span>
     </aside><div className="studio-sections">
-      {section("introduction",<div className="block-body">
-        {personal("body",true,t("작성해 둔 자기소개서를 붙여 넣거나 여기서 시작하세요.","Paste your statement or start writing here."))}
-        <span className="editor-count">{Array.from(profile.body).length.toLocaleString()} {t("자","characters")}</span>
-        {personal("motivation",true,t("어떤 일에 기여하고 싶은지 적어 보세요.","What work do you want to contribute to?"))}
+      {section("contact",<div className="block-body">
+        <p className="section-note">{t("지원서에 같은 칸이 있을 때만 자동으로 채워요. 모두 선택 항목이에요.","Filled in only when an application has a matching field. Every item is optional.")}</p>
+        <div className="entry-fields">
+          {personal("name",{autoComplete:"name"})}
+          {personal("nameEn",{lang:"en",autoComplete:"off",placeholder:"Kim Jiwon",problem:problems.nameEn})}
+          {personal("birthDate",{type:"date",min:"1900-01-01",autoComplete:"bday",problem:problems.birthDate})}
+          {personal("phone",{type:"tel",inputMode:"tel",autoComplete:"tel",placeholder:"010-1234-5678",problem:problems.phone})}
+          {personal("email",{type:"email",autoComplete:"email",problem:problems.email})}
+          {personal("postcode",{inputMode:"numeric",autoComplete:"postal-code",placeholder:"08826",problem:problems.postcode})}
+        </div>
+        <fieldset className="address-group">
+          <legend>{t("주소·거주지","Address and residence")}</legend>
+          <p className="section-note">{t("‘거주지’ 칸에는 시·도와 시·군·구만, ‘주소’ 칸에는 상세 주소까지 넣어요.","Residence fields get the province and district only; address fields get the full address.")}</p>
+          <div className="entry-fields">
+            {personal("region",{list:"resume-regions",autoComplete:"address-level1",placeholder:t("예: 서울특별시","e.g. Seoul")})}
+            {personal("city",{autoComplete:"address-level2",placeholder:t("예: 관악구","e.g. Gwanak-gu")})}
+            {personal("addressDetail",{autoComplete:"street-address",placeholder:t("예: 관악로 1, 302동 101호","e.g. 1 Gwanak-ro, Unit 101")})}
+          </div>
+          <datalist id="resume-regions">{koreanRegions.map(region=><option key={region} value={region}/>)}</datalist>
+        </fieldset>
       </div>)}
-      {section("contact",<div className="block-body entry-fields">{personal("name")}{personal("email",false,"","email")}{personal("phone",false,"","tel")}</div>)}
       {section("education",<div className="block-body entry-narrative">{personal("school")}{personal("major")}</div>)}
       {experienceSection("career")}{experienceSection("project")}
+      {section("introduction",<div className="block-body">
+        {personal("body",{multiline:true,placeholder:t("작성해 둔 자기소개서를 붙여 넣거나 여기서 시작하세요.","Paste your statement or start writing here.")})}
+        <span className="editor-count">{Array.from(profile.body).length.toLocaleString()} {t("자","characters")}</span>
+        {personal("motivation",{multiline:true,placeholder:t("어떤 일에 기여하고 싶은지 적어 보세요.","What work do you want to contribute to?")})}
+      </div>)}
     </div></div>;
   return <div lang={t("ko","en")} className="workspace-page resume-studio">
-    <header className="work-heading"><div><h1>{t("내 자기소개서","My résumé")}</h1>
-      <p>{t("자기소개와 경험을 기록하고, 지원할 때 필요한 내용을 골라 쓰세요.","Keep your statement and experience together, then choose what to use for each application.")}</p></div>
+    <header className="work-heading"><div><h1>{t("내 이력서","My résumé")}</h1>
+      <p>{t("인적 사항과 학력·경력, 자기소개서를 한곳에 정리하고 지원서마다 골라 쓰세요.","Keep your personal details, education, experience and statement in one place, then use them in each application.")}</p></div>
       </header>
     <ConnectedApplication record={record} sites={sites} showReviewLink/>
     {/* ?view=ja 는 브라우저에서만 읽는다. 미리 렌더링할 때는 한국어 원본 화면을 보여 준다. */}

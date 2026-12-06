@@ -1,6 +1,7 @@
 /**
  * 이력서 번역 API 클라이언트(브라우저용). POST /api/v1/ai/translate
- * 서버가 이름·연락처를 가린 채 AI에 보내고, 결과는 호출한 쪽이 이 브라우저에만 저장한다.
+ * 서버가 이름·연락처를 가린 채 AI에 보내고, 결과는 호출한 쪽이 저장한다(로그인 시 계정, 아니면 이 브라우저).
+ * 영문 이름·생년월일·주소 같은 새 인적 사항 칸은 번역 항목에 넣지 않는다(translationFields에 없음).
  */
 import { api, ApiError } from "./api";
 import { japaneseValue, setJapanese, suggestKana, type JapaneseVersion, type TranslationField } from "./japanese";

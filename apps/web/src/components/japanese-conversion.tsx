@@ -83,7 +83,7 @@ export function ConversionMessage({problem}: {problem: ConversionProblem | null}
 export function ConversionConsent({count, onConfirm, onDismiss}: {count: number; onConfirm: () => void | Promise<void>; onDismiss: () => void}) {
   const t = useCopy();
   return <ConfirmationDialog title={t("AI로 일본어로 변환할까요?", "Translate into Japanese with AI?")}
-    description={t("자기소개·경험 등 " + count + "개 항목을 AI 서버로 보내 일본 채용 서류에 맞는 일본어로 옮겨요. 이름·이메일·전화번호는 가린 채 보내고, 결과는 이 브라우저에만 저장돼요. 이름 읽기(フリガナ)는 이 기기에서 제안해요. 제출하기 전에 꼭 확인하세요.",
-      "Send " + count + " fields such as your statement and experience to the AI server to translate them into Japanese for hiring documents. Your name, email and phone number are masked, and the result stays in this browser. The name reading (furigana) is suggested on this device. Review it before you submit.")}
+    description={t("자기소개·경험 등 " + count + "개 항목을 AI 서버로 보내 일본 채용 서류에 맞는 일본어로 옮겨요. 이름·연락처·주소 같은 인적 사항은 가린 채 보내고, 결과는 계정의 일본어판에 저장돼요. 이름 읽기(フリガナ)는 이 기기에서 제안해요. 제출하기 전에 꼭 확인하세요.",
+      "Send " + count + " fields such as your statement and experience to the AI server to translate them into Japanese for hiring documents. Personal details such as your name, contacts and address are masked, and the result is saved to the Japanese version in your account. The name reading (furigana) is suggested on this device. Review it before you submit.")}
     confirmLabel={t("동의하고 변환", "Allow and translate")} onConfirm={onConfirm} onDismiss={onDismiss}/>;
 }

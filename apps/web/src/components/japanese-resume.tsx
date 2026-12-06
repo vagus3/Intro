@@ -114,8 +114,8 @@ export function JapaneseResume({record}: {record: ResumeRecord}) {
     {block("introduction", fields.filter(field => field.section === "introduction").map(row))}
     {block("contact", <>
       {fields.filter(field => field.section === "contact").map(row)}
-      <p className="translation-note">{t("이메일·전화번호·포트폴리오 링크는 한국어 원본 값을 그대로 써요. 이름은 서버로 보내지 않고 이 기기에서 가타카나 읽기를 제안해요.",
-        "Email, phone and links come from the Korean original. Your name is never sent to the server; the katakana reading is suggested on this device.")}</p>
+      <p className="translation-note">{t("영문 이름·생년월일·휴대폰 번호·이메일·주소·링크는 한국어 원본 값을 그대로 써요. 이름 읽기(フリガナ)는 AI를 쓰지 않고 이 기기에서 제안해요.",
+        "English name, date of birth, phone, email, address and links come from the Korean original. The name reading (furigana) is suggested on this device without AI.")}</p>
     </>, reading && (japaneseValue(version, "profile.name") !== reading || japaneseValue(version, "profile.kana") !== reading) ?
       <button type="button" className="add-entry" onClick={suggestName}>{t("한글 이름으로 읽기 제안", "Suggest a reading")}</button> : undefined)}
     {block("education", fields.filter(field => field.section === "education").map(row))}

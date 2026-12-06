@@ -112,7 +112,7 @@ chrome.runtime.onMessage.addListener((request, sender, respond) => {
     if (!portal || portal.id !== sender.tab?.id || portal.doc !== sender.documentId || new URL(sender.url).origin !== portal.origin)
       throw new Error("Intro 작업실에서 확장 아이콘을 눌러 다시 연결하세요.");
     const [page] = await chrome.scripting.executeScript({target:destination(portal), func:() => location.href});
-    if (!isPortal(new URL(page.result))) throw new Error("Intro의 공고 사이트, 내 자기소개서 또는 채용 양식에 작성 화면을 여세요.");
+    if (!isPortal(new URL(page.result))) throw new Error("Intro의 채용 사이트, 내 이력서 또는 채용 양식에 작성 화면을 여세요.");
     if (request.op === "status") {
       const targets = await availableTargets(portal);
       return {targets:targets.map(item => ({connection:item.token, host:new URL(item.url).host, title:item.title, path:new URL(item.url).pathname,

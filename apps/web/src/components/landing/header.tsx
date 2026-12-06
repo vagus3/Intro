@@ -23,7 +23,7 @@ export function LandingHeader() {
         {session.status === "authenticated"
           ? <Link href="/settings/account" className="landing-login">{t("계정", "Account")}</Link>
           : <Link href="/auth/login" className="landing-login">{t("로그인", "Sign in")}</Link>}
-        <Link href="/dashboard" className="nav-action">{t("내 자기소개서", "My résumé")}</Link>
+        <Link href="/dashboard" className="nav-action">{t("내 이력서", "My résumé")}</Link>
       </div>
     </header>
   );
