@@ -76,3 +76,13 @@ zip -j apps/web/public/bridge/intro-form-bridge.zip apps/browser-extension/manif
 ### 채용 사이트 화면 테스트
 
 `apps/web`에서 `npm ci`, `npm run test:e2e:install`, `npm run test:e2e` 순서로 실행합니다. 가상 이력서와 확장 연결 응답으로 사이트 열기, 동의 취소, 선택한 공고에만 작성되는지를 검사합니다. `resume-account.spec.mjs`는 세션과 `/api/v1/vault/resume/*`를 흉내 내 로그아웃 저장, 로그인 중 PUT(버전·소유자 헤더), 로컬 사본 올리기, 409 충돌, GET 실패 후 재시도를 검사합니다. 예시 지원서에서는 입력칸의 값과 발생한 이벤트도 확인합니다. `japan.spec.mjs`는 번역 API를 브라우저 안에서 흉내 내 작성 언어 선택, 변환 후 작성, 로그인하지 않았을 때 멈추는지, 일본어판의 원문 변경 표시, 일본 ES 예시 양식을 검사합니다.
+
+### 랜딩 영상 다시 만들기
+
+실제 앱을 녹화해 `public/media`의 MP4·WebP를 다시 만듭니다. 가상 데이터만 씁니다. 필요한 것은 ffmpeg와 설치된 Chrome입니다.
+
+```bash
+npm run build && npx next start -p 3210 -H 127.0.0.1   # 별도 셸. dev 서버는 쓰지 않습니다
+LANDING_BASE_URL=http://127.0.0.1:3210 CHROME_PATH=/usr/bin/google-chrome npm run media:landing
+npm run media:landing -- japan-es                       # 클립 하나만
+```
