@@ -26,7 +26,7 @@ export function AutofillConsent({destination, showResultTab = false, language, o
   return <ConfirmationDialog title={t("지원서 자동 작성에 동의할까요?", "Allow application autofill?")}
     description={t("‘"+destination+"’의 입력칸을 읽고 이력서 내용으로 빈칸만 채웁니다.",
       "Read the fields in “"+destination+"” and fill only empty ones using the résumé.") +
-      (converting ? t(" 번역할 글은 이름·연락처를 가린 채 AI 서버로 보내요.", " Text to translate is sent to the AI server with your name and contact details masked.") : "") +
+      (converting ? t(" 번역할 글은 이름·연락처·주소 같은 인적 사항을 가린 채 AI 서버로 보내요.", " Text to translate is sent to the AI server with personal details such as your name, contacts and address masked.") : "") +
       (showResultTab ? t(" 작성 결과는 해당 지원서 탭에서 보여드립니다.", " The application tab will open to show the result.") : "") +
       t(" 최종 제출은 직접 합니다.", " You review and submit the application yourself.")}
     confirmLabel={converting ? t("동의하고 변환 후 작성", "Allow, translate and fill") : t("동의하고 자동 작성", "Allow and fill")}

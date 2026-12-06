@@ -11,7 +11,7 @@ from intro import textrules
 from intro.applications.models import JobPosting
 from intro.audit.service import record
 from intro.security.crypto import vault
-from intro.vault.models import Experience, Profile
+from intro.vault.models import Experience, Profile, ResumeDocument
 
 router = Router(tags=["내 계정"])
 
@@ -83,9 +83,13 @@ def export_my_data(request):
     user = request.user
     profile = Profile.objects.for_owner(user).first()
     postings = JobPosting.objects.for_owner(user).prefetch_related("questions__answer")
+    resume = ResumeDocument.objects.for_owner(user).filter(kind=ResumeDocument.Kind.SOURCE).first()
+    resume_ja = ResumeDocument.objects.for_owner(user).filter(kind=ResumeDocument.Kind.JA).first()
     data = {
         "account": {"email": user.email, "joined": user.date_joined.isoformat()},
         "profile": profile.data if profile else None,
+        "resume": resume.data if resume else None,
+        "resume_ja": resume_ja.data if resume_ja else None,
         "experiences": [
             {"kind": e.kind, "title": e.title, "star": e.star, "tags": e.tags}
             for e in Experience.objects.for_owner(user)

@@ -32,7 +32,7 @@ export function SystemSettings({editor = false}: {editor?:boolean}) {
       <p>{editor ? t("글을 읽고 쓰는 방식을 조정하세요.","Choose how text and motion appear while writing.") :
         t("작업실의 표시 언어와 배경, 알림을 관리하세요.","Manage your workspace language, background and alerts.")}</p></div></header>
     {editor ? <SettingsGroup title={t("편집기","Editor")}>
-      <Choice name="largeWriting" title={t("본문 글자 크기","Writing text size")} description={t("자기소개서와 문항 편집기에 적용돼요.","Applies to your personal statement and answer editors.")}
+      <Choice name="largeWriting" title={t("본문 글자 크기","Writing text size")} description={t("이력서와 문항 편집기에 적용돼요.","Applies to your résumé and answer editors.")}
         choices={[t("기본","Standard"),t("크게","Large")]} onSaved={setSaved}/>
       <Choice name="reduceMotion" title={t("동작 효과","Motion")} description={t("작성 미리보기와 초안 표시 효과를 조정해요.","Control animations in the preview and draft editor.")}
         choices={[t("기기 설정 따르기","Use device setting"),t("동작 줄이기","Reduce motion")]} onSaved={setSaved}/>

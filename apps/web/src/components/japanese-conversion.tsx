@@ -8,7 +8,7 @@ import type { Language } from "@/lib/job-sites";
 import { applyChanges, convertToJapanese, type TranslationFailure } from "@/lib/translate";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { useCopy } from "./display-preferences";
-import { changeJapanese, useJapaneseVersion } from "./use-japanese";
+import { changeJapanese, resumeStore, useJapaneseVersion } from "@/lib/resume-store";
 
 export type ConversionProblem = {reason: TranslationFailure; detail?: string} | {reason: "partial"; missing: number};
 const local = new Set(["profile.name", "profile.kana"]);
@@ -25,8 +25,10 @@ export function useJapaneseConversion() {
     setBusy(true);
     setProblem(null);
     try {
+      // 서버가 최신 인적 사항을 알고 있어야 번역 요청에서 가려진다.
+      await resumeStore.flush();
       const outcome = await convertToJapanese(record, version, summarize(record, version).pending);
-      const latest = outcome.changes.length ? changeJapanese(current => applyChanges(current, outcome.changes)).version : version;
+      const latest = outcome.changes.length ? changeJapanese(current => applyChanges(current, outcome.changes)) : version;
       if (outcome.error) setProblem({reason:outcome.error.reason, detail:outcome.error.reason === "failed" ? outcome.error.message : undefined});
       else if (outcome.missing.length) setProblem({reason:"partial", missing:outcome.missing.length});
       return {...outcome, version:latest};
@@ -40,7 +42,7 @@ export function useJapaneseConversion() {
  * 변환을 하나도 못 했으면(로그인·서버 문제) null을 돌려 작성을 멈춘다. 이유는 conversion.problem에 남는다.
  */
 export function useLocalizedResume() {
-  const japanese = useJapaneseVersion();
+  const japanese = useJapaneseVersion().version;
   const conversion = useJapaneseConversion();
   async function prepare(record: ResumeRecord, language: Language) {
     if (language === "ko") return {record, skipped:0};
@@ -83,7 +85,7 @@ export function ConversionMessage({problem}: {problem: ConversionProblem | null}
 export function ConversionConsent({count, onConfirm, onDismiss}: {count: number; onConfirm: () => void | Promise<void>; onDismiss: () => void}) {
   const t = useCopy();
   return <ConfirmationDialog title={t("AI로 일본어로 변환할까요?", "Translate into Japanese with AI?")}
-    description={t("자기소개·경험 등 " + count + "개 항목을 AI 서버로 보내 일본 채용 서류에 맞는 일본어로 옮겨요. 이름·이메일·전화번호는 가린 채 보내고, 결과는 이 브라우저에만 저장돼요. 이름 읽기(フリガナ)는 이 기기에서 제안해요. 제출하기 전에 꼭 확인하세요.",
-      "Send " + count + " fields such as your statement and experience to the AI server to translate them into Japanese for hiring documents. Your name, email and phone number are masked, and the result stays in this browser. The name reading (furigana) is suggested on this device. Review it before you submit.")}
+    description={t("자기소개·경험 등 " + count + "개 항목을 AI 서버로 보내 일본 채용 서류에 맞는 일본어로 옮겨요. 이름·연락처·주소 같은 인적 사항은 가린 채 보내고, 결과는 계정의 일본어판에 저장돼요. 이름 읽기(フリガナ)는 이 기기에서 제안해요. 제출하기 전에 꼭 확인하세요.",
+      "Send " + count + " fields such as your statement and experience to the AI server to translate them into Japanese for hiring documents. Personal details such as your name, contacts and address are masked, and the result is saved to the Japanese version in your account. The name reading (furigana) is suggested on this device. Review it before you submit.")}
     confirmLabel={t("동의하고 변환", "Allow and translate")} onConfirm={onConfirm} onDismiss={onDismiss}/>;
 }

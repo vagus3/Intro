@@ -48,10 +48,11 @@ def batches(items: list[TranslationItem]) -> list[list[tuple[str, TranslationIte
     return groups
 
 
-def build_user_prompt(group: list[tuple[str, TranslationItem]], name: str | None) -> tuple[str, list[dict]]:
+def build_user_prompt(
+    group: list[tuple[str, TranslationItem]], entities: list[tuple[str, str]]
+) -> tuple[str, list[dict]]:
     body = "\n".join(f'<item id="{ref}" kind="{item.kind}">{esc(item.text)}</item>' for ref, item in group)
-    known = [("NAME", name)] if name else []
-    return textrules.mask_pii(f"<items>\n{body}\n</items>", known)
+    return textrules.mask_pii(f"<items>\n{body}\n</items>", entities)
 
 
 def restore(text: str, tokens: list[dict], name_ja: str | None) -> str:
@@ -66,12 +67,17 @@ async def translate_items(
     *,
     name: str | None = None,
     name_ja: str | None = None,
+    known: list[tuple[str, str]] | None = None,
 ) -> tuple[dict[str, str], list[str]]:
-    """반환: ({요청 key: 일본어}, [번역을 받지 못한 key])"""
+    """반환: ({요청 key: 일본어}, [번역을 받지 못한 key])
+
+    known은 계정에 저장된 인적 사항(영문 이름·생년월일·주소 등)이다. 글에 나오면 가려서 보낸다.
+    """
+    entities = ([("NAME", name)] if name else []) + list(known or [])
     limit = asyncio.Semaphore(CONCURRENCY)
 
     async def run(group: list[tuple[str, TranslationItem]]) -> dict[str, str]:
-        user, tokens = build_user_prompt(group, name)
+        user, tokens = build_user_prompt(group, entities)
         chars = sum(len(item.text) for _, item in group)
         async with limit:
             output = await complete(

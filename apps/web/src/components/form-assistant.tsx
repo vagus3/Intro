@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useResumeRecord } from "./use-resume";
+import { useResumeRecord } from "@/lib/resume-store";
 import { notifyCompleted, useCopy } from "./display-preferences";
 import { applicationProfile, hasEntry } from "@/lib/experiences";
 import { labels, profileKeys, sample } from "@/lib/resume";
@@ -11,7 +11,7 @@ import { japaneseSample, localize, summarize } from "@/lib/japanese";
 import { languageOf, type Language } from "@/lib/job-sites";
 import { connect, draft, fillEmptyFields, type ConnectedTarget, type Request, type Reply, type Source, type Proposal } from "@/lib/application-form";
 import { aiPending, ConversionConsent, ConversionMessage, useJapaneseConversion } from "./japanese-conversion";
-import { useJapaneseVersion } from "./use-japanese";
+import { useJapaneseVersion } from "@/lib/resume-store";
 import { ConnectedApplication, useApplicationTargets } from "./connected-application";
 import { Button } from "@/components/ui";
 import { ConfirmationDialog } from "./confirmation-dialog";
@@ -31,8 +31,8 @@ const nameSources: {value:Source; ko:string; en:string}[] = [
 ];
 
 export function FormAssistant() {
-  const record = useResumeRecord();
-  const japanese = useJapaneseVersion();
+  const {record, status} = useResumeRecord();
+  const japanese = useJapaneseVersion().version;
   const conversion = useJapaneseConversion();
   const experiences = record.entries.filter(hasEntry);
   const [entryId,setEntryId] = useState("");
@@ -104,7 +104,7 @@ export function FormAssistant() {
     setBusy(true);
     invalidate();
     try {
-      if (!own && mode === "external") throw new Error(t("내 자기소개서 탭에서 원본을 먼저 작성하세요.","Write your résumé in the My résumé tab first."));
+      if (!own && mode === "external") throw new Error(t("내 이력서 탭에서 이력서를 먼저 작성하세요.","Write your résumé in the My résumé tab first."));
       const form = await run({op:"read", connection:target?.connection});
       if (target && form.connection !== target.connection) throw new Error(t("지원서 연결이 바뀌었어요.", "The application connection changed."));
       setFormLanguage(form.lang || "");
@@ -162,6 +162,8 @@ export function FormAssistant() {
   const sources: {value:Source;label:string}[] = [
     {value:"choose", label:t("직접 작성","Write manually")},
     ...profileKeys.filter(key => language === "ja" || key !== "kana").map(key => ({value:key, label:t(labels[key][0],labels[key][1])})),
+    {value:"address", label:t("주소 전체","Full address")},
+    {value:"residence", label:t("거주지(시·도 시·군·구)","Residence (province, district)")},
     ...(language === "ja" ? nameSources.map(item => ({value:item.value, label:t(item.ko, item.en)})) : []),
     {value:"experience", label:t("내가 한 일과 성과","Responsibilities and achievements")},
   ];
@@ -175,9 +177,9 @@ export function FormAssistant() {
       <header className="work-heading"><div><h1>{t("채용 양식에 작성","Fill an application")}</h1>
         <p>{t("로그인한 지원서 탭을 연결해 빈칸을 자동 작성하고, 기존 답변은 문항별로 수정하세요.","Connect a signed-in application to fill empty fields or review edits to existing answers.")}</p></div>
       </header>
-      <div className="source-strip"><strong>{t("내 자기소개서","My résumé")}</strong>
-        <span>{own ? t("저장한 원본 사용 중","Using your saved résumé") : t("아직 작성한 원본이 없어요.","Your résumé is empty.")}</span>
-        <Link href="/dashboard" className="text-action">{own ? t("원본 편집","Edit résumé") : t("원본 작성","Write résumé")}</Link>
+      <div className="source-strip"><strong>{t("내 이력서","My résumé")}</strong>
+        <span>{status === "loading" ? t("불러오는 중…","Loading…") : own ? t("저장한 이력서 사용 중","Using your saved résumé") : t("아직 작성한 이력서가 없어요.","Your résumé is empty.")}</span>
+        <Link href="/dashboard" className="text-action">{own ? t("이력서 편집","Edit résumé") : t("이력서 작성","Write résumé")}</Link>
       </div>
       <section className="sheet p-5 sm:p-7">
         <h2 className="mb-3 text-xl font-semibold">{t("대상 양식","Application form")}</h2>
@@ -186,7 +188,7 @@ export function FormAssistant() {
             onClick={() => { if (mode !== item.id) { setMode(item.id); setReady(false); invalidate(); } }}>{t(item.label,item.en)}</Button>)}
         </div>
         {mode === "external" ? <div id="connect" className="my-4"><ConnectedApplication record={record} sites={sites}/></div> : <div id={mode} className="my-4">
-          <p className="mb-2 text-sm text-ink-soft">{own ? t("저장한 원본을 사용해요.","Using your saved résumé.") : t("가상의 인턴 경험으로 체험해 보세요.","Try it with a fictional internship.")}
+          <p className="mb-2 text-sm text-ink-soft">{own ? t("저장한 이력서를 사용해요.","Using your saved résumé.") : t("가상의 인턴 경험으로 체험해 보세요.","Try it with a fictional internship.")}
             {mode === "ja" && " " + t("일본 채용 사이트에서 흔히 보는 칸(氏名·フリガナ·自己PR·志望動機)으로 만든 예시예요.", "Built from fields common on Japanese job sites (氏名, フリガナ, 自己PR, 志望動機).")}</p>
           <iframe key={mode} ref={frame} onLoad={() => setReady(true)} title={t("대상 지원서 예시","Sample application")} src={"/bridge/sample-" + mode + ".html"}
             className="h-[22rem] w-full rounded-control border border-rule-strong" />

@@ -1,12 +1,26 @@
-import { resumeSections, type Profile } from "./resume.ts";
+import { birthDateProblem, fullAddress, residence, resumeSections, type Profile } from "./resume.ts";
 import { applicationProfile, hasEntry, type ResumeRecord } from "./experiences.ts";
 import { isJapanese, splitName, toHiragana } from "./japanese.ts";
 
 export type ConnectedTarget = {connection:string; host:string; title:string; path:string; siteId?:string; launchId?:string};
 // Japanese forms split the name and its reading (furigana) into family and given parts.
 export type NameKind = "familyName" | "givenName" | "familyKana" | "givenKana";
-export type Source = keyof Profile | NameKind | "experience" | "choose";
-export type Field = { key: string; kind: Source; label: string; value: string; max: number };
+// "address" is the full street address, "residence" only province and district.
+export type AddressKind = "address" | "residence";
+export type DateFormat = "iso" | "compact" | "dot" | "slash";
+export type Source = keyof Profile | NameKind | AddressKind | "experience" | "choose";
+export type Field = { key: string; kind: Source; label: string; value: string; max: number; format?: DateFormat };
+
+/** Format an ISO birth date for a form. Returns "" when the value is empty or not an ISO date. */
+export function formatBirthDate(iso: string, format: DateFormat = "dot") {
+  const text = iso.trim();
+  if (!text || birthDateProblem(text) || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return "";
+  const [year, month, day] = text.split("-");
+  if (format === "iso") return text;
+  if (format === "compact") return year + month + day;
+  if (format === "slash") return year + "/" + month + "/" + day;
+  return year + "." + month + "." + day;
+}
 type Change = { key: string; before: string; after: string };
 export type Request = { op: "status" | "read" | "apply" | "open"; changes?: Change[]; connection?: string };
 type LaunchRequest = {op:"launch"; siteId:string; launchId:string};
@@ -38,6 +52,9 @@ export function connect(request: Request | LaunchRequest, timeoutMessage: string
 
 export function draft(field: Field, profile: Profile, style: string) {
   if (field.kind === "choose") return "";
+  if (field.kind === "address") return fullAddress(profile);
+  if (field.kind === "residence") return residence(profile);
+  if (field.kind === "birthDate") return formatBirthDate(profile.birthDate, field.format);
   if (field.kind === "familyName" || field.kind === "givenName") {
     const [family, given] = splitName(profile.name);
     return field.kind === "familyName" ? family : given;

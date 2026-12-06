@@ -30,7 +30,7 @@ export default function LandingPage() {
               <h1 id="hero-title">한 번 쓴 내 이력,<br /><em>지원 양식에 맞게.</em></h1>
               <p className="hero-intro">이력서는 Intro에 한 번 작성하세요. 로그인한 채용 지원서를 연결하면 버튼 한 번으로 내 경험과 지원 동기를 각 문항에 채워요.</p>
               <div className="hero-actions">
-                <Link href="/dashboard" className="primary-action"><Pencil size={17} aria-hidden="true" />내 자기소개서 작성하기</Link>
+                <Link href="/dashboard" className="primary-action"><Pencil size={17} aria-hidden="true" />내 이력서 작성하기</Link>
                 <Link href="/guide" className="secondary-action">사용 방법 보기</Link>
               </div>
             </div>

@@ -9,7 +9,7 @@ import { countries, languageOf, siteOf as findSite, sites, type Language, type S
 import { fillConnectedApplication, hasResumeContent, useApplicationTargets } from "./connected-application";
 import { useCopy } from "./display-preferences";
 import { Dropdown } from "./dropdown";
-import { useResumeRecord } from "./use-resume";
+import { useResumeRecord } from "@/lib/resume-store";
 import { AutofillConsent, destinationLabel } from "./autofill-consent";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { aiPending, ConversionMessage, useLocalizedResume } from "./japanese-conversion";
@@ -22,7 +22,7 @@ function siteOf(target: ConnectedTarget) {
 }
 
 export function JobSites() {
-  const record = useResumeRecord();
+  const {record, status} = useResumeRecord();
   const t = useCopy();
   const {paired, targets, refresh} = useApplicationTargets();
   const [choices, setChoices] = useState<Record<string,string>>({});
@@ -60,7 +60,7 @@ export function JobSites() {
       return;
     }
     if (!hasResume) {
-      setNotice({siteId, text:t("내 자기소개서에 원본을 먼저 작성하세요.", "Write your résumé first."), conversion:false});
+      setNotice({siteId, text:t("내 이력서를 먼저 작성하세요.", "Write your résumé first."), conversion:false});
       return;
     }
     writing.current = true;
@@ -159,7 +159,7 @@ export function JobSites() {
         <strong>{selected.title || selected.host}</strong><small>{selected.host}{selected.path}</small></div> :
         <p className="job-description">{t(site.description,site.descriptionEn)}</p>}
       {waiting && <div className="job-waiting"><p role="status">{waiting.stage === "portal" ?
-        t("PC Chrome에 연결 확장 0.7.0을 설치한 뒤, 이 Intro 탭에서 확장 아이콘을 누르세요.", "Install extension 0.7.0 in desktop Chrome, then click its icon on this Intro tab.") :
+        t("PC Chrome에 연결 확장 0.8.0을 설치한 뒤, 이 Intro 탭에서 확장 아이콘을 누르세요.", "Install extension 0.8.0 in desktop Chrome, then click its icon on this Intro tab.") :
         t("지원서 화면에서 확장 아이콘을 누른 뒤 Intro로 돌아오세요. 공고를 확인하고 자동 작성에 동의할 수 있어요.", "Click the extension on the application form, then return to Intro to confirm the posting and allow autofill.")}</p>
         {waiting.stage === "portal" && extension}
         <button type="button" className="text-action" onClick={()=>setJourney(null)}>{t("대기 취소", "Cancel request")}</button>
@@ -178,8 +178,8 @@ export function JobSites() {
     <header className="work-heading"><div><h1>{t("채용 사이트", "Job sites")}</h1>
       <p>{t("지원할 사이트를 고르세요. 작성 버튼을 누르면 저장한 이력서로 해당 지원서의 빈칸을 채웁니다.",
         "Choose a job site. Select Write to fill the application’s empty fields with your saved résumé.")}</p></div></header>
-    {!hasResume && <p className="source-strip"><span>{t("지원서에 사용할 자기소개서를 먼저 작성하세요.", "Write a résumé to use in your applications.")}</span>
-      <Link className="text-action" href="/dashboard">{t("내 자기소개서 작성", "Write my résumé")}</Link></p>}
+    {status === "ready" && !hasResume && <p className="source-strip"><span>{t("지원서에 사용할 이력서를 먼저 작성하세요.", "Write a résumé to use in your applications.")}</span>
+      <Link className="text-action" href="/dashboard">{t("내 이력서 작성", "Write my résumé")}</Link></p>}
     {groups.map(group => <section key={group.id} className="job-group" aria-labelledby={"group-"+group.id}>
       <div className="job-group-heading"><h2 id={"group-"+group.id}>{group.title}</h2>
         {group.id === "jp" && <p>{t("일본 공고는 보통 일본어로 지원해요. 작성할 때 일본어로 변환해 쓸지 고를 수 있어요.",
