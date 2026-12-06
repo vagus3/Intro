@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { LandingHeader } from "@/components/landing/header";
 import { RuleDemo } from "@/components/landing/rule-demo";
-import { WritingPreview } from "@/components/landing/writing-preview";
+import { FeatureVideo } from "@/components/landing/feature-video";
 import { Wordmark } from "@/components/wordmark";
 import { SUPPORT_EMAIL } from "@/lib/help-mail";
 import "./landing.css";
@@ -33,7 +33,9 @@ export default function LandingPage() {
                 <Link href="/guide" className="secondary-action">사용 방법 보기</Link>
               </div>
             </div>
-            <WritingPreview />
+            <FeatureVideo id="how" className="workflow-video" priority src="/media/resume-workflow.mp4" poster="/media/resume-workflow.webp" width={960} height={640}
+              name="작성 과정 영상" caption="같은 경험이 경력형의 두 입력칸과 자소서형의 한 문항에 들어가는 과정"
+              description="영상 내용: 원본에 적어 둔 인턴 경험이 경력형 양식에서는 담당 업무와 주요 성과 두 칸에 나뉘어 들어가고, 문항형 양식에서는 한 문항의 답으로 합쳐지는 과정을 보여 줍니다." />
           </section>
         </div>
 
