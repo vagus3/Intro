@@ -162,6 +162,7 @@ sequenceDiagram
 
 - [x] 입력 검증: Ninja/Pydantic 스키마, 길이 상한(경험 필드 4,000자, 답변 20,000자)
 - [x] CSRF: Django CSRF + SameSite=Lax, SSE 뷰도 일반 Django 뷰라 미들웨어가 검사
+- [x] API 문서(Swagger): 운영에서는 관리자(staff) 전용이 기본(`INTRO_API_DOCS`), 자세한 내용은 `docs/api/README.md`
 - [x] 보안 헤더: Django `SecurityMiddleware`·내장 CSP(6.0+), Next.js `headers()`에 CSP·nosniff·Referrer-Policy·Permissions-Policy·COOP
 - [x] CSP에 `'wasm-unsafe-eval'`만 추가(WASM 엔진용), `unsafe-eval`은 개발 모드에서만
 - [ ] **운영 전환 시 nonce 기반 CSP**: 시안은 정적 렌더링을 위해 `'unsafe-inline'`을 허용합니다. 로그인 이후 화면은 어차피 동적이므로 `proxy.ts`에서 요청마다 nonce를 발급하는 방식으로 바꿉니다.

@@ -60,6 +60,8 @@ uv run --env-file .env python manage.py migrate
 uv run --env-file .env python manage.py runserver    # http://localhost:8000/api/v1/docs
 ```
 
+API 문서(명세, 노출 정책, 명세 재생성)는 [`docs/api/README.md`](docs/api/README.md)를 보세요.
+
 Docker 없이 SQLite로 돌리려면 `.env`에서 `POSTGRES_`로 시작하는 다섯 줄을 지우세요(RLS 검증은 PostgreSQL에서만 됩니다).
 
 웹(`apps/web`)은 `/api/v1`, `/_allauth` 요청을 `API_ORIGIN`(기본 `http://localhost:8000`)으로 넘깁니다. 운영 서버는 ASGI(Granian)로 띄웁니다: `uv sync --extra server` 후 `granian --interface asginl config.asgi:application`.

@@ -2,8 +2,18 @@
 
 import json
 import re
+from pathlib import Path
 
-from intro.api import api
+import pytest
+from django.conf import settings
+from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ImproperlyConfigured
+from django.http import HttpResponse
+from django.test import RequestFactory
+from ninja.responses import NinjaJSONEncoder
+
+from intro.api import api, docs_options
 
 EXPECTED_OPERATION_IDS = [
     "getMe",
@@ -101,3 +111,59 @@ def test_every_ref_points_to_an_existing_component():
     assert refs
     missing = refs - set(schema["components"]["schemas"])
     assert not missing, missing
+
+
+SCHEMA_FILE = Path(settings.BASE_DIR).parents[1] / "docs" / "api" / "openapi.json"
+REGENERATE = (
+    "cd apps/api && uv run --env-file .env python manage.py export_openapi_schema --api intro.api.api "
+    "--output ../../docs/api/openapi.json --indent 2 --sorted"
+)
+
+
+def test_checked_in_schema_matches_generated_schema():
+    generated = json.loads(json.dumps(api.get_openapi_schema(), cls=NinjaJSONEncoder))
+    stored = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
+    assert stored == generated, f"docs/api/openapi.json이 현재 명세와 다릅니다. 다시 만드세요: {REGENERATE}"
+
+
+def test_docs_options_public_keeps_default_urls():
+    assert docs_options("public") == {"docs_url": "/docs", "openapi_url": "/openapi.json"}
+
+
+def test_docs_options_staff_wraps_both_urls_with_staff_decorator():
+    options = docs_options("staff")
+    assert options["docs_url"] == "/docs"
+    assert options["openapi_url"] == "/openapi.json"
+    assert options["docs_decorator"] is staff_member_required
+
+
+def test_docs_options_off_removes_both_urls():
+    assert docs_options("off") == {"docs_url": None, "openapi_url": None}
+
+
+def test_docs_options_rejects_unknown_mode():
+    with pytest.raises(ImproperlyConfigured):
+        docs_options("everyone")
+
+
+def test_staff_decorator_sends_anonymous_request_to_login():
+    request = RequestFactory().get("/api/v1/docs")
+    request.user = AnonymousUser()
+
+    @staff_member_required
+    def view(_request):
+        return HttpResponse("docs")
+
+    response = view(request)
+    assert response.status_code == 302
+    assert "login" in response["Location"]
+
+
+@pytest.mark.skipif(settings.INTRO_API_DOCS != "public", reason="공개 모드에서만 보임")
+def test_public_docs_pages_are_served(client, db):
+    page = client.get("/api/v1/docs")
+    assert page.status_code == 200
+    assert b'data-api-csrf="true"' in page.content
+    spec = client.get("/api/v1/openapi.json")
+    assert spec.status_code == 200
+    assert len(spec.json()["paths"]) == 20

@@ -1,5 +1,8 @@
 """API 루트(Django Ninja). 모든 엔드포인트는 세션 인증 + CSRF 검사 + RLS 컨텍스트 설정을 거친다."""
 
+from django.conf import settings
+from django.contrib.admin.views.decorators import staff_member_required
+from django.core.exceptions import ImproperlyConfigured
 from ninja import NinjaAPI
 from ninja.security import SessionAuth
 
@@ -20,6 +23,24 @@ class OwnerSessionAuth(SessionAuth):
         if user is not None:
             set_current_owner(user.pk)
         return user
+
+
+DOCS_MODES = ("public", "staff", "off")
+
+
+def docs_options(mode: str) -> dict:
+    """INTRO_API_DOCS 값을 NinjaAPI 문서 옵션으로 바꾼다. public은 공개, staff는 관리자만, off는 끈다."""
+    if mode == "public":
+        return {"docs_url": "/docs", "openapi_url": "/openapi.json"}
+    if mode == "staff":
+        return {
+            "docs_url": "/docs",
+            "openapi_url": "/openapi.json",
+            "docs_decorator": staff_member_required,
+        }
+    if mode == "off":
+        return {"docs_url": None, "openapi_url": None}
+    raise ImproperlyConfigured(f"INTRO_API_DOCS는 {', '.join(DOCS_MODES)} 중 하나여야 합니다.")
 
 
 class IntroAPI(NinjaAPI):
@@ -43,6 +64,7 @@ api = IntroAPI(
     auth=OwnerSessionAuth(),
     urls_namespace="api",
     openapi_extra={"tags": API_TAGS},
+    **docs_options(settings.INTRO_API_DOCS),
 )
 api.add_router("/", accounts_router)
 api.add_router("/vault", vault_router)
