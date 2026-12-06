@@ -19,7 +19,7 @@
 | 등급 | 예시 | 저장 방식 | 누가 볼 수 있나 |
 |---|---|---|---|
 | **3 (봉인)** | 자소서 본문·버전, 경험(STAR), 지원 회사·직무·공고 URL, 이름·연락처·학력, 이력서 원본·일본어판(`vault.ResumeDocument`), 보관함 항목·공고별 이력서(`vault.BankDocument`), 첨부 파일 | 사용자별 DEK로 필드 암호화 + RLS | 본인만(운영자 화면에 본문 없음) |
-| **2 (개인)** | 로그인 이메일, 로그인 기록, 기기 정보, 동의 이력 | 디스크 암호화 + 접근 통제 | 본인, 권한 있는 운영자(기록 남음) |
+| **2 (개인)** | 로그인 이메일, 로그인 기록, 기기 정보, 동의 이력, 고객센터 문의(`support.Inquiry`: 분류·제목·내용·답변) | 디스크 암호화 + 접근 통제. 문의는 RLS(소유자 + 운영자 정책) | 본인, 권한 있는 운영자(기록 남음) |
 | **1 (운영)** | 공고에 공개된 문항, 사이트별 글자수 규칙, 역량 태그, 마감일 | 평문 | 서비스 로직 |
 | **수집 안 함** | 주민등록번호 등 고유식별정보, 다른 채용 사이트 비밀번호, 결제 카드번호 | — | — |
 
@@ -82,6 +82,7 @@ CREATE POLICY owner_isolation ON vault_experience
 - 비동기 스트리밍 뷰처럼 요청 트랜잭션 밖에서 DB를 쓰는 곳은 `owner_scope(user_id)`로 감쌉니다.
 - **앱 DB 계정은 superuser가 아니어야 합니다.** superuser와 BYPASSRLS 역할은 RLS를 무시합니다(`infra/postgres/init.sql`, `tests/test_rls.py::test_app_role_is_not_superuser`).
 - 데이터 마이그레이션·탈퇴 배치 같은 시스템 작업은 `owner_scope(대상 사용자)`로 실행하거나, BYPASSRLS 권한이 있는 별도 유지보수 역할로만 실행합니다.
+- **운영자 정책(고객센터 문의에만).** 운영자가 문의를 읽고 답해야 하므로 `support_inquiry`에는 운영자 정책을 하나 더 둡니다. `current_setting('app.staff_scope', true) = 'support'`일 때만 SELECT·UPDATE를 허용하고 INSERT·DELETE는 허용하지 않습니다. 범위는 관리자가 권한을 확인한 뒤 요청 트랜잭션 안에서만 `set_staff_scope('support')`로 켜고, 호출 지점은 `intro/support/admin.py` 하나입니다. 다른 앱에는 운영자 정책을 더하지 않습니다.
 
 이 저장소의 테스트는 SQLite(빠른 개발)와 PostgreSQL(RLS 포함) 양쪽에서 돌며, PostgreSQL에서는 `.for_owner()`를 일부러 빼도 남의 행이 보이지 않는 것과 남의 소유로 쓰기가 거부되는 것을 확인합니다.
 
@@ -95,7 +96,7 @@ CREATE POLICY owner_isolation ON vault_experience
 | 프런트 연결 | Next.js가 BFF: 브라우저는 같은 출처의 `/api/v1`, `/_allauth`만 호출하고 Next가 Django로 넘김 | CORS 불필요, 쿠키·CSRF 모델 단순화 |
 | 민감 작업 | 전체 내보내기·탈퇴는 5분 이내 재인증 필요(`401 reauthentication_required`) | 세션 탈취 시 피해 범위 축소 |
 | 소셜 계정 연결 | 이메일이 같다고 자동 로그인시키지 않음(`SOCIALACCOUNT_EMAIL_AUTHENTICATION=False`) | 이메일 검증이 느슨한 제공자를 통한 계정 탈취 방지 |
-| 운영자 | 별도 관리자 경로 + VPN/IP 제한 + SSO·MFA, 본문은 관리자 화면에 없음 | 내부자 위험 축소 |
+| 운영자 | 별도 관리자 경로 + VPN/IP 제한 + SSO·MFA, 이력서·자소서 본문은 관리자 화면에 없음(고객 문의만 운영자가 읽음, 3.4b) | 내부자 위험 축소 |
 
 ### 3.4 AI 파이프라인의 개인정보 보호
 
@@ -138,6 +139,15 @@ sequenceDiagram
 - **탈퇴**: 키를 먼저 파기하므로 백업에서도 복구되지 않습니다. 세부 규칙은 [design/resume-data.md](design/resume-data.md)와 [ADR-0007](adr/0007-server-resume-storage.md)을 보세요.
 - 로그아웃 상태의 이력서는 기존처럼 이 브라우저에만 있습니다. 로그인 전 사본은 사용자가 동의해야 계정에 올립니다.
 
+### 3.4b 고객센터 문의
+
+- **봉인하지 않습니다**(ADR-0008). 운영자가 읽고 답해야 하므로 분류·제목·내용·답변을 평문으로 저장하고 등급 2로 둡니다. 이력서처럼 회원별 키로 암호화하지 않으므로, 입력 화면과 방침에서 이력서 내용·주민등록번호·다른 사이트 비밀번호를 적지 말라고 안내합니다.
+- **접근**: 본인은 목록·상세·삭제만 할 수 있고, 다른 사용자의 문의는 404입니다. 운영자는 권한을 확인한 뒤에만 운영자 정책으로 읽고 답합니다. 목록·`__str__`·알림 메일·감사 meta·로그·`django_admin_log`에는 제목과 내용을 넣지 않습니다.
+- **감사 action**: `support.inquiry.create`, `support.inquiry.delete`(본인), `support.inquiry.staff_view`, `support.inquiry.answer`, `support.inquiry.update`(운영자). meta에는 분류·상태·글자 수만 남깁니다.
+- **한도**: 계정당 시간당 5건, 하루 20건(레이트 리밋 캐시. 운영에서 여러 프로세스면 Redis).
+- **알림**: `INTRO_SUPPORT_EMAIL`을 설정하면 문의 번호와 분류만 담은 알림 메일을 운영자에게 보냅니다. 설정하지 않으면 보내지 않습니다.
+- **보관**: 사용자가 지우거나 탈퇴할 때까지 보관하고, 그때 바로 지웁니다. 백업 사본은 백업 보존 기간이 지나면 지웁니다. 메일로 받은 문의는 서버에 없으며, 메일함 보관은 내부 관리계획에서 정합니다.
+
 ### 3.5 외부 채용 사이트와의 경계
 
 **하지 않는 것**
@@ -160,7 +170,7 @@ sequenceDiagram
 
 ### 3.7 애플리케이션 보안 체크리스트 (OWASP ASVS L2 기준)
 
-- [x] 입력 검증: Ninja/Pydantic 스키마, 길이 상한(경험 필드 4,000자, 답변 20,000자)
+- [x] 입력 검증: Ninja/Pydantic 스키마, 길이 상한(경험 필드 4,000자, 답변 20,000자, 고객 문의 제목 100자·내용 3,000자)
 - [x] CSRF: Django CSRF + SameSite=Lax, SSE 뷰도 일반 Django 뷰라 미들웨어가 검사
 - [x] 보안 헤더: Django `SecurityMiddleware`·내장 CSP(6.0+), Next.js `headers()`에 CSP·nosniff·Referrer-Policy·Permissions-Policy·COOP
 - [x] CSP에 `'wasm-unsafe-eval'`만 추가(WASM 엔진용), `unsafe-eval`은 개발 모드에서만
@@ -169,7 +179,7 @@ sequenceDiagram
 - [ ] **패치 속도**: 2025년 12월 React Server Components 원격 코드 실행 취약점(CVE-2025-55182, CVSS 10.0)처럼 프레임워크 취약점이 실제로 발생합니다. Dependabot 보안 업데이트 자동 PR + 48시간 내 배포를 운영 규칙으로 둡니다.
 - [ ] 파일 업로드(이력서 PDF·증명사진 도입 시): 크기·매직바이트 검사, 악성코드 검사, 사진 EXIF 제거, 비공개 버킷 + 짧은 서명 URL, `Content-Disposition: attachment`
 - [ ] 시크릿: 저장소에 두지 않음(gitleaks), 운영은 시크릿 매니저, `.env`는 로컬 전용
-- [ ] 레이트 리밋: 로그인(allauth 기본 제공), AI 생성(시간당 30회 기본), 내보내기
+- [ ] 레이트 리밋: 로그인(allauth 기본 제공), AI 생성(시간당 30회 기본), 내보내기, 고객 문의(시간당 5건, 하루 20건)
 
 ### 3.8 인프라
 
@@ -229,6 +239,7 @@ sequenceDiagram
 | PostgreSQL RLS + 소유자 컨텍스트 | `security/rls.py`, `*/migrations/0002_row_level_security.py`, `intro/api.py` | `tests/test_rls.py`(PostgreSQL) |
 | 추가 전용 감사 로그(앱+DB 트리거) | `audit/` | `tests/test_api.py`, `tests/test_rls.py` |
 | 재인증이 필요한 내보내기·탈퇴 | `accounts/api.py` | `tests/test_api.py` |
+| 고객센터 문의: 평문 저장, 운영자 정책 RLS, 관리자 감사, 한도, 알림 메일(내용 없음) | `apps/api/intro/support/`, `security/rls.py`, `support/migrations/0002_row_level_security.py` | `tests/test_support.py`, `tests/test_rls.py`(PostgreSQL) |
 | AI 전송 전 PII 마스킹·스트리밍 복원 | `ai/pipeline.py`, `crates/textrules-core/src/pii.rs` | `tests/test_stream.py`, Rust·Python 공용 벡터 |
 | 이력서 봉인 저장, 버전 충돌, 소유자 헤더, 한도 | `vault/resume.py`, `vault/api.py` | `apps/api/tests/test_resume.py`, `tests/test_rls.py`(PostgreSQL) |
 | 로그 PII 마스킹 | `security/logging.py` | — |

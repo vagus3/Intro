@@ -68,6 +68,11 @@ zip -j apps/web/public/bridge/intro-form-bridge.zip apps/browser-extension/manif
 - **칸 인식**: `form.js`가 일본어 항목명(氏名·フリガナ·自己PR·志望動機·学生時代に力を入れたこと 등), 표(`th`)·정의 목록(`dt`)으로 된 항목명, 「400字以内」 같은 글자 수 제한을 읽습니다. 일본어 문장은 띄어 쓰지 않고, 제한을 넘는 문장에서 멈춥니다.
 - 개발 환경의 `INTRO_LLM_PROVIDER=fake`는 원문 앞에 `［テスト訳］`만 붙여 돌려줍니다. 실제 번역은 `apps/api/.env`에 `INTRO_LLM_PROVIDER=openai_compatible`과 `INTRO_LLM_BASE_URL`·`INTRO_LLM_MODEL`·`INTRO_LLM_API_KEY`를 설정하세요.
 
+### 고객센터
+- 두 경로로 문의를 보냅니다. 로그인하면 `POST /api/v1/support/inquiries`로 서버에 접수하고 ‘내 문의’에서 답변을 봅니다. 로그인하지 않았거나 서버에 닿지 않으면 `mailto:` 링크와 주소·내용 복사 버튼을 씁니다.
+- 새 문의 알림 메일은 `INTRO_SUPPORT_EMAIL`(API 환경변수)을 설정했을 때만 보냅니다. 메일에는 문의 번호와 분류만 들어갑니다.
+- 운영자는 `/admin/support/inquiry/`(Django 관리자, 로컬 `http://localhost:8000/admin/support/inquiry/`)에서 문의를 읽고 답변합니다. 운영 환경에서는 기존 원칙대로 VPN·IP 제한 뒤에 둡니다. 자세한 규칙은 [ADR-0008](../../docs/adr/0008-support-inquiries-operator-access.md)을 보세요.
+
 ### 채용 사이트 화면 테스트
 
 `apps/web`에서 `npm ci`, `npm run test:e2e:install`, `npm run test:e2e` 순서로 실행합니다. 가상 이력서와 확장 연결 응답으로 사이트 열기, 동의 취소, 선택한 공고에만 작성되는지를 검사합니다. `resume-account.spec.mjs`는 세션과 `/api/v1/vault/resume/*`를 흉내 내 로그아웃 저장, 로그인 중 PUT(버전·소유자 헤더), 로컬 사본 올리기, 409 충돌, GET 실패 후 재시도를 검사합니다. 예시 지원서에서는 입력칸의 값과 발생한 이벤트도 확인합니다. `japan.spec.mjs`는 번역 API를 브라우저 안에서 흉내 내 작성 언어 선택, 변환 후 작성, 로그인하지 않았을 때 멈추는지, 일본어판의 원문 변경 표시, 일본 ES 예시 양식을 검사합니다.

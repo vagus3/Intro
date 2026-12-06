@@ -78,6 +78,7 @@ apps/api/intro/
 ├── vault/         이력서 문서(ResumeDocument), 보관함 문서(BankDocument: 항목·공고별 이력서, 봉인 JSON·버전), 경험 카드(STAR), 프로필(예약)
 ├── applications/  공고, 문항(분량 규칙), 답변, 버전, AI 생성 스트림(SSE)
 ├── ai/            프롬프트, 제공자 추상화, 파이프라인(마스킹 → 생성 → 복원 → 분량 맞추기)
+├── support/       고객센터 문의(Inquiry: 평문 + 운영자 RLS 정책), 문의 API, 새 문의 알림 메일, 운영자 화면(admin.py)
 ├── textrules/     Rust 엔진 어댑터 + 순수 Python 폴백
 └── common/        UUIDv7, 소유 모델 베이스, 레이트 리밋
 ```
@@ -171,6 +172,7 @@ erDiagram
     JOBPOSTING ||--o{ QUESTION : has
     QUESTION ||--|| ANSWER : has
     ANSWER ||--o{ ANSWERVERSION : history
+    USER ||--o{ INQUIRY : "owns (평문, 운영자가 읽음)"
     USER ||--o{ AUDITEVENT : "subject_id"
 
     USER { uuid id PK "UUIDv7" string email "평문(로그인)" bool ai_training_opt_in }
@@ -182,10 +184,11 @@ erDiagram
     QUESTION { uuid id PK int order text prompt "공개 문항" int limit_max string limit_basis json count_rule }
     ANSWER { uuid id PK bytes body_ct json cited_experience_ids }
     ANSWERVERSION { uuid id PK string source "user|ai" bytes body_ct json meta }
+    INQUIRY { uuid id PK string category string subject "평문" text body "평문" string status "open|answered" text answer "답변 완료일 때만 노출" datetime answered_at }
     AUDITEVENT { bigint id PK datetime at string actor_type uuid subject_id string action json meta "본문 없음" }
 ```
 
-- 소유 테이블(`PROFILE`~`ANSWERVERSION`, `RESUMEDOCUMENT`)은 모두 `owner_id`가 있고 RLS 정책이 걸립니다.
+- 소유 테이블(`PROFILE`~`ANSWERVERSION`, `RESUMEDOCUMENT`, `INQUIRY`)은 모두 `owner_id`가 있고 RLS 정책이 걸립니다. `INQUIRY`에는 운영자 정책(`support` 범위, 읽기·답변만)이 더 있습니다.
 - 다음에 추가할 테이블: `SITE_PROFILE`(사이트별 글자수 규칙, 확인 횟수), `PUSH_SUBSCRIPTION`(봉인), `EXTENSION_TOKEN`(해시만 저장, 짧은 수명).
 
 ## 6. API 규약
