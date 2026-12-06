@@ -42,3 +42,15 @@ class ExperienceOut(Schema):
     ended_on: date | None
     created_at: datetime
     updated_at: datetime
+
+
+class ResumeDocIn(Schema):
+    version: int = Field(ge=0)
+    data: dict
+
+
+class ResumeDocOut(Schema):
+    kind: str
+    version: int
+    data: dict | None
+    updated_at: datetime | None

@@ -80,3 +80,20 @@ def test_generation_hides_other_users_answers(other_user, client_for, answer):
         f"/api/v1/answers/{answer.id}/generate", data="{}", content_type="application/json"
     )
     assert res.status_code == 404
+
+
+def test_generation_masks_saved_english_name_and_birth_date(user, answer):
+    from intro.vault.models import Experience, ResumeDocument
+
+    with owner_scope(user.pk):
+        ResumeDocument(
+            owner=user, kind="source", version=1, data={"nameEn": "Kim Jiwon", "birthDate": "1999-03-02"}
+        ).save()
+        Experience(
+            owner=user, title="Kim Jiwon의 대시보드 프로젝트", star={"action": "1999.03.02 이후 개선"}
+        ).save()
+    res, events = _stream_generation(user, answer)
+    assert res.status_code == 200
+    sent = get_provider().requests[0]["user"]
+    assert "Kim Jiwon" not in sent and "1999.03.02" not in sent
+    assert "{{NAME_EN_1}}" in sent and "{{BIRTH_1}}" in sent

@@ -116,3 +116,34 @@ def test_translation_shares_the_hourly_ai_limit(user, client_for, settings):
     client = client_for(user)
     assert post(client, {"target": "ja", "items": items("하나")}).status_code == 200
     assert post(client, {"target": "ja", "items": items("둘")}).status_code == 429
+
+
+def test_translation_masks_saved_personal_details_and_restores_them(user, client_for):
+    from intro.security.rls import owner_scope
+    from intro.vault.models import ResumeDocument
+
+    with owner_scope(user.pk):
+        ResumeDocument(
+            owner=user,
+            kind="source",
+            version=1,
+            data={
+                "nameEn": "Kim Jiwon",
+                "birthDate": "1999-03-02",
+                "region": "서울특별시",
+                "city": "관악구",
+                "addressDetail": "관악로 1",
+            },
+        ).save()
+    body = "저는 Kim Jiwon입니다. 1999.03.02에 태어나 서울특별시 관악구 관악로 1에 살아요."
+    res = post(
+        client_for(user), {"target": "ja", "items": [{"key": "profile.body", "text": body, "kind": "prose"}]}
+    )
+    assert res.status_code == 200, res.content
+    sent = get_provider().requests[-1]["user"]
+    for secret in ("Kim Jiwon", "1999.03.02", "서울특별시 관악구 관악로 1"):
+        assert secret not in sent
+    assert "{{NAME_EN_1}}" in sent
+    text = res.json()["items"][0]["text"]
+    for secret in ("Kim Jiwon", "1999.03.02", "서울특별시 관악구 관악로 1"):
+        assert secret in text

@@ -47,3 +47,12 @@ def test_audit_log_is_append_only_at_db_level(db):
         with pytest.raises(DatabaseError), transaction.atomic(), connection.cursor() as cursor:
             cursor.execute(sql)
     assert AuditEvent.objects.filter(action="seed").exists()
+
+
+def test_resume_documents_are_isolated_by_owner(user, other_user):
+    from intro.vault.models import ResumeDocument
+
+    with owner_scope(user.pk):
+        ResumeDocument(owner=user, kind="source", version=1, data={"name": "김지원"}).save()
+    with owner_scope(other_user.pk):
+        assert ResumeDocument.objects.count() == 0

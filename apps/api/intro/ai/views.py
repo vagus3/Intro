@@ -22,12 +22,22 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
 from intro.audit.service import record
+from intro.security.rls import owner_scope
+from intro.vault.resume import known_pii
 
 from .providers import get_provider
 from .quota import allow_ai
 from .translate import TranslationItem, translate_items
 
 logger = logging.getLogger(__name__)
+
+
+def _known_for(user) -> list[tuple[str, str]]:
+    """계정에 저장된 인적 사항을 RLS 컨텍스트 안에서 읽는다(요청 밖 스레드에서도 안전하게)."""
+    with owner_scope(user.pk):
+        return known_pii(user)
+
+
 MAX_ITEMS = 60
 MAX_ITEM_CHARS = 4000
 MAX_TOTAL_CHARS = 20000
@@ -97,7 +107,8 @@ async def translate_resume(request):
         },
     )
     try:
-        translated, missing = await translate_items(items, provider, name=name, name_ja=name_ja)
+        known = await sync_to_async(_known_for)(user)
+        translated, missing = await translate_items(items, provider, name=name, name_ja=name_ja, known=known)
     except Exception:
         logger.exception("이력서 번역 실패 user=%s", user.pk)
         return JsonResponse({"detail": "번역 중 오류가 발생했습니다. 다시 시도해 주세요."}, status=502)
