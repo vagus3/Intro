@@ -10,7 +10,7 @@ export function Wordmark({ className, size = 22 }: { className?: string; size?: 
       <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
         <rect x="1.5" y="1.5" width="21" height="21" rx="2" fill="none" stroke="#344dbe" strokeWidth="1.6" />
         <g fill="none" stroke="#17243a" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M10.6 13.4 12 9.8l1.4 3.6" strokeWidth="1" />
+          <path d="M10.8 9.9 10.15 13.6M13.2 9.9 13.85 13.6" strokeWidth="1" />
           <path d="M12 9.8v3.9" strokeWidth="1.9" />
           <path d="M11.6 13.4l-.4 3.9M12.4 13.4l.4 3.9" strokeWidth="1" />
         </g>
