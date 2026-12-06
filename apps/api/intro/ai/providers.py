@@ -60,6 +60,8 @@ class FakeProvider:
         if "<items>" in user:  # 이력서 번역 요청: 원문 앞에 표시만 붙여 그대로 돌려준다(자리표시자 유지)
             items = self._ITEM.findall(user)
             return "\n".join(f'<item id="{ref}">［テスト訳］{text.strip()}</item>' for ref, text in items)
+        if "<candidates>" in user:  # 보관함 추천 요청: 항목마다 정해진 평가를 돌려준다
+            return self._recommend(user)
         if answer := self._ANSWER.search(user):  # 답변 피드백 요청: 정해진 JSON을 돌려준다
             return self._feedback(answer.group(1))
         target = self._TARGET.search(user)
@@ -87,6 +89,34 @@ class FakeProvider:
             )
         lines.append("입사 후에도 같은 방식으로 사용자의 불편을 데이터로 확인하며 개선하겠습니다.")
         return " ".join(lines)
+
+    _CANDIDATE = re.compile(r'<candidate ref="(I\d+)" kind="([^"]*)"')
+
+    def _recommend(self, user: str) -> str:
+        levels = ("high", "medium", "low")
+        refs = self._CANDIDATE.findall(user)
+        question = 1 if '<question n="1">' in user else 0
+        per_item = [
+            {
+                "ref": ref,
+                "relevance": levels[min(index, 2)],
+                "how_to_use": f"{kind} 항목을 구체적인 사례와 함께 쓰세요.",
+                "question": question,
+            }
+            for index, (ref, kind) in enumerate(refs)
+        ]
+        summary = f"고른 항목 {len(refs)}개를 공고의 인재상과 기술 기준으로 살펴봤어요."
+        if "{{NAME_1}}" in user:
+            summary = "{{NAME_1}} 님이 " + summary
+        return json.dumps(
+            {
+                "fit_summary": summary,
+                "per_item": per_item,
+                "gaps": ["공고의 우대 기술과 직접 연결되는 경험을 하나 더 고르면 좋아요."],
+                "order": [ref for ref, _ in refs],
+            },
+            ensure_ascii=False,
+        )
 
     def _feedback(self, answer: str) -> str:
         first = re.split(r"(?<=[.!?다요。])\s+", answer.strip(), maxsplit=1)[0][:60]
