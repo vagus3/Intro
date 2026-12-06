@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
 
-from intro.ai.views import translate_resume
+from intro.ai.views import answer_feedback, translate_resume
 from intro.api import api
 from intro.applications.stream import generate_answer_stream
 
@@ -25,6 +25,8 @@ urlpatterns = [
     ),
     # 이력서 번역(한국어 → 일본어). Ninja 경로보다 먼저 둔다.
     path("api/v1/ai/translate", translate_resume, name="ai-translate"),
+    # 답변 피드백(한 문항). 같은 이유로 Ninja 경로보다 먼저 둔다.
+    path("api/v1/ai/feedback", answer_feedback, name="ai-feedback"),
     path("api/v1/", api.urls),
     path("healthz", healthz),
 ]

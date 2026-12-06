@@ -43,13 +43,15 @@ async def complete(
 
 
 class FakeProvider:
-    """프롬프트에 들어온 경험 카드만으로 결정적인 초안을 만든다. 마지막 요청을 기록해 테스트에 쓴다."""
+    """프롬프트에 들어온 경험 카드만으로 결정적인 초안을 만든다. 마지막 요청을 기록해 테스트에 쓴다.
+    답변 피드백 요청에는 정해진 JSON 객체를 돌려준다."""
 
     name = "fake"
     _EXPERIENCE = re.compile(r'<experience id="(E\d+)" title="([^"]*)">')
     _TARGET = re.compile(r"<target>(\d+)</target>")
     _TEXT = re.compile(r"<text>(.*)</text>", re.S)
     _ITEM = re.compile(r'<item id="(t\d+)"[^>]*>(.*?)</item>', re.S)
+    _ANSWER = re.compile(r"<answer>\n(.*)\n</answer>", re.S)
 
     def __init__(self) -> None:
         self.requests: list[dict[str, str]] = []
@@ -58,6 +60,8 @@ class FakeProvider:
         if "<items>" in user:  # 이력서 번역 요청: 원문 앞에 표시만 붙여 그대로 돌려준다(자리표시자 유지)
             items = self._ITEM.findall(user)
             return "\n".join(f'<item id="{ref}">［テスト訳］{text.strip()}</item>' for ref, text in items)
+        if answer := self._ANSWER.search(user):  # 답변 피드백 요청: 정해진 JSON을 돌려준다
+            return self._feedback(answer.group(1))
         target = self._TARGET.search(user)
         if target:  # 분량 줄이기 요청
             text = self._TEXT.search(user)
@@ -83,6 +87,30 @@ class FakeProvider:
             )
         lines.append("입사 후에도 같은 방식으로 사용자의 불편을 데이터로 확인하며 개선하겠습니다.")
         return " ".join(lines)
+
+    def _feedback(self, answer: str) -> str:
+        first = re.split(r"(?<=[.!?다요。])\s+", answer.strip(), maxsplit=1)[0][:60]
+        improvements = [
+            {
+                "issue": "첫 문장이 문항이 묻는 내용에 바로 답하지 않아요.",
+                "suggestion": "첫 문장에 핵심 답을 먼저 쓰고 경험은 그 뒤에 이어 주세요.",
+                "quote": first,
+            }
+        ]
+        if not re.search(r"\d", answer):
+            improvements.append(
+                {
+                    "issue": "결과를 보여 주는 수치가 없어요.",
+                    "suggestion": "전후 수치나 규모처럼 확인할 수 있는 결과를 덧붙여 보세요.",
+                    "quote": "",
+                }
+            )
+        result = {
+            "summary": "문항에 맞는 경험을 골라 차분하게 설명했어요.",
+            "strengths": ["경험을 상황과 행동 순서로 구체적으로 썼어요."],
+            "improvements": improvements,
+        }
+        return json.dumps(result, ensure_ascii=False)
 
     async def stream(
         self, *, system: str, user: str, max_tokens: int = 1500, temperature: float = 0.7

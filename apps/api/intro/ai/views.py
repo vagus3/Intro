@@ -1,13 +1,21 @@
-"""이력서 번역 API.
+"""이력서 번역 API와 답변 피드백 API.
 
 POST /api/v1/ai/translate
   body: {"target": "ja", "items": [{"key": "...", "text": "...", "kind": "prose"|"short"}],
          "name": "김지원", "name_ja": "キム ジウォン"}
   200:  {"items": [{"key": "...", "text": "..."}], "missing": ["..."], "provider": "fake"}
 
+POST /api/v1/ai/feedback
+  body: {"company": "...", "role": "...", "question": "...", "limit": {"max": 700, "basis": "with_spaces",
+         "newline": "lf", "encoding": "utf8"} | null, "keywords": ["..."], "answer": "...",
+         "name": "김지원", "lang": "ko"|"en"}
+  200:  {"summary": "...", "strengths": ["..."],
+         "improvements": [{"issue": "...", "suggestion": "...", "quote": "..." | null}], "provider": "fake"}
+
 - 로그인 필요(세션 + CSRF). Ninja가 아닌 일반 Django 비동기 뷰라서 CSRF 미들웨어가 그대로 검사하고,
   LLM 응답을 기다리는 동안 동기 스레드를 잡지 않는다.
 - 초안 생성과 같은 시간당 한도(INTRO_AI_RATE_LIMIT_PER_HOUR)를 쓴다.
+- 답변과 피드백은 저장하지 않는다. 감사 기록에는 글자 수·키워드 수만 남긴다.
 """
 
 from __future__ import annotations
@@ -25,6 +33,7 @@ from intro.audit.service import record
 from intro.security.rls import owner_scope
 from intro.vault.resume import known_pii
 
+from .feedback import FeedbackRequest, review_answer
 from .providers import get_provider
 from .quota import allow_ai
 from .translate import TranslationItem, translate_items
@@ -121,3 +130,139 @@ async def translate_resume(request):
             "provider": provider.name,
         }
     )
+
+
+FEEDBACK_MAX_ANSWER = 5000
+FEEDBACK_MAX_QUESTION = 1000
+FEEDBACK_MAX_LABEL = 100
+FEEDBACK_MAX_KEYWORDS = 15
+FEEDBACK_MAX_KEYWORD = 40
+FEEDBACK_MAX_LIMIT = 20000
+FEEDBACK_MAX_NAME = 60
+BASES = ("with_spaces", "without_spaces", "bytes")
+NEWLINES = ("lf", "crlf")
+ENCODINGS = ("utf8", "cp949", "shift_jis")
+
+
+def _text(payload: dict, field: str, *, required: bool, limit: int, message: str) -> str:
+    value = payload.get(field)
+    if value is None or value == "":
+        if required:
+            raise InvalidRequest(message)
+        return ""
+    if not isinstance(value, str) or len(value.strip()) > limit:
+        raise InvalidRequest(message)
+    return value.strip()
+
+
+def read_feedback_request(body: bytes) -> FeedbackRequest:
+    try:
+        payload = json.loads(body or b"{}")
+    except ValueError as exc:
+        raise InvalidRequest("요청 형식이 올바르지 않습니다.") from exc
+    if not isinstance(payload, dict):
+        raise InvalidRequest("요청 형식이 올바르지 않습니다.")
+
+    company = _text(
+        payload, "company", required=True, limit=FEEDBACK_MAX_LABEL, message="회사명은 1~100자여야 합니다."
+    )
+    role = _text(
+        payload, "role", required=False, limit=FEEDBACK_MAX_LABEL, message="직무는 100자 이하여야 합니다."
+    )
+    question = _text(
+        payload, "question", required=True, limit=FEEDBACK_MAX_QUESTION, message="문항은 1~1000자여야 합니다."
+    )
+    if not company or not question:
+        raise InvalidRequest("회사명과 문항을 적어 주세요.")
+
+    answer = payload.get("answer")
+    if not isinstance(answer, str) or not answer.strip() or len(answer) > FEEDBACK_MAX_ANSWER:
+        raise InvalidRequest("답변은 1~5000자여야 합니다.")
+
+    limit_max, basis, newline, encoding = None, "with_spaces", "lf", "utf8"
+    limit = payload.get("limit")
+    if limit is not None:
+        if not isinstance(limit, dict):
+            raise InvalidRequest("분량 제한 형식이 올바르지 않습니다.")
+        raw_max = limit.get("max")
+        if (
+            isinstance(raw_max, bool)
+            or not isinstance(raw_max, int)
+            or not 1 <= raw_max <= FEEDBACK_MAX_LIMIT
+        ):
+            raise InvalidRequest("분량 제한 형식이 올바르지 않습니다.")
+        basis = limit.get("basis", basis)
+        newline = limit.get("newline", newline)
+        encoding = limit.get("encoding", encoding)
+        if basis not in BASES or newline not in NEWLINES or encoding not in ENCODINGS:
+            raise InvalidRequest("분량 제한 형식이 올바르지 않습니다.")
+        limit_max = raw_max
+
+    raw_keywords = payload.get("keywords") or []
+    if not isinstance(raw_keywords, list) or len(raw_keywords) > FEEDBACK_MAX_KEYWORDS:
+        raise InvalidRequest("공고 키워드는 15개까지, 하나에 40자까지입니다.")
+    keywords: list[str] = []
+    for item in raw_keywords:
+        if not isinstance(item, str) or not 1 <= len(item.strip()) <= FEEDBACK_MAX_KEYWORD:
+            raise InvalidRequest("공고 키워드는 15개까지, 하나에 40자까지입니다.")
+        clean = item.strip()
+        if clean not in keywords:
+            keywords.append(clean)
+
+    name = _text(
+        payload, "name", required=False, limit=FEEDBACK_MAX_NAME, message="이름은 60자 이하여야 합니다."
+    )
+    lang = payload.get("lang", "ko")
+    if lang not in ("ko", "en"):
+        raise InvalidRequest("lang은 ko 또는 en이어야 합니다.")
+
+    return FeedbackRequest(
+        company=company,
+        role=role,
+        question=question,
+        answer=answer,
+        limit_max=limit_max,
+        basis=basis,
+        newline=newline,
+        encoding=encoding,
+        keywords=keywords,
+        name=name or None,
+        lang=lang,
+    )
+
+
+@transaction.non_atomic_requests
+@require_POST
+async def answer_feedback(request):
+    user = await request.auser()
+    if not user.is_authenticated:
+        return JsonResponse({"detail": "로그인이 필요합니다."}, status=401)
+    try:
+        req = read_feedback_request(request.body)
+    except InvalidRequest as exc:
+        return JsonResponse({"detail": str(exc)}, status=400)
+    if not await allow_ai(user.pk):
+        return JsonResponse({"detail": "AI 요청이 너무 많습니다. 잠시 후 다시 시도하세요."}, status=429)
+
+    provider = get_provider()
+    # 답변·회사·문항은 남기지 않고 글자 수와 키워드 수만 기록한다.
+    await sync_to_async(record)(
+        "ai.feedback",
+        actor=user,
+        subject_id=user.pk,
+        meta={
+            "chars": len(req.answer),
+            "keywords": len(req.keywords),
+            "provider": settings.INTRO_LLM_PROVIDER,
+        },
+    )
+    try:
+        known = await sync_to_async(_known_for)(user)
+        feedback = await review_answer(req, provider, known=known)
+    except Exception:
+        logger.exception("답변 피드백 실패 user=%s", user.pk)
+        return JsonResponse({"detail": "피드백을 만들지 못했습니다. 다시 시도해 주세요."}, status=502)
+    if feedback is None:
+        logger.warning("답변 피드백 출력을 쓸 수 없음 user=%s", user.pk)
+        return JsonResponse({"detail": "피드백을 만들지 못했습니다. 다시 시도해 주세요."}, status=502)
+    return JsonResponse({**feedback, "provider": provider.name})
