@@ -8,6 +8,18 @@ from ninja.errors import HttpError
 
 from intro.audit.service import record
 from intro.common import ratelimit
+from intro.openapi import (
+    CSRF_FAILED,
+    INVALID_ID,
+    OWNER_HEADER,
+    OWNER_MISMATCH,
+    RATE_LIMITED,
+    TAG_EXPERIENCE,
+    TAG_RESUME,
+    UNAUTHORIZED,
+    VERSION_CONFLICT,
+    docs,
+)
 
 from .models import Experience, ResumeDocument
 from .resume import clean_document
@@ -19,7 +31,7 @@ from .schemas import (
     ResumeDocOut,
 )
 
-router = Router(tags=["경험 보관함"])
+router = Router()
 
 MAX_DOCUMENT_BYTES = 512 * 1024
 SAVE_LIMIT_PER_MINUTE = 120
@@ -30,12 +42,36 @@ def _validate_kind(kind: str) -> None:
         raise HttpError(422, f"kind는 {sorted(Experience.Kind.values)} 중 하나여야 합니다.")
 
 
-@router.get("/experiences", response=list[ExperienceOut])
+@router.get(
+    "/experiences",
+    response=list[ExperienceOut],
+    operation_id="listExperiences",
+    summary="경험 카드 목록",
+    description="내 경험 카드를 전부 돌려줍니다. 페이지 나누기는 없습니다.",
+    tags=[TAG_EXPERIENCE],
+    openapi_extra=docs(UNAUTHORIZED),
+)
 def list_experiences(request):
     return list(Experience.objects.for_owner(request.user))
 
 
-@router.post("/experiences", response={201: ExperienceOut})
+@router.post(
+    "/experiences",
+    response={201: ExperienceOut},
+    operation_id="createExperience",
+    summary="경험 카드 추가",
+    description=(
+        "STAR(상황·과제·행동·결과) 항목을 담은 경험 카드를 새로 만듭니다. "
+        "kind는 project, work, activity, award, education, other 중 하나이고 기본값은 project입니다. "
+        "제목은 1~200자, STAR 각 항목은 4000자 이하, 태그는 20개 이하입니다."
+    ),
+    tags=[TAG_EXPERIENCE],
+    openapi_extra=docs(
+        UNAUTHORIZED,
+        CSRF_FAILED,
+        (422, "입력이 규칙에 맞지 않음. kind가 허용 값이 아니면 detail 문장으로 목록을 알려 줌."),
+    ),
+)
 def create_experience(request, payload: ExperienceIn):
     _validate_kind(payload.kind)
     exp = Experience(
@@ -52,13 +88,38 @@ def create_experience(request, payload: ExperienceIn):
     return Status(201, exp)
 
 
-@router.get("/experiences/{exp_id}", response=ExperienceOut)
+@router.get(
+    "/experiences/{exp_id}",
+    response=ExperienceOut,
+    operation_id="getExperience",
+    summary="경험 카드 조회",
+    description="카드 하나를 ID로 조회합니다. 다른 계정의 카드 ID도 404로 답해 존재 여부를 숨깁니다.",
+    tags=[TAG_EXPERIENCE],
+    openapi_extra=docs(UNAUTHORIZED, (404, "내 카드가 아니거나 없음."), INVALID_ID),
+)
 def get_experience(request, exp_id: UUID):
     # for_owner + RLS 이중 방어: 남의 ID를 넣으면 403이 아니라 404(존재 여부도 숨김)
     return get_object_or_404(Experience.objects.for_owner(request.user), pk=exp_id)
 
 
-@router.patch("/experiences/{exp_id}", response=ExperienceOut)
+@router.patch(
+    "/experiences/{exp_id}",
+    response=ExperienceOut,
+    operation_id="updateExperience",
+    summary="경험 카드 수정",
+    description=(
+        "보낸 필드만 바꾸는 부분 수정입니다. 바꾸는 kind는 생성 때와 같은 목록(project, work, activity, "
+        "award, education, other)에 있어야 합니다. 다른 계정의 카드 ID는 404입니다."
+    ),
+    tags=[TAG_EXPERIENCE],
+    openapi_extra=docs(
+        UNAUTHORIZED,
+        CSRF_FAILED,
+        (404, "내 카드가 아니거나 없음."),
+        (422, "입력이 규칙에 맞지 않음(제목 길이, STAR 길이, 태그 개수, 허용되지 않은 kind 등)."),
+        INVALID_ID,
+    ),
+)
 def update_experience(request, exp_id: UUID, payload: ExperiencePatch):
     exp = get_object_or_404(Experience.objects.for_owner(request.user), pk=exp_id)
     data = payload.model_dump(exclude_unset=True)
@@ -71,7 +132,15 @@ def update_experience(request, exp_id: UUID, payload: ExperiencePatch):
     return exp
 
 
-@router.delete("/experiences/{exp_id}", response={204: None})
+@router.delete(
+    "/experiences/{exp_id}",
+    response={204: None},
+    operation_id="deleteExperience",
+    summary="경험 카드 삭제",
+    description="카드를 삭제하고 본문 없이 204를 돌려줍니다. 삭제 사실은 감사 기록에 남습니다.",
+    tags=[TAG_EXPERIENCE],
+    openapi_extra=docs(UNAUTHORIZED, CSRF_FAILED, (404, "내 카드가 아니거나 없음."), INVALID_ID),
+)
 def delete_experience(request, exp_id: UUID):
     exp = get_object_or_404(Experience.objects.for_owner(request.user), pk=exp_id)
     record("vault.experience.delete", actor=request.user, subject_id=request.user.pk, target=exp)
@@ -101,7 +170,24 @@ def _document_out(kind: str, doc: ResumeDocument | None) -> dict:
     return {"kind": kind, "version": doc.version, "data": doc.data, "updated_at": doc.updated_at}
 
 
-@router.get("/resume/{kind}", response=ResumeDocOut)
+@router.get(
+    "/resume/{kind}",
+    response=ResumeDocOut,
+    operation_id="getResume",
+    summary="이력서 불러오기",
+    description=(
+        "kind는 `source`(한국어 원본) 또는 `ja`(일본어판)입니다. 문서가 없으면 version 0과 data null을 "
+        "돌려줍니다. "
+        "헤더 `X-Intro-Owner`를 보내면 현재 로그인 계정과 같은지 확인합니다."
+    ),
+    tags=[TAG_RESUME],
+    openapi_extra=docs(
+        UNAUTHORIZED,
+        OWNER_MISMATCH,
+        (404, "kind가 source 또는 ja가 아님."),
+        parameters=[OWNER_HEADER],
+    ),
+)
 def get_resume(request, kind: str):
     _resume_kind(kind)
     _check_owner(request)
@@ -109,7 +195,31 @@ def get_resume(request, kind: str):
     return _document_out(kind, doc)
 
 
-@router.put("/resume/{kind}", response=ResumeDocOut)
+@router.put(
+    "/resume/{kind}",
+    response=ResumeDocOut,
+    operation_id="saveResume",
+    summary="이력서 저장",
+    description=(
+        "version에 지금 값을 넣어 보내면 저장되고 version이 1 올라갑니다. 문서가 없을 때는 version 0으로 "
+        "처음 만듭니다. "
+        "본문은 512KB 이하이고, 계정마다 분당 120회까지 저장할 수 있습니다. 저장된 내용은 암호화되어 "
+        "있습니다. "
+        "kind는 source 또는 ja입니다."
+    ),
+    tags=[TAG_RESUME],
+    openapi_extra=docs(
+        UNAUTHORIZED,
+        CSRF_FAILED,
+        OWNER_MISMATCH,
+        (404, "kind가 source 또는 ja가 아님."),
+        VERSION_CONFLICT,
+        (413, "요청 본문이 512KB(524288바이트)를 넘음."),
+        RATE_LIMITED,
+        (422, "data가 kind별 이력서 규칙에 맞지 않음(detail: 이력서 형식이 올바르지 않아요.)."),
+        parameters=[OWNER_HEADER],
+    ),
+)
 def put_resume(request, kind: str, payload: ResumeDocIn):
     _resume_kind(kind)
     _check_owner(request)

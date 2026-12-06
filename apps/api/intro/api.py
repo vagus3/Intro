@@ -6,6 +6,7 @@ from ninja.security import SessionAuth
 from intro.accounts.api import router as accounts_router
 from intro.applications.api import router as applications_router
 from intro.notify.api import router as notify_router
+from intro.openapi import API_DESCRIPTION, API_TAGS, SHARED_SCHEMAS
 from intro.security.rls import set_current_owner
 from intro.vault.api import router as vault_router
 from intro.vault.bank_api import router as bank_router
@@ -21,12 +22,22 @@ class OwnerSessionAuth(SessionAuth):
         return user
 
 
-api = NinjaAPI(
+class IntroAPI(NinjaAPI):
+    """공용 오류 스키마를 components에 더한다(작업별 오류 응답이 $ref로 가리킨다)."""
+
+    def get_openapi_schema(self, **kwargs):
+        schema = super().get_openapi_schema(**kwargs)
+        schema["components"]["schemas"].update(SHARED_SCHEMAS)
+        return schema
+
+
+api = IntroAPI(
     title="intro API",
     version="0.1.0",
-    description="자소서 멀티 플랫폼 백엔드",
+    description=API_DESCRIPTION,
     auth=OwnerSessionAuth(),
     urls_namespace="api",
+    openapi_extra={"tags": API_TAGS},
 )
 api.add_router("/", accounts_router)
 api.add_router("/vault", vault_router)
