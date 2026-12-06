@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test src/lib/text-rules/count.test.ts src/lib/japanese.test.ts src/lib/resume.test.ts src/lib/doc-sync.test.ts src/lib/posting-list.test.ts src/lib/posting-gaps.test.ts src/lib/answer-drafts.test.ts src/lib/vault.test.ts src/lib/help.test.ts",
+    "media:landing": "node scripts/record-landing-media.mjs",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install chromium",
     "typecheck": "tsc --noEmit",
