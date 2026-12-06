@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <rect width="64" height="64" rx="14" fill="#eef1eb"/>
   <rect x="10" y="10" width="44" height="44" rx="4" fill="#ffffff" stroke="#2e7550" stroke-width="3"/>
-  <!-- 원고지 칸 안의 i를 사람으로: 점은 머리, 세로획은 몸통, 아래로 이어지는 가는 두 다리, 몸통 맨 위 어깨에서 내려오는 곧은 팔 -->
+  <!-- 원고지 칸 안의 i를 사람으로: 점은 머리, 세로획은 몸통, 아래로 이어지는 가는 두 다리, 몸통 맨 위에서 갈라져 내려오는 곧은 팔(어깨는 드러나지 않게) -->
   <g fill="none" stroke="#1b2440" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M29.3 27.8 27.6 37M34.7 27.8 36.4 37" stroke-width="2.2"/>
+    <path d="M31 29 27.8 37M33 29 36.2 37" stroke-width="2.2"/>
     <path d="M32 28v9.5" stroke-width="4.2"/>
     <path d="M31.2 36l-1 10M32.8 36l1 10" stroke-width="2.2"/>
   </g>
