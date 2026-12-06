@@ -211,7 +211,6 @@ SECURE_CSP = {
 HEADLESS_ONLY = True
 # allauth 명세(/_allauth/openapi.json)는 공개 모드이고 PyYAML이 설치된 경우에만 켠다(headless-spec 의존성).
 HEADLESS_SERVE_SPECIFICATION = INTRO_API_DOCS == "public" and importlib.util.find_spec("yaml") is not None
-HEADLESS_ONLY = True
 HEADLESS_CLIENTS = ("browser",)  # 쿠키 세션 기반(BFF). 네이티브 앱을 만들면 "app" 추가
 HEADLESS_FRONTEND_URLS = {
     "account_confirm_email": f"{FRONTEND_URL}/auth/verify-email/{{key}}",
