@@ -75,7 +75,7 @@ apps/api/intro/
 ├── accounts/      사용자(UUIDv7, 이메일 로그인), 내 계정 API(동의·내보내기·탈퇴)
 ├── security/      봉투 암호화(crypto), 봉인 필드(sealed), 키 제공자(keys), RLS(rls), 로그 마스킹
 ├── audit/         추가 전용 감사 로그, 요청 컨텍스트 미들웨어
-├── vault/         프로필, 경험 카드(STAR)
+├── vault/         이력서 문서(ResumeDocument, 봉인 JSON·버전), 경험 카드(STAR), 프로필(예약)
 ├── applications/  공고, 문항(분량 규칙), 답변, 버전, AI 생성 스트림(SSE)
 ├── ai/            프롬프트, 제공자 추상화, 파이프라인(마스킹 → 생성 → 복원 → 분량 맞추기)
 ├── textrules/     Rust 엔진 어댑터 + 순수 Python 폴백
@@ -138,12 +138,34 @@ sequenceDiagram
 
 일정 작업(매시)이 마감 72·24시간 전인 지원서를 찾아 Web Push를 보냅니다. 알림 본문에는 회사명을 넣지 않습니다("마감이 하루 남은 지원서가 1건 있어요"). 잠금 화면에 지원 회사가 노출되지 않게 하기 위해서입니다.
 
+### 4.5 이력서 저장(로그인)
+
+```mermaid
+sequenceDiagram
+    participant B as 브라우저
+    participant D as Django (vault)
+    B->>D: GET /api/v1/vault/resume/source (X-Intro-Owner)
+    D-->>B: {version, data} (없으면 version 0)
+    B->>B: 입력 (디바운스 1초, 최대 5초)
+    B->>D: PUT /api/v1/vault/resume/source {version, data}
+    D->>D: 세션·CSRF → 소유자 헤더 확인 → 512 KiB·문서 검증 → 행 잠금
+    alt 버전 일치
+        D->>D: 봉인 저장, version+1
+        D-->>B: 200 {version, data}
+    else 버전 불일치
+        D-->>B: 409 version_conflict (아무것도 덮어쓰지 않음)
+    end
+```
+
+자세한 규칙과 오류 코드는 [design/resume-data.md](design/resume-data.md)와 [ADR-0007](adr/0007-server-resume-storage.md)을 보세요.
+
 ## 5. 데이터 모델
 
 ```mermaid
 erDiagram
     USER ||--|| USERKEY : "DEK(감싼 형태)"
-    USER ||--o| PROFILE : has
+    USER ||--o| PROFILE : "예약, 사용하지 않음"
+    USER ||--o{ RESUMEDOCUMENT : "kind=source|ja"
     USER ||--o{ EXPERIENCE : owns
     USER ||--o{ JOBPOSTING : owns
     JOBPOSTING ||--o{ QUESTION : has
@@ -153,7 +175,8 @@ erDiagram
 
     USER { uuid id PK "UUIDv7" string email "평문(로그인)" bool ai_training_opt_in }
     USERKEY { uuid user_id PK bytes wrapped_dek string kek_id }
-    PROFILE { uuid id PK bytes data_ct "봉인 JSON: 이름·연락처·학력" json skills }
+    PROFILE { uuid id PK bytes data_ct "예약: 사용하지 않음" json skills }
+    RESUMEDOCUMENT { uuid id PK string kind "source|ja" int version bytes data_ct "봉인 JSON" }
     EXPERIENCE { uuid id PK string kind bytes title_ct bytes star_ct json tags date started_on }
     JOBPOSTING { uuid id PK string source string status bytes company_ct bytes role_ct bytes url_ct datetime deadline "평문(알림용)" }
     QUESTION { uuid id PK int order text prompt "공개 문항" int limit_max string limit_basis json count_rule }
@@ -162,7 +185,7 @@ erDiagram
     AUDITEVENT { bigint id PK datetime at string actor_type uuid subject_id string action json meta "본문 없음" }
 ```
 
-- 소유 테이블(`PROFILE`~`ANSWERVERSION`)은 모두 `owner_id`가 있고 RLS 정책이 걸립니다.
+- 소유 테이블(`PROFILE`~`ANSWERVERSION`, `RESUMEDOCUMENT`)은 모두 `owner_id`가 있고 RLS 정책이 걸립니다.
 - 다음에 추가할 테이블: `SITE_PROFILE`(사이트별 글자수 규칙, 확인 횟수), `PUSH_SUBSCRIPTION`(봉인), `EXTENSION_TOKEN`(해시만 저장, 짧은 수명).
 
 ## 6. API 규약
