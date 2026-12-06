@@ -159,6 +159,16 @@ def test_audit_meta_has_counts_only(user, client_for):
     assert "비밀" not in json.dumps(events[-1].meta, ensure_ascii=False)
 
 
+def test_audit_is_throttled_per_user_and_kind(user, client_for):
+    c = client_for(user)
+    put(c, ITEMS, 0, {"items": [item()]})
+    put(c, ITEMS, 1, {"items": [item(), item(id="item:2", title="두 번째")]})
+    put(c, ITEMS, 2, {"items": [item(), item(id="item:2", title="세 번째")]})
+    events = AuditEvent.objects.filter(action="vault.bank.items.save", subject_id=user.pk)
+    assert events.count() == 1
+    assert c.get(ITEMS).json()["version"] == 3
+
+
 def test_shred_makes_document_unreadable(user, client_for):
     from intro.security.crypto import vault
 

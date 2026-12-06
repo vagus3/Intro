@@ -6,11 +6,12 @@ GET/PUT /api/v1/vault/bank/variants 도 같고 data는 {"variants": [...]}이다
 
 - 행이 없으면 version 0, data null. version 0으로 처음 쓰면 행을 만들고 version 1이 된다.
 - 버전이 다르면 409 version_conflict. 다른 계정의 X-Intro-Owner면 401 owner_mismatch.
-- 감사 기록에는 개수와 종류만 남긴다. 제목·회사명·본문은 넣지 않는다.
+- 감사 기록은 사용자·종류당 10분에 한 번만 남기고, 개수와 종류만 담는다. 제목·회사명·본문은 넣지 않는다.
 """
 
 import json
 
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from ninja import Router
 from ninja.errors import HttpError
@@ -60,7 +61,9 @@ def _store(request, kind: str, data: dict, version: int, meta: dict) -> dict:
             doc.data = data
             doc.version += 1
             doc.save(update_fields=["data_ct", "version", "updated_at"])
-    record(f"vault.bank.{kind}.save", actor=user, subject_id=user.pk, target=doc, meta=meta)
+    # 자동 저장이 잦으므로 감사 기록은 사용자·종류당 10분에 한 번만 남긴다(개수·종류만, 제목은 넣지 않는다).
+    if cache.add(f"audit:bank:{user.pk}:{kind}", 1, 600):
+        record(f"vault.bank.{kind}.save", actor=user, subject_id=user.pk, target=doc, meta=meta)
     return {"kind": kind, "version": doc.version, "data": data, "updated_at": doc.updated_at}
 
 
