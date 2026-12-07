@@ -6,6 +6,7 @@
 - 개인정보 본문은 DB에 평문으로 저장하지 않는다(intro.security.sealed 참고).
 """
 
+import importlib.util
 import os
 from pathlib import Path
 
@@ -40,6 +41,11 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 FRONTEND_URL = env("FRONTEND_URL", "http://localhost:3000")
 # 관리자 경로를 추측하기 어렵게(운영에서는 VPN/IP 제한과 함께 사용)
 ADMIN_URL = env("DJANGO_ADMIN_URL", "admin/")
+# API 문서(Swagger UI와 openapi.json): public(누구나) | staff(관리자 계정만) | off(끔).
+# 기본은 개발(DEBUG)이면 public, 아니면 staff. 그 밖의 값은 설정 오류입니다.
+INTRO_API_DOCS = env("INTRO_API_DOCS", "public" if DEBUG else "staff")
+if INTRO_API_DOCS not in ("public", "staff", "off"):
+    raise ImproperlyConfigured("INTRO_API_DOCS는 public, staff, off 중 하나여야 합니다.")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -204,6 +210,8 @@ SECURE_CSP = {
 # - 민감 작업(전체 내보내기·탈퇴)은 5분 내 재인증 필요
 # ---------------------------------------------------------------------------
 HEADLESS_ONLY = True
+# allauth 명세(/_allauth/openapi.json)는 공개 모드이고 PyYAML이 설치된 경우에만 켠다(headless-spec 의존성).
+HEADLESS_SERVE_SPECIFICATION = INTRO_API_DOCS == "public" and importlib.util.find_spec("yaml") is not None
 HEADLESS_CLIENTS = ("browser",)  # 쿠키 세션 기반(BFF). 네이티브 앱을 만들면 "app" 추가
 HEADLESS_FRONTEND_URLS = {
     "account_confirm_email": f"{FRONTEND_URL}/auth/verify-email/{{key}}",

@@ -50,7 +50,7 @@ class ResumeDocIn(Schema):
 
 
 class ResumeDocOut(Schema):
-    kind: str
-    version: int
-    data: dict | None
-    updated_at: datetime | None
+    kind: str = Field(description="문서 종류: source(한국어 원본) 또는 ja(일본어판).")
+    version: int = Field(description="현재 버전. 문서가 없으면 0. 저장할 때마다 1씩 오릅니다.")
+    data: dict | None = Field(description="이력서 내용. 문서가 없으면 null.")
+    updated_at: datetime | None = Field(description="마지막 저장 시각. 문서가 없으면 null.")
