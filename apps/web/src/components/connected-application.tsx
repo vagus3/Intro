@@ -146,7 +146,7 @@ export function ConnectedApplication({record, sites, showReviewLink = false}: {
       <summary className="disclosure-trigger">{t("지원서 탭 연결 방법", "How to connect an application tab")}<ChevronDown size={16} aria-hidden="true" className="dropdown-chevron"/></summary>
       <ol>
         <li><a href="/bridge/intro-form-bridge.zip" download className="text-action">{t("Chrome 연결 확장 다운로드", "Download the Chrome extension")}</a>
-          {t(" 후 압축을 풀고 Chrome 확장 프로그램의 개발자 모드에서 폴더를 로드하세요. 기존 사용자는 0.8.0으로 업데이트하세요.", ". Unzip it and load the folder in Chrome Extensions with Developer mode on. Existing users should update to 0.8.0.")}</li>
+          {t(" 후 압축을 풀고 Chrome 확장 프로그램의 개발자 모드에서 폴더를 로드하세요. 기존 사용자는 0.9.0으로 업데이트하세요.", ". Unzip it and load the folder in Chrome Extensions with Developer mode on. Existing users should update to 0.9.0.")}</li>
         <li>{t("이 Intro 탭에서 확장 아이콘을 누르세요.", "Click the extension icon on this Intro tab.")}</li>
         <li>{t("다른 탭에서 채용 사이트에 직접 로그인하고 지원서 작성 화면을 연 뒤 확장 아이콘을 누르세요. 공고를 더 연결할 때도 이 단계를 반복하세요.", "In another tab, sign in to the hiring site, open the application form and click the extension. Repeat for other postings.")}</li>
       </ol>
