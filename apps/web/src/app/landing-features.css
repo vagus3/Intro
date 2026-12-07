@@ -64,6 +64,9 @@
 .kana-result dd { font-size: 1.05rem; font-weight: 600; }
 .kana-result p { color: var(--muted); font-size: .86rem; }
 
+.language-switch + svg { margin-top: .25rem; }
+.landing .lang-note { max-width: 27rem; margin-top: 1rem; padding: .6rem .8rem; border-radius: .6rem; background: var(--color-accent-wash); color: var(--color-ink); font-size: .9rem; line-height: 1.6; }
+
 .privacy-band { background: var(--navy); color: #fff; }
 .privacy { padding-block: clamp(3.5rem,7vw,6rem); }
 .privacy h2 { font-size: clamp(1.85rem,3.15vw,2.6rem); font-weight: 600; line-height: 1.27; letter-spacing: -.065em; }

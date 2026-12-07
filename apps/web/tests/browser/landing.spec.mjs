@@ -158,6 +158,36 @@ test("KanaDemo: 이름을 바꾸면 읽기가 바뀌고, 한글이 아니면 안
   await expect(status).toContainText("한글로 쓴 이름을 넣어 보세요");
 });
 
+test("언어 버튼: 영어로 바꾸면 안내와 이름 표기가 바뀌고, 준비 중임을 밝힌다", async ({page}) => {
+  await offline(page);
+  await page.goto("/#japan");
+  const group = page.getByRole("group", {name:"공고 언어"});
+  const japanese = group.getByRole("button", {name:"日本語"});
+  const english = group.getByRole("button", {name:/English/});
+  await expect(japanese).toHaveAttribute("aria-pressed", "true");
+  await expect(english).toHaveAttribute("aria-pressed", "false");
+  await expect(english).toContainText("준비 중");
+  await english.click();
+  await expect(english).toHaveAttribute("aria-pressed", "true");
+  await expect(japanese).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#japan-title")).toHaveText("영어 공고도영문판으로");
+  await expect(page.locator("#japan .lang-note")).toContainText("아직 준비 중");
+  const status = page.locator("#japan [role=status]");
+  await expect(status).toContainText("First name");
+  await expect(status).toContainText("Jiwon");
+  await expect(status).toContainText("Kim");
+  const input = page.getByLabel("한글 이름");
+  await input.click({clickCount:3});
+  await page.keyboard.type("박서연");
+  await expect(status).toContainText("Seoyeon");
+  await expect(status).toContainText("Park");
+  await japanese.click();
+  await expect(page.locator("#japan-title")).toHaveText("일본 공고에는일본어판으로");
+  await expect(page.locator("#japan .lang-note")).toHaveCount(0);
+  await expect(input).toHaveValue("박서연");
+  await expect(status).toContainText("パク ソヨン");
+});
+
 test("영상이 나타날 때 레이아웃이 흔들리지 않는다", async ({page}) => {
   await offline(page);
   await page.emulateMedia({reducedMotion:"reduce"});
