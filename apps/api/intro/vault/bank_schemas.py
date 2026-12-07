@@ -116,7 +116,7 @@ class VariantsPut(_Strict):
 
 
 class BankDocOut(Schema):
-    kind: str
-    version: int
-    data: dict | None
-    updated_at: datetime | None
+    kind: str = Field(description="문서 종류: items(보관함 항목) 또는 variants(공고별 이력서).")
+    version: int = Field(description="현재 버전. 문서가 없으면 0. 저장할 때마다 1씩 오릅니다.")
+    data: dict | None = Field(description="문서 내용({items: [...]} 또는 {variants: [...]}). 없으면 null.")
+    updated_at: datetime | None = Field(description="마지막 저장 시각. 문서가 없으면 null.")

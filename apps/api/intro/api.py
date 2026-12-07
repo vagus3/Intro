@@ -1,11 +1,15 @@
 """API 루트(Django Ninja). 모든 엔드포인트는 세션 인증 + CSRF 검사 + RLS 컨텍스트 설정을 거친다."""
 
+from django.conf import settings
+from django.contrib.admin.views.decorators import staff_member_required
+from django.core.exceptions import ImproperlyConfigured
 from ninja import NinjaAPI
 from ninja.security import SessionAuth
 
 from intro.accounts.api import router as accounts_router
 from intro.applications.api import router as applications_router
 from intro.notify.api import router as notify_router
+from intro.openapi import API_DESCRIPTION, API_TAGS, SHARED_SCHEMAS, extra_paths
 from intro.security.rls import set_current_owner
 from intro.vault.api import router as vault_router
 from intro.vault.bank_api import router as bank_router
@@ -21,12 +25,46 @@ class OwnerSessionAuth(SessionAuth):
         return user
 
 
-api = NinjaAPI(
+DOCS_MODES = ("public", "staff", "off")
+
+
+def docs_options(mode: str) -> dict:
+    """INTRO_API_DOCS 값을 NinjaAPI 문서 옵션으로 바꾼다. public은 공개, staff는 관리자만, off는 끈다."""
+    if mode == "public":
+        return {"docs_url": "/docs", "openapi_url": "/openapi.json"}
+    if mode == "staff":
+        return {
+            "docs_url": "/docs",
+            "openapi_url": "/openapi.json",
+            "docs_decorator": staff_member_required,
+        }
+    if mode == "off":
+        return {"docs_url": None, "openapi_url": None}
+    raise ImproperlyConfigured(f"INTRO_API_DOCS는 {', '.join(DOCS_MODES)} 중 하나여야 합니다.")
+
+
+class IntroAPI(NinjaAPI):
+    """명세에 공용 오류 스키마와 Ninja 밖의 AI 엔드포인트를 더한다(뷰 동작은 그대로)."""
+
+    def get_openapi_schema(self, **kwargs):
+        schema = super().get_openapi_schema(**kwargs)
+        paths, schemas = extra_paths()
+        components = schema["components"]["schemas"]
+        components.update(SHARED_SCHEMAS)
+        for name, value in schemas.items():
+            components.setdefault(name, value)
+        schema["paths"].update(paths)
+        return schema
+
+
+api = IntroAPI(
     title="intro API",
     version="0.1.0",
-    description="자소서 멀티 플랫폼 백엔드",
+    description=API_DESCRIPTION,
     auth=OwnerSessionAuth(),
     urls_namespace="api",
+    openapi_extra={"tags": API_TAGS},
+    **docs_options(settings.INTRO_API_DOCS),
 )
 api.add_router("/", accounts_router)
 api.add_router("/vault", vault_router)

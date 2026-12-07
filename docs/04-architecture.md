@@ -190,7 +190,7 @@ erDiagram
 
 ## 6. API 규약
 
-- REST, `/api/v1` 접두사. OpenAPI 문서는 Django Ninja가 `/api/v1/docs`에 생성(운영에서는 비공개).
+- REST, `/api/v1` 접두사. OpenAPI 문서는 Django Ninja가 `/api/v1/docs`에 생성(운영에서는 관리자 전용이 기본, `INTRO_API_DOCS`). 명세와 보는 법은 `docs/api/README.md`.
 - 남의 리소스는 403이 아니라 **404**(존재 여부도 숨김).
 - 민감 작업이 재인증을 요구하면 `401 {"detail": "reauthentication_required"}` → 프런트가 allauth 재인증(패스키)을 띄운 뒤 재시도.
 - 날짜·시간은 ISO 8601(UTC 저장, 화면에서 Asia/Seoul).
