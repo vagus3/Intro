@@ -36,6 +36,7 @@ TAG_EXPERIENCE = "경험 카드"
 TAG_APPLICATION = "지원서·답변"
 TAG_AI = "AI"
 TAG_PUSH = "푸시 알림"
+TAG_SUPPORT = "고객센터"
 
 API_TAGS = [
     {"name": TAG_ACCOUNT, "description": "로그인한 계정 정보, AI 학습 동의, 내 데이터 내보내기와 탈퇴."},
@@ -65,6 +66,10 @@ API_TAGS = [
     {
         "name": TAG_PUSH,
         "description": "웹 푸시 구독 등록·해제와 공개 키 조회.",
+    },
+    {
+        "name": TAG_SUPPORT,
+        "description": "고객 문의 접수와 내 문의·답변 조회. 운영자 답변은 Django 관리자에서 합니다.",
     },
 ]
 

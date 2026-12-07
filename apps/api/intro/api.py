@@ -11,6 +11,7 @@ from intro.applications.api import router as applications_router
 from intro.notify.api import router as notify_router
 from intro.openapi import API_DESCRIPTION, API_TAGS, SHARED_SCHEMAS, extra_paths
 from intro.security.rls import set_current_owner
+from intro.support.api import router as support_router
 from intro.vault.api import router as vault_router
 from intro.vault.bank_api import router as bank_router
 
@@ -71,3 +72,4 @@ api.add_router("/vault", vault_router)
 api.add_router("/vault/bank", bank_router)
 api.add_router("/", applications_router)
 api.add_router("/push", notify_router)
+api.add_router("/support", support_router)

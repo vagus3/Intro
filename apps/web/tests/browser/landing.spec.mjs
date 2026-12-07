@@ -35,3 +35,10 @@ test("로그인 뒤: 머리에는 계정과 내 이력서 버튼이 있다", asy
   await expect(header.getByRole("link", {name:"계정", exact:true})).toHaveAttribute("href", "/settings/account");
   await expect(header.getByRole("link", {name:"로그인 · 회원가입", exact:true})).toHaveCount(0);
 });
+
+test("랜딩 푸터: 고객센터 링크는 /help로 가고 옛 FAQ 앵커 링크는 없다", async ({page}) => {
+  await page.goto("/");
+  const footer = page.locator("footer.landing-footer");
+  await expect(footer.getByRole("link", {name:"고객센터", exact:true})).toHaveAttribute("href", "/help");
+  await expect(footer.locator('a[href="/guide#faq"]')).toHaveCount(0);
+});

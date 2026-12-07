@@ -1,12 +1,9 @@
-import { ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "사용 가이드" };
-
-const CONTACT = "b01038674869@gmail.com";
 
 // 실제로 이 순서대로 진행하므로 번호를 붙인다. id는 다른 화면에서 단계로 바로 연결할 때 쓴다.
 const steps = [
@@ -43,25 +40,6 @@ const steps = [
     link: "자동 작성 체험하기",
   },
 ] as const;
-
-const questions = [
-  {
-    id: "supported",
-    q: "어떤 채용 양식에서 사용할 수 있나요?",
-    a: "PC Chrome 확장으로 이름·학교·회사·담당 업무처럼 이름표가 있는 일반 텍스트 입력칸을 연결할 수 있어요. 사이트별 전용 편집기, 파일 업로드, 다른 프레임 안의 양식은 직접 작성해야 해요. 아래 문의 메일로 지원이 필요한 양식을 알려주세요.",
-  },
-  {
-    id: "edit",
-    q: "이미 지원서에 작성한 내용도 수정할 수 있나요?",
-    a: "항목마다 기존 내용과 제안을 함께 보여줘요. 바꿀 항목만 선택해 반영하세요. 검토하는 동안 사이트에서 다시 고친 칸은 건너뛰어요.",
-  },
-  {
-    id: "storage",
-    q: "내 이력서와 샘플 자소서는 어디에 저장되나요?",
-    a: "로그인하지 않으면 이력서와 시스템 설정이 이 브라우저에만 남아요. 로그인하면 이력서를 계정에 암호화해 저장해 다른 기기에서도 이어서 쓸 수 있어요. 첨부 파일은 항상 이 브라우저에만 있어요. 샘플 자소서 작성실의 편집 내용은 새로고침하면 초기화돼요.",
-    link: { href: "/settings/privacy", label: "저장하는 항목 자세히 보기" },
-  },
-];
 
 export default function GuidePage() {
   return (
@@ -103,38 +81,21 @@ export default function GuidePage() {
         </ol>
       </section>
 
-      <section id="faq" aria-labelledby="faq-title" className="scroll-mt-20">
+      <section id="faq" aria-labelledby="faq-title" className="scroll-mt-20 rounded-sheet border border-rule bg-sheet p-5">
         <h2 id="faq-title" className="text-xl font-semibold tracking-[-0.01em]">
-          자주 묻는 질문
+          자주 묻는 질문은 고객센터에서
         </h2>
-        <div className="mt-4 border-t border-rule">
-          {questions.map(({ id, q, a, link }) => (
-            <details key={id} id={id} className="group scroll-mt-20 border-b border-rule">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold hover:text-accent [&::-webkit-details-marker]:hidden">
-                {q}
-                <ChevronDown size={18} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" />
-              </summary>
-              <p className="pb-5 leading-7 text-ink-soft">
-                {a}
-                {link && (
-                  <>
-                    {" "}
-                    <Link href={link.href} className="text-action font-semibold">
-                      {link.label}
-                    </Link>
-                  </>
-                )}
-              </p>
-            </details>
-          ))}
-        </div>
-        <p className="mt-6 text-sm text-ink-soft">
-          지원이 필요한 양식이나 궁금한 점은{" "}
-          <a href={"mailto:" + CONTACT} className="text-action font-medium">
-            {CONTACT}
-          </a>
-          로 알려 주세요.
+        <p className="mt-2 leading-7 text-ink-soft">
+          지원 범위, 저장 위치, 일본 채용, 계정과 탈퇴에 관한 질문을 고객센터에 모았어요. 검색해서 찾고, 답이 없으면 그 자리에서 문의를 남길 수 있어요.
         </p>
+        <div className="mt-3 flex flex-wrap gap-x-4">
+          <Link href="/help#faq" className="text-action inline-flex min-h-11 items-center px-1 font-semibold">
+            자주 묻는 질문 보기
+          </Link>
+          <Link href="/help#inquiry" className="text-action inline-flex min-h-11 items-center px-1 font-semibold">
+            문의하기
+          </Link>
+        </div>
       </section>
     </div>
   );

@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     "intro.vault",
     "intro.applications",
     "intro.notify",
+    "intro.support",
 ]
 
 MIDDLEWARE = [
@@ -290,6 +291,10 @@ INTRO_AI_RATE_LIMIT_PER_HOUR = int(env("INTRO_AI_RATE_LIMIT_PER_HOUR", "30") or 
 VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY")
 VAPID_PRIVATE_KEY = env("VAPID_PRIVATE_KEY")
 VAPID_SUBJECT = env("VAPID_SUBJECT", "mailto:no-reply@localhost")
+
+# 고객센터: 새 문의가 오면 이 주소로 알림 메일을 보낸다(문의 번호와 분류만 담음). 비우면 알림을 보내지 않는다.
+# 문의 내용은 행 수준 보안(운영자 정책)으로만 읽히므로, ATOMIC_REQUESTS를 끄면 운영자 범위가 바로 사라진다.
+INTRO_SUPPORT_EMAIL = env("INTRO_SUPPORT_EMAIL", "") or ""
 
 # ---------------------------------------------------------------------------
 # 로깅 — 로그에 개인정보가 남지 않도록 마스킹 필터를 기본 적용

@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { BookOpen, LogIn, NotebookPen, Lock, Menu, Settings, ShieldCheck, UserRound, X } from "lucide-react";
+import { BookOpen, LifeBuoy, LogIn, NotebookPen, Lock, Menu, Settings, ShieldCheck, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -15,6 +15,7 @@ const NAV = [
   { href: "/dashboard", label: "이력서", en:"Résumé", icon: NotebookPen },
   ...applicationLinks,
   { href: "/guide", label: "사용 가이드", en:"User guide", icon: BookOpen },
+  { href: "/help", label: "고객센터", en: "Help center", icon: LifeBuoy },
   { href: "/settings/system", label: "시스템 설정", en:"System settings", icon: Settings },
   { href: "/settings/security", label: "보안 센터", en:"Security", icon: ShieldCheck },
 ];

@@ -13,6 +13,7 @@ from intro.applications.models import JobPosting
 from intro.audit.service import record
 from intro.openapi import CSRF_FAILED, REAUTH, TAG_ACCOUNT, UNAUTHORIZED, docs
 from intro.security.crypto import vault
+from intro.support.models import Inquiry
 from intro.vault.models import BankDocument, Experience, Profile, ResumeDocument
 
 router = Router()
@@ -134,6 +135,19 @@ def export_my_data(request):
         "experiences": [
             {"kind": e.kind, "title": e.title, "star": e.star, "tags": e.tags}
             for e in Experience.objects.for_owner(user)
+        ],
+        "inquiries": [
+            {
+                "category": i.category,
+                "subject": i.subject,
+                "body": i.body,
+                "lang": i.lang,
+                "status": i.status,
+                "answer": i.answer if i.status == Inquiry.Status.ANSWERED else "",
+                "created_at": i.created_at.isoformat(),
+                "answered_at": i.answered_at.isoformat() if i.answered_at else None,
+            }
+            for i in Inquiry.objects.for_owner(user)
         ],
         "postings": [
             {

@@ -5,6 +5,7 @@ import { LandingHeader } from "@/components/landing/header";
 import { RuleDemo } from "@/components/landing/rule-demo";
 import { WritingPreview } from "@/components/landing/writing-preview";
 import { Wordmark } from "@/components/wordmark";
+import { SUPPORT_EMAIL } from "@/lib/help-mail";
 import "./landing.css";
 
 const WORKSPACE = "/applications/hanbit-frontend";
@@ -13,8 +14,6 @@ const tools = [
   { href: "/postings/new", icon: FileText, title: "공고 가져오기", detail: "공고 본문에서 문항과 조건 찾기" },
   { href: WORKSPACE, icon: NotebookPen, title: "자소서 작성실", detail: "문항별 초안 편집과 복사" },
 ];
-
-const CONTACT = "b01038674869@gmail.com";
 
 export default function LandingPage() {
   return (
@@ -60,10 +59,10 @@ export default function LandingPage() {
       <footer className="landing-footer wrap">
         <div><Link href="/" aria-label="intro 첫 화면"><Wordmark size={20} /></Link><p>이력서 · 자기소개서 작성 도구</p></div>
         <nav aria-label="푸터 메뉴">
-          <Link href="/guide">사용 가이드</Link><a href="#rules">글자수 체험</a><Link href="/guide#faq">자주 묻는 질문</Link>
+          <Link href="/guide">사용 가이드</Link><a href="#rules">글자수 체험</a><Link href="/help">고객센터</Link>
           <Link href="/settings/system"><Settings size={15} aria-hidden="true" />시스템 설정</Link>
         </nav>
-        <address><small>서비스 문의 및 지원 양식 제안</small><a href={"mailto:" + CONTACT}><Mail size={16} aria-hidden="true" />{CONTACT}</a></address>
+        <address><small>서비스 문의 및 지원 양식 제안</small><a href={"mailto:" + SUPPORT_EMAIL}><Mail size={16} aria-hidden="true" />{SUPPORT_EMAIL}</a></address>
       </footer>
     </div>
   );

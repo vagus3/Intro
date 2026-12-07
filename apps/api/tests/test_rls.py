@@ -65,3 +65,42 @@ def test_bank_documents_are_isolated_by_owner(user, other_user):
         BankDocument(owner=user, kind="items", version=1, data={"items": []}).save()
     with owner_scope(other_user.pk):
         assert BankDocument.objects.count() == 0
+
+
+def test_support_owner_and_staff_policies(user, other_user):
+    from intro.security.rls import set_staff_scope
+    from intro.support.models import Inquiry
+
+    with owner_scope(user.pk):
+        inquiry = Inquiry.objects.create(
+            owner=user, category="account", subject="제목", body="내용입니다 길게"
+        )
+
+    # 1) 소유자도 운영자도 아니면 한 행도 보이지 않는다
+    with transaction.atomic():
+        set_current_owner(None)
+        set_staff_scope(None)
+        assert Inquiry.objects.count() == 0
+
+    # 2) 운영자 범위에서는 읽고 답변할 수 있다
+    with transaction.atomic():
+        set_staff_scope("support")
+        assert Inquiry.objects.count() == 1
+        assert Inquiry.objects.filter(pk=inquiry.pk).update(status="answered", answer="답") == 1
+        set_staff_scope(None)
+
+    # 3) 운영자 범위에서 다른 사람 소유로 만들거나 지울 수 없다
+    with transaction.atomic():
+        set_staff_scope("support")
+        with pytest.raises(DatabaseError), transaction.atomic():
+            Inquiry.objects.create(owner=other_user, category="account", subject="x", body="위조 내용입니다")
+        set_staff_scope(None)
+    with transaction.atomic():
+        set_staff_scope("support")
+        assert Inquiry.objects.filter(pk=inquiry.pk).delete()[0] == 0
+        assert Inquiry.objects.filter(pk=inquiry.pk).exists()
+        set_staff_scope(None)
+
+    # 4) 끝에 범위를 되돌린다
+    with owner_scope(user.pk):
+        assert Inquiry.objects.get(pk=inquiry.pk).status == "answered"
