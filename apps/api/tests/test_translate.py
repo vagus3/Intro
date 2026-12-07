@@ -61,10 +61,30 @@ def test_translation_masks_pii_and_restores_japanese_name(user, client_for):
     assert "가온물류" not in json.dumps(event.meta, ensure_ascii=False)
 
 
+def test_english_translation_masks_pii_and_restores_english_name(user, client_for):
+    body = "저 김지원은 jiwon@example.com으로 연락받습니다."
+    res = post(
+        client_for(user),
+        {
+            "target": "en",
+            "items": [{"key": "profile.body", "text": body, "kind": "prose"}],
+            "name": "김지원",
+            "name_target": "Jiwon Kim",
+        },
+    )
+    assert res.status_code == 200
+    sent = get_provider().requests[0]
+    assert "김지원" not in sent["user"] and "jiwon@example.com" not in sent["user"]
+    assert "영어" in sent["system"] and "Mar 2025" in sent["system"]
+    text = res.json()["items"][0]["text"]
+    assert "Jiwon Kim" in text and "김지원" not in text and "jiwon@example.com" in text
+    assert AuditEvent.objects.get(action="ai.translate").meta["target"] == "en"
+
+
 @pytest.mark.parametrize(
     "payload",
     [
-        {"target": "en", "items": items("글")},
+        {"target": "zh", "items": items("글")},
         {"target": "ja", "items": []},
         {"target": "ja", "items": [{"key": "a", "text": "글"}, {"key": "a", "text": "글"}]},
         {"target": "ja", "items": [{"key": "a", "text": "   "}]},

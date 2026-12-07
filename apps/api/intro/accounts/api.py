@@ -125,11 +125,13 @@ def export_my_data(request):
     postings = JobPosting.objects.for_owner(user).prefetch_related("questions__answer")
     resume = ResumeDocument.objects.for_owner(user).filter(kind=ResumeDocument.Kind.SOURCE).first()
     resume_ja = ResumeDocument.objects.for_owner(user).filter(kind=ResumeDocument.Kind.JA).first()
+    resume_en = ResumeDocument.objects.for_owner(user).filter(kind=ResumeDocument.Kind.EN).first()
     data = {
         "account": {"email": user.email, "joined": user.date_joined.isoformat()},
         "profile": profile.data if profile else None,
         "resume": resume.data if resume else None,
         "resume_ja": resume_ja.data if resume_ja else None,
+        "resume_en": resume_en.data if resume_en else None,
         "bank_items": _bank_data(user, BankDocument.Kind.ITEMS),
         "resume_variants": _bank_data(user, BankDocument.Kind.VARIANTS),
         "experiences": [

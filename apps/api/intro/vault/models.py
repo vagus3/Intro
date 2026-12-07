@@ -42,18 +42,19 @@ class Experience(OwnedModel):
 
 
 class ResumeDocument(OwnedModel):
-    """이력서 문서(한국어 원본·일본어판). 문서 하나를 통째로 봉인하고, 버전으로 동시 수정을 막는다."""
+    """이력서 문서(한국어 원본·일본어판·영문판). 문서 하나를 통째로 봉인하고, 버전으로 동시 수정을 막는다."""
 
     SEAL_NAMESPACE = "vault.resume"
 
     class Kind(models.TextChoices):
         SOURCE = "source", "한국어 원본"
         JA = "ja", "일본어판"
+        EN = "en", "영문판"
 
     kind = models.CharField(max_length=16, choices=Kind.choices)
     version = models.PositiveIntegerField(default=1)
     data_ct = models.BinaryField(editable=False)
-    data = SealedJSON("data_ct")  # 원본: 평평한 프로필 키 + entries, 일본어판: {profile, entries, sources}
+    data = SealedJSON("data_ct")  # 원본: 평평한 프로필 키 + entries, 번역판: {profile, entries, sources}
 
     class Meta(OwnedModel.Meta):
         constraints = [models.UniqueConstraint(fields=["owner", "kind"], name="vault_resume_owner_kind")]

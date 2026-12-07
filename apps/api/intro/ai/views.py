@@ -1,8 +1,8 @@
 """이력서 번역 API와 답변 피드백 API.
 
 POST /api/v1/ai/translate
-  body: {"target": "ja", "items": [{"key": "...", "text": "...", "kind": "prose"|"short"}],
-         "name": "김지원", "name_ja": "キム ジウォン"}
+  body: {"target": "ja"|"en", "items": [{"key": "...", "text": "...", "kind": "prose"|"short"}],
+         "name": "김지원", "name_target": "キム ジウォン" | "Jiwon Kim"}   (옛 이름 "name_ja"도 받는다)
   200:  {"items": [{"key": "...", "text": "..."}], "missing": ["..."], "provider": "fake"}
 
 POST /api/v1/ai/feedback
@@ -44,7 +44,7 @@ from .feedback import FeedbackRequest, review_answer
 from .providers import get_provider
 from .quota import allow_ai
 from .recommend import InvalidRecommendation, RecommendationError, parse_request, recommend
-from .translate import TranslationItem, translate_items
+from .translate import TARGETS, TranslationItem, translate_items
 
 logger = logging.getLogger(__name__)
 
@@ -64,13 +64,14 @@ class InvalidRequest(ValueError):
     pass
 
 
-def parse(body: bytes) -> tuple[list[TranslationItem], str | None, str | None]:
+def parse(body: bytes) -> tuple[str, list[TranslationItem], str | None, str | None]:
     try:
         payload = json.loads(body or b"{}")
     except ValueError as exc:
         raise InvalidRequest("요청 형식이 올바르지 않습니다.") from exc
-    if not isinstance(payload, dict) or payload.get("target") != "ja":
-        raise InvalidRequest("지금은 일본어(ja) 번역만 지원합니다.")
+    if not isinstance(payload, dict) or payload.get("target") not in TARGETS:
+        raise InvalidRequest("target은 ja(일본어) 또는 en(영어)이어야 합니다.")
+    target = payload["target"]
     raw = payload.get("items")
     if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_ITEMS:
         raise InvalidRequest(f"번역할 항목은 1~{MAX_ITEMS}개여야 합니다.")
@@ -89,12 +90,12 @@ def parse(body: bytes) -> tuple[list[TranslationItem], str | None, str | None]:
     if sum(len(item.text) for item in items) > MAX_TOTAL_CHARS:
         raise InvalidRequest(f"한 번에 {MAX_TOTAL_CHARS}자까지 번역할 수 있습니다.")
     names = []
-    for field in ("name", "name_ja"):
+    for field in ("name", "name_target", "name_ja"):
         value = payload.get(field)
         if value is not None and (not isinstance(value, str) or len(value) > 60):
             raise InvalidRequest("이름 형식이 올바르지 않습니다.")
         names.append(value.strip() if isinstance(value, str) and value.strip() else None)
-    return items, names[0], names[1]
+    return target, items, names[0], names[1] or names[2]
 
 
 @transaction.non_atomic_requests
@@ -104,7 +105,7 @@ async def translate_resume(request):
     if not user.is_authenticated:
         return JsonResponse({"detail": "로그인이 필요합니다."}, status=401)
     try:
-        items, name, name_ja = parse(request.body)
+        target, items, name, name_target = parse(request.body)
     except InvalidRequest as exc:
         return JsonResponse({"detail": str(exc)}, status=400)
     if not await allow_ai(user.pk):
@@ -117,7 +118,7 @@ async def translate_resume(request):
         actor=user,
         subject_id=user.pk,
         meta={
-            "target": "ja",
+            "target": target,
             "items": len(items),
             "chars": sum(len(item.text) for item in items),
             "provider": settings.INTRO_LLM_PROVIDER,
@@ -125,7 +126,9 @@ async def translate_resume(request):
     )
     try:
         known = await sync_to_async(_known_for)(user)
-        translated, missing = await translate_items(items, provider, name=name, name_ja=name_ja, known=known)
+        translated, missing = await translate_items(
+            items, provider, name=name, name_target=name_target, known=known, target=target
+        )
     except Exception:
         logger.exception("이력서 번역 실패 user=%s", user.pk)
         return JsonResponse({"detail": "번역 중 오류가 발생했습니다. 다시 시도해 주세요."}, status=502)
