@@ -25,7 +25,7 @@ const CROP_WIDTH = 720, CROP_HEIGHT = 480, CROP_Y = 160;
 
 // ---- 가상 데이터(모두 가짜. 실제 개인정보가 아니다) ----
 const RESUME = {
-  name: "김지원", nameEn: "Kim Jiwon", birthDate: "2002-03-14", phone: "010-1234-5678", email: "jiwon@example.com",
+  name: "김지원", nameEnGiven: "Jiwon", nameEnFamily: "Kim", birthDate: "2002-03-14", phone: "010-1234-5678", email: "jiwon@example.com",
   postcode: "04001", region: "서울특별시", city: "마포구", addressDetail: "한빛로 12, 302호",
   school: "한빛대학교", major: "컴퓨터공학과",
   body: "사용자의 대기 시간을 줄이는 프론트엔드 개발자입니다. 배차 대시보드의 첫 화면 표시 시간을 4.2초에서 1.6초로 줄였고, 해커톤에서는 키보드만으로 쓸 수 있는 무장애 지도를 만들었습니다.",

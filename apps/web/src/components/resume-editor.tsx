@@ -5,14 +5,14 @@ import { BriefcaseBusiness, FileText, FolderOpen, GraduationCap, Plus, Trash2, U
 import { birthDateProblem, emailProblem, labels, koreanRegions, nameEnProblem, phoneProblem, postcodeProblem, profileLimits, type ProfileKey } from "@/lib/resume";
 import { blankEntry, maxEntries, type Entry, type EntryKind, type EntryText } from "@/lib/experiences";
 import { removeFiles } from "@/lib/resume-files";
-import { resumeStore, updateProfile, useJapaneseVersion, useJapaneseSnapshot, useResumeSnapshot } from "@/lib/resume-store";
+import { resumeStore, updateProfile, useTranslatedSnapshot, useResumeSnapshot } from "@/lib/resume-store";
 import { ResumeSyncNotice, SaveStatus } from "./resume-sync-notice";
 import { ConnectedApplication, useApplicationTargets } from "./connected-application";
 import { EntryEvidence } from "./entry-evidence";
 import { useCopy } from "./display-preferences";
 import { ConfirmationDialog } from "./confirmation-dialog";
-import { JapaneseResume } from "./japanese-resume";
-import { summarize } from "@/lib/japanese";
+import { TranslatedResume } from "./translated-resume";
+import { summarize, type Target } from "@/lib/translated";
 import type { ResumeRecord } from "@/lib/experiences";
 
 const sections=[
@@ -46,14 +46,15 @@ function Field({label,value,onChange,multiline=false,placeholder="",type="text",
 
 export function ResumeEditor() {
   const resume=useResumeSnapshot();
-  const japaneseSnapshot=useJapaneseSnapshot();
+  const japaneseSnapshot=useTranslatedSnapshot("ja");
+  const englishSnapshot=useTranslatedSnapshot("en");
   const sites=useApplicationTargets();
   const record=resume.value;
   const {profile,entries}=record;
   const t=useCopy();
   const [confirmId,setConfirmId]=useState("");
-  const ready=resume.status==="ready" && japaneseSnapshot.status==="ready";
-  const loading=resume.status==="loading" || japaneseSnapshot.status==="loading";
+  const ready=resume.status==="ready" && japaneseSnapshot.status==="ready" && englishSnapshot.status==="ready";
+  const loading=resume.status==="loading" || japaneseSnapshot.status==="loading" || englishSnapshot.status==="loading";
   // 편집 화면이 준비되면 주소(#entry-…)로 온 경우 그 항목으로 옮긴다. 상태를 바꾸지 않는다.
   useEffect(()=>{
     if (!ready) return;
@@ -66,7 +67,8 @@ export function ResumeEditor() {
   },[ready]);
   const entryLimit:Record<EntryText,number> = {title:200, role:200, period:100, action:4000, result:4000};
   const problems:Partial<Record<ProfileKey,string|false>> = {
-    nameEn: nameEnProblem(profile.nameEn) ? t("영문으로 입력하세요. 예: Kim Jiwon","Use Latin letters, e.g. Kim Jiwon") : false,
+    nameEnGiven: nameEnProblem(profile.nameEnGiven) ? t("영문으로 입력하세요. 예: Jiwon","Use Latin letters, e.g. Jiwon") : false,
+    nameEnFamily: nameEnProblem(profile.nameEnFamily) ? t("영문으로 입력하세요. 예: Kim","Use Latin letters, e.g. Kim") : false,
     birthDate: birthDateProblem(profile.birthDate) ? t("날짜를 확인하세요.","Check the date.") : false,
     phone: phoneProblem(profile.phone) ? t("전화번호 형식을 확인하세요. 예: 010-1234-5678","Check the number, e.g. 010-1234-5678") : false,
     email: emailProblem(profile.email) ? t("이메일 형식을 확인하세요.","Check the email address.") : false,
@@ -149,7 +151,8 @@ export function ResumeEditor() {
         <p className="section-note">{t("지원서에 같은 칸이 있을 때만 자동으로 채워요. 모두 선택 항목이에요.","Filled in only when an application has a matching field. Every item is optional.")}</p>
         <div className="entry-fields">
           {personal("name",{autoComplete:"name"})}
-          {personal("nameEn",{lang:"en",autoComplete:"off",placeholder:"Kim Jiwon",problem:problems.nameEn})}
+          {personal("nameEnGiven",{lang:"en",autoComplete:"given-name",placeholder:"Jiwon",problem:problems.nameEnGiven})}
+          {personal("nameEnFamily",{lang:"en",autoComplete:"family-name",placeholder:"Kim",problem:problems.nameEnFamily})}
           {personal("birthDate",{type:"date",min:"1900-01-01",autoComplete:"bday",problem:problems.birthDate})}
           {personal("phone",{type:"tel",inputMode:"tel",autoComplete:"tel",placeholder:"010-1234-5678",problem:problems.phone})}
           {personal("email",{type:"email",autoComplete:"email",problem:problems.email})}
@@ -184,33 +187,39 @@ export function ResumeEditor() {
     {heading}
     <ResumeSyncNotice/>
     <ConnectedApplication record={record} sites={sites} showReviewLink/>
-    {/* ?view=ja 는 브라우저에서만 읽는다. 미리 렌더링할 때는 한국어 원본 화면을 보여 준다. */}
+    {/* ?view=ja·en 은 브라우저에서만 읽는다. 미리 렌더링할 때는 한국어 원본 화면을 보여 준다. */}
     <Suspense fallback={<LanguageViews view="ko" korean={korean} record={record}/>}>
       <QueryViews korean={korean} record={record}/>
     </Suspense>
   </div>;
 }
 
+type View = "ko" | Target;
 function QueryViews({korean, record}:{korean:ReactNode; record:ResumeRecord}) {
-  const view = useSearchParams().get("view") === "ja" ? "ja" : "ko";
+  const param = useSearchParams().get("view");
+  const view: View = param === "ja" || param === "en" ? param : "ko";
   return <LanguageViews view={view} korean={korean} record={record}/>;
 }
 
-function LanguageViews({view, korean, record}:{view:"ko" | "ja"; korean:ReactNode; record:ResumeRecord}) {
+function LanguageViews({view, korean, record}:{view:View; korean:ReactNode; record:ResumeRecord}) {
   const t=useCopy();
   const router=useRouter();
   const pathname=usePathname();
-  const status=summarize(record,useJapaneseVersion().version);
-  const attention=status.stale+status.missing;
-  function show(next:"ko" | "ja") {
-    if (next!==view) router.replace(next==="ja" ? pathname+"?view=ja" : pathname,{scroll:false});
+  const versions={ja:useTranslatedSnapshot("ja").value, en:useTranslatedSnapshot("en").value};
+  function badge(target:Target) {
+    const status=summarize(record,versions[target],target);
+    const attention=status.stale+status.missing;
+    return status.current+status.stale>0 && attention>0 && <span className="switch-badge">{t("확인 "+attention,attention+" to check")}</span>;
+  }
+  function show(next:View) {
+    if (next!==view) router.replace(next==="ko" ? pathname : pathname+"?view="+next,{scroll:false});
   }
   return <>
     <div className="language-switch" role="group" aria-label={t("이력서 언어","Résumé language")}>
       <button type="button" aria-pressed={view==="ko"} onClick={()=>show("ko")}>{t("한국어 원본","Korean original")}</button>
-      <button type="button" aria-pressed={view==="ja"} onClick={()=>show("ja")}>{t("일본어 지원용","For Japanese applications")}
-        {status.current+status.stale>0 && attention>0 && <span className="switch-badge">{t("확인 "+attention,attention+" to check")}</span>}</button>
+      <button type="button" aria-pressed={view==="ja"} onClick={()=>show("ja")}>{t("일본어 지원용","For Japanese applications")}{badge("ja")}</button>
+      <button type="button" aria-pressed={view==="en"} onClick={()=>show("en")}>{t("영어 지원용","For English applications")}{badge("en")}</button>
     </div>
-    {view==="ja" ? <JapaneseResume record={record}/> : korean}
+    {view==="ko" ? korean : <TranslatedResume key={view} record={record} target={view}/>}
   </>;
 }

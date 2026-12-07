@@ -7,33 +7,36 @@ import { useResumeRecord } from "@/lib/resume-store";
 import { notifyCompleted, useCopy } from "./display-preferences";
 import { applicationProfile, hasEntry } from "@/lib/experiences";
 import { labels, profileKeys, sample } from "@/lib/resume";
-import { japaneseSample, localize, summarize } from "@/lib/japanese";
+import { localize, samples, summarize } from "@/lib/translated";
 import { languageOf, type Language } from "@/lib/job-sites";
-import { connect, draft, fillEmptyFields, type ConnectedTarget, type Request, type Reply, type Source, type Proposal } from "@/lib/application-form";
-import { aiPending, ConversionConsent, ConversionMessage, useJapaneseConversion } from "./japanese-conversion";
-import { useJapaneseVersion } from "@/lib/resume-store";
+import { connect, countWords, draft, fillEmptyFields, overLimit, type ConnectedTarget, type Request, type Reply, type Source, type Proposal } from "@/lib/application-form";
+import { aiPending, ConversionConsent, ConversionMessage, targetNames, useTranslation, versionNames } from "./translation-conversion";
+import { useTranslatedVersion } from "@/lib/resume-store";
 import { ConnectedApplication, useApplicationTargets } from "./connected-application";
 import { Button } from "@/components/ui";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { AutofillConsent, destinationLabel } from "./autofill-consent";
 import { Dropdown } from "./dropdown";
 
-type Mode = "career" | "essay" | "ja" | "external";
+type Mode = "career" | "essay" | "ja" | "en" | "external";
 type SampleWindow = Window & { accessIntroForm?: (request: Request) => Reply };
 
 const modes: {id:Mode; label:string; en:string}[] = [
   {id:"external",label:"연결한 채용 사이트",en:"Connected site"}, {id:"career",label:"경력형 예시",en:"Career sample"}, {id:"essay",label:"자소서형 예시",en:"Essay sample"},
-  {id:"ja",label:"일본 ES 예시",en:"Japanese ES sample"},
+  {id:"ja",label:"일본 ES 예시",en:"Japanese ES sample"}, {id:"en",label:"영문 지원서 예시",en:"English application sample"},
 ];
-const nameSources: {value:Source; ko:string; en:string}[] = [
-  {value:"familyName", ko:"성(姓)", en:"Family name"}, {value:"givenName", ko:"이름(名)", en:"Given name"},
-  {value:"familyKana", ko:"성 읽기(セイ)", en:"Family name reading"}, {value:"givenKana", ko:"이름 읽기(メイ)", en:"Given name reading"},
-];
+const nameSources: Record<"ja" | "en", {value:Source; ko:string; en:string}[]> = {
+  ja: [
+    {value:"familyName", ko:"성(姓)", en:"Family name"}, {value:"givenName", ko:"이름(名)", en:"Given name"},
+    {value:"familyKana", ko:"성 읽기(セイ)", en:"Family name reading"}, {value:"givenKana", ko:"이름 읽기(メイ)", en:"Given name reading"},
+  ],
+  en: [{value:"givenName", ko:"영문 이름(First name)", en:"First name"}, {value:"familyName", ko:"영문 성(Last name)", en:"Last name"}],
+};
 
 export function FormAssistant() {
   const {record, status} = useResumeRecord();
-  const japanese = useJapaneseVersion().version;
-  const conversion = useJapaneseConversion();
+  const versions = {ja:useTranslatedVersion("ja").version, en:useTranslatedVersion("en").version};
+  const conversions = {ja:useTranslation("ja"), en:useTranslation("en")};
   const experiences = record.entries.filter(hasEntry);
   const [entryId,setEntryId] = useState("");
   const selected = experiences.find(entry=>entry.id===entryId) || experiences[0];
@@ -58,19 +61,22 @@ export function FormAssistant() {
   const frame = useRef<HTMLIFrameElement>(null);
   function languageFor(detected: string): Language {
     if (languageChoice !== "auto") return languageChoice;
-    if (mode !== "external") return mode === "ja" ? "ja" : "ko";
-    if (detected === "ja" || detected === "ko") return detected;
-    return selectedTarget ? languageOf(selectedTarget) : "ko";
+    if (mode !== "external") return mode === "ja" || mode === "en" ? mode : "ko";
+    if (selectedTarget) return languageOf(selectedTarget, detected);
+    return detected === "ja" || detected === "en" ? detected : "ko";
   }
   function profileFor(language: Language) {
-    if (!own && mode !== "external") return language === "ja" ? japaneseSample : sample;
-    const source = language === "ja" ? localize(record, japanese) : record;
+    if (!own && mode !== "external") return language === "ko" ? sample : samples[language];
+    const source = language === "ko" ? record : localize(record, versions[language], language);
     return applicationProfile(source, source.entries.find(entry => entry.id === selected?.id));
   }
   const language = languageFor(formLanguage);
   const current = profileFor(language);
-  const japaneseStatus = summarize(record, japanese);
-  const japanesePending = aiPending(record, japanese);
+  const translated = language === "ko" ? null : language;
+  const conversion = conversions[translated ?? "ja"];
+  const versionStatus = translated ? summarize(record, versions[translated], translated) : null;
+  const versionPending = translated ? aiPending(record, versions[translated], translated) : 0;
+  const titleEnglish = mode === "external" && languageChoice === "auto" && language === "en" && Boolean(selectedTarget?.title);
 
   useEffect(() => {
     function openGuideStep() {
@@ -111,7 +117,7 @@ export function FormAssistant() {
       const profile = profileFor(languageFor(form.lang || ""));
       const next = form.fields.map(field => {
         const after = draft(field, profile, style);
-        return {...field, after, selected: Boolean(after && !field.value && (field.max < 0 || after.length <= field.max))};
+        return {...field, after, selected: Boolean(after && !field.value && !overLimit(field, after))};
       });
       setRows(next); setHost(form.host); setConnection(form.connection || "");
       setNotice(next.length ? t("기존 답변을 바꾸려면 해당 칸을 선택하세요.","Select an existing answer explicitly to replace it.") : t("이 화면에서 지원하는 입력칸을 찾지 못했어요.","No supported fields were found on this page."));
@@ -144,7 +150,7 @@ export function FormAssistant() {
     setBusy(true);
     invalidate();
     try {
-      const result = await fillEmptyFields(run, language === "ja" && own ? localize(record, japanese) : record, undefined, current, style);
+      const result = await fillEmptyFields(run, translated && own ? localize(record, versions[translated], translated) : record, undefined, current, style);
       setNotice(t(result.filled + "개 입력 · 기존 답변 " + result.existing + "개 유지 · 직접 확인 " + result.review + "개",
         result.filled + " filled · " + result.existing + " existing · " + result.review + " need review"));
     } catch (error) { setNotice(error instanceof Error ? error.message : t("예시 입력에 실패했어요.", "Could not fill the sample.")); }
@@ -158,19 +164,21 @@ export function FormAssistant() {
   const replacements = chosen.filter(row => row.value && row.value !== row.after);
   const target = mode === "external" ? (selectedTarget ? destinationLabel(selectedTarget) : host) :
     (mode === "career" ? t("경력형 예시 지원서", "Career sample form") : mode === "ja" ? t("일본 ES 예시 지원서", "Japanese ES sample form") :
+      mode === "en" ? t("영문 지원서 예시", "English application sample") :
       t("자소서형 예시 지원서", "Essay sample form"));
   const sources: {value:Source;label:string}[] = [
     {value:"choose", label:t("직접 작성","Write manually")},
     ...profileKeys.filter(key => language === "ja" || key !== "kana").map(key => ({value:key, label:t(labels[key][0],labels[key][1])})),
     {value:"address", label:t("주소 전체","Full address")},
     {value:"residence", label:t("거주지(시·도 시·군·구)","Residence (province, district)")},
-    ...(language === "ja" ? nameSources.map(item => ({value:item.value, label:t(item.ko, item.en)})) : []),
+    ...(translated ? nameSources[translated].map(item => ({value:item.value, label:t(item.ko, item.en)})) : []),
     {value:"experience", label:t("내가 한 일과 성과","Responsibilities and achievements")},
   ];
   async function convert() {
-    const outcome = await conversion.convert(record, japanese);
+    if (!translated) return;
+    const outcome = await conversion.convert(record, versions[translated]);
     setRows([]);
-    if (outcome.translated || outcome.named) setNotice(t(outcome.translated + "개 항목을 일본어로 옮겼어요. 문항을 다시 검토하세요.", "Translated " + outcome.translated + " fields. Review the fields again."));
+    if (outcome.translated || outcome.named) setNotice(t(outcome.translated + "개 항목을 " + targetNames[translated][0] + "로 옮겼어요. 문항을 다시 검토하세요.", "Translated " + outcome.translated + " fields. Review the fields again."));
   }
   return (
     <div lang={t("ko","en")} className="workspace-page flex min-w-0 flex-col gap-5">
@@ -189,7 +197,8 @@ export function FormAssistant() {
         </div>
         {mode === "external" ? <div id="connect" className="my-4"><ConnectedApplication record={record} sites={sites}/></div> : <div id={mode} className="my-4">
           <p className="mb-2 text-sm text-ink-soft">{own ? t("저장한 이력서를 사용해요.","Using your saved résumé.") : t("가상의 인턴 경험으로 체험해 보세요.","Try it with a fictional internship.")}
-            {mode === "ja" && " " + t("일본 채용 사이트에서 흔히 보는 칸(氏名·フリガナ·自己PR·志望動機)으로 만든 예시예요.", "Built from fields common on Japanese job sites (氏名, フリガナ, 自己PR, 志望動機).")}</p>
+            {mode === "ja" && " " + t("일본 채용 사이트에서 흔히 보는 칸(氏名·フリガナ·自己PR·志望動機)으로 만든 예시예요.", "Built from fields common on Japanese job sites (氏名, フリガナ, 自己PR, 志望動機).")}
+            {mode === "en" && " " + t("Greenhouse·Lever 같은 글로벌 채용 양식에서 흔히 보는 칸(First name·Last name·Why do you want to join?)으로 만든 예시예요.", "Built from fields common on global application forms such as Greenhouse and Lever.")}</p>
           <iframe key={mode} ref={frame} onLoad={() => setReady(true)} title={t("대상 지원서 예시","Sample application")} src={"/bridge/sample-" + mode + ".html"}
             className="h-[22rem] w-full rounded-control border border-rule-strong" />
         </div>}
@@ -203,18 +212,20 @@ export function FormAssistant() {
           <label id="writing-language-label" htmlFor="writing-language">{t("작성 언어","Writing language")}</label>
           <Dropdown id="writing-language" value={languageChoice} disabled={busy} onChange={value=>{setLanguageChoice(value as "auto" | Language); setRows([]);}}
             options={[
-              {value:"auto", label:t("자동 · ","Auto · ") + (language === "ja" ? t("일본어","Japanese") : t("한국어","Korean"))},
+              {value:"auto", label:t("자동 · ","Auto · ") + (translated ? t(targetNames[translated][0], targetNames[translated][1]) : t("한국어","Korean"))},
               {value:"ko", label:t("한국어 원본","Korean original")},
               {value:"ja", label:t("일본어판","Japanese version")},
+              {value:"en", label:t("영문판","English version")},
             ]}/>
         </div>
-        {language === "ja" && own && <div className="japanese-strip">
-          <span>{t("일본어판으로 작성해요","Using the Japanese version")} · {t("일본어 " + japaneseStatus.current + "개 · 원문이 바뀐 항목 " + japaneseStatus.stale + "개 · 일본어가 없는 항목 " + japaneseStatus.missing + "개",
-            japaneseStatus.current + " translated · " + japaneseStatus.stale + " outdated · " + japaneseStatus.missing + " not translated")}</span>
-          {japaneseStatus.pending.length > 0 && <button type="button" className="text-action" disabled={busy || conversion.busy}
-            onClick={()=>japanesePending ? setConverting(true) : void convert()}>{conversion.busy ? t("변환 중…","Translating…") : t("일본어로 변환","Translate into Japanese")}</button>}
-          <Link href="/dashboard?view=ja" className="text-action">{t("일본어판 편집","Edit the Japanese version")}</Link>
-          <ConversionMessage problem={conversion.problem}/>
+        {titleEnglish && <p className="mb-3 text-sm text-ink-soft">{t("공고 제목이 영어라 영문판으로 작성해요. 한국어로 쓰려면 작성 언어를 바꾸세요.","The posting title is in English, so the English version is used. Change the writing language to use Korean.")}</p>}
+        {translated && versionStatus && own && <div className="japanese-strip">
+          <span>{t(versionNames[translated][0] + "으로 작성해요","Using the " + versionNames[translated][1])} · {t(targetNames[translated][0] + " " + versionStatus.current + "개 · 원문이 바뀐 항목 " + versionStatus.stale + "개 · " + targetNames[translated][0] + "가 없는 항목 " + versionStatus.missing + "개",
+            versionStatus.current + " translated · " + versionStatus.stale + " outdated · " + versionStatus.missing + " not translated")}</span>
+          {versionStatus.pending.length > 0 && <button type="button" className="text-action" disabled={busy || conversion.busy}
+            onClick={()=>versionPending ? setConverting(true) : void convert()}>{conversion.busy ? t("변환 중…","Translating…") : t(targetNames[translated][0] + "로 변환","Translate into " + targetNames[translated][1])}</button>}
+          <Link href={"/dashboard?view=" + translated} className="text-action">{t(versionNames[translated][0] + " 편집","Edit the " + versionNames[translated][1])}</Link>
+          <ConversionMessage problem={conversion.problem} target={translated}/>
         </div>}
         <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
           <label id="writing-style-label" htmlFor="writing-style">{t("작성·수정 요청","Writing style")}</label>
@@ -244,9 +255,10 @@ export function FormAssistant() {
             </div>
             <textarea aria-label={row.label + t(" 제안"," suggestion")} rows={2} value={row.after} disabled={busy} onChange={e => edit(row.key,{after:e.target.value})} className="w-full rounded-control border border-rule-strong p-2" />
             {row.max >= 0 && <p className="text-xs text-ink-soft">{row.after.length} / {row.max} {t("자","characters")} {row.after.length > row.max && t("· 입력 한도 초과","· Over limit")}</p>}
+            {row.maxWords !== undefined && <p className="text-xs text-ink-soft">{countWords(row.after)} / {row.maxWords} words {countWords(row.after) > row.maxWords && t("· 입력 한도 초과","· Over limit")}</p>}
           </div>)}
         </div>
-        <Button variant="primary" onClick={()=>setConsent("apply")} disabled={busy || !chosen.length || chosen.some(r=> !r.after.trim() || (r.max >= 0 && r.after.length > r.max))}>{t("선택한 " + chosen.length + "개 항목 입력","Fill " + chosen.length + " selected fields")}</Button>
+        <Button variant="primary" onClick={()=>setConsent("apply")} disabled={busy || !chosen.length || chosen.some(r=> !r.after.trim() || overLimit(r, r.after))}>{t("선택한 " + chosen.length + "개 항목 입력","Fill " + chosen.length + " selected fields")}</Button>
       </section>}
       {consent === "apply" && <ConfirmationDialog title={replacements.length ? t("기존 답변을 바꿀까요?", "Replace existing answers?") : t("선택한 답변을 입력할까요?", "Fill the selected answers?")}
         description={t("‘"+target+"’에 선택한 "+chosen.length+"개 항목을 입력합니다.", "Fill "+chosen.length+" selected fields in “"+target+"”.") +
@@ -254,7 +266,7 @@ export function FormAssistant() {
           t(" 최종 제출은 직접 합니다.", " You review and submit the application yourself.")}
         confirmLabel={t("동의하고 입력","Allow and fill")} fallbackFocusId="review" onConfirm={apply} onDismiss={()=>setConsent(null)}/>}
       {consent === "sample" && <AutofillConsent destination={target} onConfirm={fillSample} onDismiss={()=>setConsent(null)}/>}
-      {converting && <ConversionConsent count={japanesePending} onConfirm={convert} onDismiss={()=>setConverting(false)}/>}
+      {converting && translated && <ConversionConsent count={versionPending} target={translated} onConfirm={convert} onDismiss={()=>setConverting(false)}/>}
       {consent && typeof consent === "object" && <ConfirmationDialog title={t("지원서 문항을 읽을까요?", "Read the application fields?")}
         description={t("‘"+destinationLabel(consent)+"’의 문항과 기존 답변을 읽어 Intro에서 입력할 내용을 미리 보여드립니다.",
           "Read the questions and existing answers in “"+destinationLabel(consent)+"” to preview suggested entries in Intro.")}

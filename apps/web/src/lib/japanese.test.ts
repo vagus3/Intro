@@ -4,10 +4,11 @@ import { test } from "node:test";
 
 import { draft, fitSentences, type Field } from "./application-form.ts";
 import { blankEntry, type ResumeRecord } from "./experiences.ts";
+import { splitName, suggestKana, toHiragana } from "./japanese.ts";
 import {
-  emptyJapanese, fieldState, fingerprint, localize, parseJapanese, serializeJapanese, setJapanese,
-  splitName, suggestKana, summarize, toHiragana, translationFields,
-} from "./japanese.ts";
+  emptyVersion as emptyJapanese, fieldState, fingerprint, localize, parseVersion as parseJapanese, serializeVersion as serializeJapanese,
+  setTranslated as setJapanese, summarize, translationFields,
+} from "./translated.ts";
 import { empty } from "./resume.ts";
 
 test("한국어 이름을 일본 지원서용 가타카나로 제안한다", () => {
@@ -87,4 +88,18 @@ test("일본어 이력서로 이름·읽기·경험 문장을 만든다", () => 
   assert.equal(draft(field("kana", "ふりがな"), profile, "업무 먼저"), "きむ じうぉん");
   assert.equal(draft(field("experience", "職務経歴"), profile, "업무 먼저"),
     "ガオン物流でフロントエンドインターンとして勤務しました。仮想スクロールを導入しました。表示時間を短縮しました。");
+});
+
+test("영문판 번역 대상에는 이름 칸이 없고, 영문판과 일본어판의 지문은 따로 관리한다", () => {
+  const source: ResumeRecord = {profile:{...empty, name:"김지원", body:"소개", school:"한빛대학교"}, entries:[]};
+  const english = translationFields(source, emptyJapanese, "en").map(field => field.path);
+  assert.ok(!english.includes("profile.name") && !english.includes("profile.kana"));
+  assert.ok(translationFields(source, emptyJapanese, "ja").some(field => field.path === "profile.kana"));
+  const version = setJapanese(emptyJapanese, "profile.body", "Introduction", "소개");
+  assert.equal(summarize(source, version, "en").current, 1);
+  assert.equal(summarize(source, version, "en").missing, 1);
+  const local = localize(source, version, "en");
+  assert.equal(local.profile.body, "Introduction");
+  assert.equal(local.profile.name, "Jiwon Kim");
+  assert.equal(local.profile.kana, "");
 });

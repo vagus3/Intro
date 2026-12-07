@@ -37,9 +37,10 @@ test("로그아웃 상태: 입력은 이 브라우저에 자동 저장되고 서
   const state = serverDocs();
   await mockAccount(page, state, signedOut);
   await page.goto("/dashboard");
-  await page.getByLabel("영문 이름", {exact:true}).fill("Kim Jiwon");
+  await page.getByLabel("영문 이름(First name)", {exact:true}).fill("Jiwon");
+  await page.getByLabel("영문 성(Last name)", {exact:true}).fill("Kim");
   await expect(page.locator(".index-save")).toContainText("브라우저에 자동 저장");
-  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), storageKey)).toContain("Kim Jiwon");
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), storageKey)).toContain("\"nameEnFamily\":\"Kim\"");
   expect(state.saves).toEqual([]);
 });
 
@@ -48,11 +49,13 @@ test("로그인 상태: 서버 문서를 불러오고, 입력은 디바운스 �
   await mockAccount(page, state);
   await page.goto("/dashboard");
   await expect(page.getByLabel("이름", {exact:true})).toHaveValue("김지원");
-  await page.getByLabel("영문 이름", {exact:true}).fill("Kim Jiwon");
+  await page.getByLabel("영문 이름(First name)", {exact:true}).fill("Jiwon");
+  await page.getByLabel("영문 성(Last name)", {exact:true}).fill("Kim");
   await expect(page.locator(".index-save")).toContainText("계정에 저장됨");
   await expect.poll(() => state.saves.length).toBe(1);
   expect(state.saves[0]).toMatchObject({kind:"source", version:3, owner:"u-1"});
-  expect(state.saves[0].data.nameEn).toBe("Kim Jiwon");
+  expect(state.saves.at(-1).data.nameEnGiven).toBe("Jiwon");
+  expect(state.saves.at(-1).data.nameEnFamily).toBe("Kim");
   expect(await page.evaluate(key => localStorage.getItem(key), storageKey)).toBeNull();
 });
 
@@ -84,7 +87,8 @@ test("충돌: 다른 기기에서 먼저 바뀌면 알리고, 이 화면 내용�
 
   // 다른 기기가 먼저 저장한다.
   state.docs.source = {version:2, data:{name:"다른 기기", entries:[]}};
-  await page.getByLabel("영문 이름", {exact:true}).fill("Kim Jiwon");
+  await page.getByLabel("영문 이름(First name)", {exact:true}).fill("Jiwon");
+  await page.getByLabel("영문 성(Last name)", {exact:true}).fill("Kim");
   await expect(page.getByRole("alert").filter({hasText:"다른 기기나 탭에서 이력서가 먼저 바뀌었어요"})).toBeVisible();
   expect(state.saves.at(-1)).toMatchObject({version:1});
 
@@ -92,7 +96,8 @@ test("충돌: 다른 기기에서 먼저 바뀌면 알리고, 이 화면 내용�
   await page.getByRole("dialog").getByRole("button", {name:"이 화면 내용으로 저장", exact:true}).click();
   await expect.poll(() => state.saves.at(-1)?.version).toBe(2);
   expect(state.docs.source.version).toBe(3);
-  expect(state.docs.source.data.nameEn).toBe("Kim Jiwon");
+  expect(state.docs.source.data.nameEnGiven).toBe("Jiwon");
+  expect(state.docs.source.data.nameEnFamily).toBe("Kim");
   await expect(page.locator(".index-save")).toContainText("계정에 저장됨");
 });
 
