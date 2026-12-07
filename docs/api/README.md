@@ -6,9 +6,9 @@
 
 - 로컬 서버를 띄운 뒤 Swagger UI: `http://127.0.0.1:8000/api/v1/docs`
 - 명세 JSON: `http://127.0.0.1:8000/api/v1/openapi.json`
-- 저장소의 사본: `docs/api/openapi.json` (OpenAPI 3.1, 작업 28개, 태그 7개)
+- 저장소의 사본: `docs/api/openapi.json` (OpenAPI 3.1, 작업 32개, 태그 8개)
 
-화면은 태그별로 묶여 있습니다. 순서는 계정, 이력서, 경험 보관함, 경험 카드, 지원서·답변, AI, 푸시 알림입니다.
+화면은 태그별로 묶여 있습니다. 순서는 계정, 이력서, 경험 보관함, 경험 카드, 지원서·답변, AI, 푸시 알림, 고객센터입니다.
 
 ## Try it out (직접 호출)
 
@@ -50,5 +50,6 @@ uv run --env-file .env python manage.py export_openapi_schema --api intro.api.ap
 | 지원서·답변 | 6 | `/textrules/count`, `/postings*`, `/answers/{id}`, `/answers/{id}/versions` |
 | AI | 4 | `/answers/{id}/generate`, `/ai/translate`, `/ai/feedback`, `/ai/recommend` |
 | 푸시 알림 | 3 | `/push/config`, `/push/subscriptions`, `/push/unsubscribe` |
+| 고객센터 | 4 | `/support/inquiries`, `/support/inquiries/{inquiry_id}` |
 
 AI 4개는 Ninja가 아닌 일반 Django 뷰라서 코드를 읽어 `intro/openapi.py`에 따로 적어 둡니다. 뷰를 바꾸면 이 파일도 같이 바꿔야 합니다.

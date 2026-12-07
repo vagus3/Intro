@@ -44,9 +44,13 @@ EXPECTED_OPERATION_IDS = [
     "translateResume",
     "reviewAnswer",
     "recommendItems",
+    "createInquiry",
+    "listInquiries",
+    "getInquiry",
+    "deleteInquiry",
 ]
 
-EXPECTED_TAGS = ["계정", "이력서", "경험 보관함", "경험 카드", "지원서·답변", "AI", "푸시 알림"]
+EXPECTED_TAGS = ["계정", "이력서", "경험 보관함", "경험 카드", "지원서·답변", "AI", "푸시 알림", "고객센터"]
 
 AI_PATHS = {
     "/api/v1/answers/{answer_id}/generate": "generateAnswer",
@@ -66,10 +70,10 @@ def _schema():
     return api.get_openapi_schema()
 
 
-def test_schema_has_28_operations_with_unique_operation_ids():
+def test_schema_lists_every_operation_with_unique_operation_ids():
     schema = _schema()
     ids = [op["operationId"] for _, _, op in _operations(schema)]
-    assert len(ids) == 28
+    assert len(ids) == len(EXPECTED_OPERATION_IDS)
     assert len(ids) == len(set(ids))
     assert sorted(ids) == sorted(EXPECTED_OPERATION_IDS)
 
@@ -166,4 +170,4 @@ def test_public_docs_pages_are_served(client, db):
     assert b'data-api-csrf="true"' in page.content
     spec = client.get("/api/v1/openapi.json")
     assert spec.status_code == 200
-    assert len(spec.json()["paths"]) == 20
+    assert len(spec.json()["paths"]) == len(_schema()["paths"])
