@@ -73,7 +73,7 @@ test("섹션 제목과 기능 바로가기가 설계 순서대로 있다", async
   await expect(page).toHaveURL(/#overview$/);
 });
 
-test("동작 줄이기: 영상은 자동 재생하지 않고, 포스터와 설명을 갖춘다", async ({page}) => {
+test("시스템 동작 줄이기가 켜져 있어도 영상은 자동 재생하고, 포스터·설명·일시정지 버튼을 갖춘다", async ({page}) => {
   await offline(page);
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.goto("/");
@@ -83,18 +83,20 @@ test("동작 줄이기: 영상은 자동 재생하지 않고, 포스터와 설�
   for (const id of ["resume", "autofill", "japan", "overview"]) {
     const video = page.locator(`#${id} video`);
     await video.scrollIntoViewIfNeeded();
-    await expect(video).toHaveAttribute("preload", "none");
     await expect(video).toHaveAttribute("poster", /\/media\/[a-z-]+\.webp$/);
     await expect(video).toHaveAttribute("aria-describedby", /.+/);
-    await page.waitForTimeout(300);
-    expect(await video.evaluate(el => el.paused)).toBe(true);
+    await expect.poll(() => video.evaluate(el => !el.paused)).toBe(true);
   }
   const autofill = page.locator("#autofill");
-  await autofill.getByRole("button", {name:"자동 작성 영상 재생"}).focus();
-  await page.keyboard.press("Enter");
-  await expect(autofill.getByRole("button", {name:"자동 작성 영상 일시정지"})).toBeVisible();
+  await autofill.scrollIntoViewIfNeeded();
+  const pause = autofill.getByRole("button", {name:"자동 작성 영상 일시정지"});
+  await expect(pause).toBeVisible();
+  await pause.focus();
   await page.keyboard.press("Enter");
   await expect(autofill.getByRole("button", {name:"자동 작성 영상 재생"})).toBeVisible();
+  await page.mouse.wheel(0, 40);
+  await page.waitForTimeout(300);
+  expect(await autofill.locator("video").evaluate(el => el.paused)).toBe(true);
 });
 
 test("자동 재생: 화면에 절반 이상 보일 때만 재생하고, 필요한 파일만 받는다", async ({page}) => {
