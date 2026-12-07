@@ -18,12 +18,22 @@ from ninja.errors import HttpError
 
 from intro.audit.service import record
 from intro.common import ratelimit
+from intro.openapi import (
+    CSRF_FAILED,
+    OWNER_HEADER,
+    OWNER_MISMATCH,
+    RATE_LIMITED,
+    TAG_BANK,
+    UNAUTHORIZED,
+    VERSION_CONFLICT,
+    docs,
+)
 
 from .api import _check_owner
 from .bank_schemas import BankDocOut, ItemsPut, VariantsPut
 from .models import BankDocument
 
-router = Router(tags=["경험 보관함"])
+router = Router()
 
 MAX_DOCUMENT_BYTES = 262144
 SAVE_LIMIT_PER_MINUTE = 120
@@ -67,13 +77,48 @@ def _store(request, kind: str, data: dict, version: int, meta: dict) -> dict:
     return {"kind": kind, "version": doc.version, "data": data, "updated_at": doc.updated_at}
 
 
-@router.get("/items", response=BankDocOut)
+BANK_TOO_LARGE = (413, "문서 JSON이 256KB(262144바이트)를 넘음. 본문 `보관함 문서가 너무 커요.`")
+
+
+@router.get(
+    "/items",
+    response=BankDocOut,
+    operation_id="getBankItems",
+    summary="보관함 항목 불러오기",
+    description=(
+        "직접 추가한 보관함 항목 문서를 돌려줍니다. 문서가 없으면 version 0과 data null입니다. "
+        "헤더 `X-Intro-Owner`를 보내면 현재 로그인 계정과 같은지 확인합니다."
+    ),
+    tags=[TAG_BANK],
+    openapi_extra=docs(UNAUTHORIZED, OWNER_MISMATCH, parameters=[OWNER_HEADER]),
+)
 def get_items(request):
     _check_owner(request)
     return _envelope(request.user, BankDocument.Kind.ITEMS)
 
 
-@router.put("/items", response=BankDocOut)
+@router.put(
+    "/items",
+    response=BankDocOut,
+    operation_id="saveBankItems",
+    summary="보관함 항목 저장",
+    description=(
+        "data.items를 문서 전체로 저장합니다(최대 200개). 같은 id가 두 번 들어 있으면 422입니다. "
+        "항목 kind는 skill, trait, activity 중 하나입니다. 저장 규칙(version, 계정마다 분당 120회)은 "
+        "이력서와 같습니다."
+    ),
+    tags=[TAG_BANK],
+    openapi_extra=docs(
+        UNAUTHORIZED,
+        CSRF_FAILED,
+        OWNER_MISMATCH,
+        VERSION_CONFLICT,
+        BANK_TOO_LARGE,
+        RATE_LIMITED,
+        (422, "항목 규칙 위반(id 중복, 허용되지 않은 필드·kind, 길이 초과 등)."),
+        parameters=[OWNER_HEADER],
+    ),
+)
 def put_items(request, payload: ItemsPut):
     _check_owner(request)
     items = payload.data.items
@@ -85,13 +130,46 @@ def put_items(request, payload: ItemsPut):
     return _store(request, BankDocument.Kind.ITEMS, data, payload.version, meta)
 
 
-@router.get("/variants", response=BankDocOut)
+@router.get(
+    "/variants",
+    response=BankDocOut,
+    operation_id="getBankVariants",
+    summary="공고별 이력서 불러오기",
+    description=(
+        "공고별 이력서 문서를 돌려줍니다. 문서가 없으면 version 0과 data null입니다. "
+        "헤더 `X-Intro-Owner`를 보내면 현재 로그인 계정과 같은지 확인합니다."
+    ),
+    tags=[TAG_BANK],
+    openapi_extra=docs(UNAUTHORIZED, OWNER_MISMATCH, parameters=[OWNER_HEADER]),
+)
 def get_variants(request):
     _check_owner(request)
     return _envelope(request.user, BankDocument.Kind.VARIANTS)
 
 
-@router.put("/variants", response=BankDocOut)
+@router.put(
+    "/variants",
+    response=BankDocOut,
+    operation_id="saveBankVariants",
+    summary="공고별 이력서 저장",
+    description=(
+        "공고별 이력서 문서를 문서 전체로 저장합니다(최대 30개). 같은 공고(posting)에는 이력서를 하나만 둘 "
+        "수 있고, "
+        "order에는 `entry:` 또는 `item:`으로 시작하는 참조만 넣을 수 있습니다. 저장 규칙은 보관함 항목과 "
+        "같습니다."
+    ),
+    tags=[TAG_BANK],
+    openapi_extra=docs(
+        UNAUTHORIZED,
+        CSRF_FAILED,
+        OWNER_MISMATCH,
+        VERSION_CONFLICT,
+        BANK_TOO_LARGE,
+        RATE_LIMITED,
+        (422, "규칙 위반(id 또는 공고 중복, order 중복·형식 오류, 허용되지 않은 필드, 길이 초과 등)."),
+        parameters=[OWNER_HEADER],
+    ),
+)
 def put_variants(request, payload: VariantsPut):
     _check_owner(request)
     variants = payload.data.variants
