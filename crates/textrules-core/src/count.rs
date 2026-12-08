@@ -84,6 +84,9 @@ pub struct Counts {
     pub lines: usize,
     /// 해당 인코딩으로 표현할 수 없는 문자 수 (UTF-8은 항상 0). 0보다 크면 사이트에서 깨질 수 있음
     pub unencodable: usize,
+    /// 단어 수: 공백류로 나뉜 덩어리 수(영어 양식의 "500 words" 제한용)
+    #[serde(default)]
+    pub words: usize,
 }
 
 /// 공백류 판정. 유니코드 `White_Space` 속성과 같은 집합을 명시적으로 나열합니다.
@@ -172,6 +175,7 @@ pub fn count(text: &str, rule: &CountRule) -> Counts {
     let chars_with_spaces = unit_len(t, rule.unit) + extra_per_newline;
     let without: String = t.chars().filter(|&c| !is_whitespace(c)).collect();
     let chars_without_spaces = unit_len(&without, rule.unit);
+    let words = t.split(is_whitespace).filter(|part| !part.is_empty()).count();
 
     let (bytes, unencodable) = match rule.encoding {
         ByteEncoding::Utf8 => (t.len(), 0),
@@ -185,6 +189,7 @@ pub fn count(text: &str, rule: &CountRule) -> Counts {
         bytes: bytes + extra_per_newline,
         lines: if t.is_empty() { 0 } else { newlines + 1 },
         unencodable,
+        words,
     }
 }
 
@@ -196,6 +201,7 @@ pub enum LimitBasis {
     WithSpaces,
     WithoutSpaces,
     Bytes,
+    Words,
 }
 
 /// 문항의 분량 제한. 예: `{ max: 700, basis: with_spaces }`
@@ -227,6 +233,7 @@ pub fn evaluate(counts: &Counts, limit: &Limit) -> LimitStatus {
         LimitBasis::WithSpaces => counts.chars_with_spaces,
         LimitBasis::WithoutSpaces => counts.chars_without_spaces,
         LimitBasis::Bytes => counts.bytes,
+        LimitBasis::Words => counts.words,
     };
     LimitStatus {
         used,

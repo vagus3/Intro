@@ -346,7 +346,7 @@ export function getExperience(id: string): Experience | undefined {
 }
 
 export function ruleChips(q: Question): string[] {
-  const chips = [q.limit.basis === "bytes" ? "바이트 제한" : q.limit.basis === "with_spaces" ? "공백 포함" : "공백 제외"];
+  const chips = [q.limit.basis === "bytes" ? "바이트 제한" : q.limit.basis === "words" ? "단어 수 제한" : q.limit.basis === "with_spaces" ? "공백 포함" : "공백 제외"];
   chips.push(q.rule.newline === "crlf" ? "줄바꿈 2자" : "줄바꿈 1자");
   if (q.rule.encoding === "cp949") chips.push("한글 2바이트");
   if (q.rule.encoding === "shift_jis") chips.push("Shift_JIS");

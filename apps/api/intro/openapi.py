@@ -251,7 +251,9 @@ class AiTranslateResponse(BaseModel):
 
 class AiFeedbackLimit(BaseModel):
     max: int = Field(ge=1, le=FEEDBACK_MAX_LIMIT, description="분량 제한 값.")
-    basis: str = Field(default="with_spaces", description="with_spaces, without_spaces, bytes 중 하나.")
+    basis: str = Field(
+        default="with_spaces", description="with_spaces, without_spaces, bytes, words 중 하나."
+    )
     newline: str = Field(default="lf", description="lf 또는 crlf.")
     encoding: str = Field(default="utf8", description="utf8, cp949, shift_jis 중 하나.")
 

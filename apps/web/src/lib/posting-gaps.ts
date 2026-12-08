@@ -61,9 +61,8 @@ export function checkPosting(posting: Pick<Posting, "questions">, bodies?: Recor
 }
 
 export function describeGap(gap: Gap, basis: LimitBasis | undefined, t: (ko: string, en: string) => string): string {
-  const bytes = basis === "bytes";
-  const unitKo = bytes ? "바이트" : "자";
-  const unitEn = bytes ? "bytes" : "chars";
+  const unitKo = basis === "bytes" ? "바이트" : basis === "words" ? " 단어" : "자";
+  const unitEn = basis === "bytes" ? "bytes" : basis === "words" ? "words" : "chars";
   switch (gap.kind) {
     case "empty":
       return t("아직 비어 있어요", "Not started");

@@ -46,5 +46,7 @@ export async function enableWasm(base = "/wasm/textrules"): Promise<Engine> {
 /** 현재 엔진으로 글자수를 세고, 제한이 있으면 상태까지 계산합니다. */
 export function measure(text: string, rule: CountRule, limit?: Limit) {
   const counts = current.count(text, rule);
+  // 이전에 빌드한 WASM에는 단어 수가 없을 수 있다. 그때는 TS로 센다.
+  if (typeof counts.words !== "number") counts.words = tsEngine.count(text, rule).words;
   return { counts, status: limit ? evaluate(counts, limit) : null };
 }

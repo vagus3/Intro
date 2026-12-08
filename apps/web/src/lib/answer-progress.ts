@@ -2,9 +2,9 @@ import type { LimitBasis, LimitStatus } from "@/lib/text-rules";
 
 export type AnswerTone = "empty" | "over" | "ok";
 
-/** 분량 단위: 바이트 제한이면 "바이트", 글자 제한이면 "자". */
+/** 분량 단위: 바이트 제한이면 "바이트", 단어 수 제한이면 " 단어", 글자 제한이면 "자". */
 export function limitUnit(basis: LimitBasis = "with_spaces") {
-  return basis === "bytes" ? "바이트" : "자";
+  return basis === "bytes" ? "바이트" : basis === "words" ? " 단어" : "자";
 }
 
 /**

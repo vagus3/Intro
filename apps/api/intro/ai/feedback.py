@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 from intro import textrules
 
-from .prompts import BASIS_LABEL, FEEDBACK_LANGUAGE, SYSTEM_FEEDBACK, esc
+from .prompts import BASIS_LABEL, BASIS_UNIT, FEEDBACK_LANGUAGE, SYSTEM_FEEDBACK, esc
 from .providers import LLMProvider, complete
 
 SUMMARY_CHARS = 300
@@ -61,7 +61,7 @@ def build_feedback_prompt(
         status = textrules.check_limit(
             req.answer, req.limit_max, basis=req.basis, newline=req.newline, encoding=req.encoding
         )
-        unit = "바이트" if req.basis == "bytes" else "자"
+        unit = BASIS_UNIT.get(req.basis, "자")
         percent = round(status["ratio"] * 100)
         used = status["used"]
         label = BASIS_LABEL[req.basis]

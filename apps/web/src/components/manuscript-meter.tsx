@@ -6,6 +6,7 @@ const BASIS_LABEL: Record<LimitBasis, string> = {
   with_spaces: "공백 포함",
   without_spaces: "공백 제외",
   bytes: "바이트",
+  words: "단어 수",
 };
 
 interface ManuscriptMeterProps {
@@ -51,7 +52,7 @@ export function ManuscriptMeter({
   const overCells = Math.min(columns, Math.ceil(Math.max(0, used - max) / unit));
   const over = used > max;
   const remaining = max - used;
-  const word = basis === "bytes" ? "바이트" : "자";
+  const word = basis === "bytes" ? "바이트" : basis === "words" ? " 단어" : "자";
 
   const cells: { state: "empty" | "filled" | "partial" | "over"; fill?: number }[] = [];
   for (let i = 0; i < totalCells; i += 1) {

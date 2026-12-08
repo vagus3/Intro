@@ -50,6 +50,7 @@ class Question(OwnedModel):
         WITH_SPACES = "with_spaces", "공백 포함"
         WITHOUT_SPACES = "without_spaces", "공백 제외"
         BYTES = "bytes", "바이트"
+        WORDS = "words", "단어 수"
 
     posting = models.ForeignKey(JobPosting, on_delete=models.CASCADE, related_name="questions")
     order = models.PositiveSmallIntegerField(default=0)

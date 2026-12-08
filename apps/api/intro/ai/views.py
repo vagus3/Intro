@@ -150,7 +150,7 @@ FEEDBACK_MAX_KEYWORDS = 15
 FEEDBACK_MAX_KEYWORD = 40
 FEEDBACK_MAX_LIMIT = 20000
 FEEDBACK_MAX_NAME = 60
-BASES = ("with_spaces", "without_spaces", "bytes")
+BASES = ("with_spaces", "without_spaces", "bytes", "words")
 NEWLINES = ("lf", "crlf")
 ENCODINGS = ("utf8", "cp949", "shift_jis")
 

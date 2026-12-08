@@ -41,7 +41,7 @@
         "properties": {
           "basis": {
             "default": "with_spaces",
-            "description": "with_spaces, without_spaces, bytes 중 하나.",
+            "description": "with_spaces, without_spaces, bytes, words 중 하나.",
             "title": "Basis",
             "type": "string"
           },
@@ -806,7 +806,8 @@
             "enum": [
               "with_spaces",
               "without_spaces",
-              "bytes"
+              "bytes",
+              "words"
             ],
             "title": "Limit Basis",
             "type": "string"
@@ -1763,7 +1764,8 @@
             "enum": [
               "with_spaces",
               "without_spaces",
-              "bytes"
+              "bytes",
+              "words"
             ],
             "title": "Limit Basis",
             "type": "string"
@@ -1811,7 +1813,8 @@
             "enum": [
               "with_spaces",
               "without_spaces",
-              "bytes"
+              "bytes",
+              "words"
             ],
             "title": "Limit Basis",
             "type": "string"
