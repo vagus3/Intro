@@ -79,7 +79,7 @@ test("검색: 검색어가 없고 all이면 23개가 원래 순서", () => {
 });
 
 test("검색: 분류 필터와 개수", () => {
-  assert.equal(searchFaq(FAQ, "", "japan", "ko").results.length, 2);
+  assert.equal(searchFaq(FAQ, "", "japan", "ko").results.length, 3);
   const chrome = searchFaq(FAQ, "chrome", "all", "ko");
   const ids = chrome.results.map((entry) => entry.id);
   assert.ok(ids.includes("supported") && ids.includes("install"));

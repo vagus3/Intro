@@ -7,9 +7,9 @@ import { useState, type ReactNode } from "react";
 import { NameDemo, type DemoLanguage } from "@/components/landing/name-demo";
 
 type Point = {title: string; body: ReactNode};
-type Copy = {title: ReactNode; lead: string; points: Point[]; note?: string; link: string};
+type Copy = {title: ReactNode; lead: string; points: Point[]; link: string; href: string};
 
-// 일본어만 실제로 옮길 수 있다. 영어는 안내와 이름 표기 제안(이 기기 안)만 보여 주고, 준비 중임을 밝힌다.
+// 공고 언어마다 번역판과 입력칸 처리를 보여 준다. 이름 읽기·영문 이름 제안은 이 기기 안에서만 계산한다.
 const copy: Record<DemoLanguage, Copy> = {
   ja: {
     title: <>일본 공고에는<br />일본어판으로</>,
@@ -19,16 +19,17 @@ const copy: Record<DemoLanguage, Copy> = {
       {title:"글자 수 제한", body:<><span lang="ja">「400字以内」</span> 같은 제한을 읽고, 넘치는 문장 앞에서 멈춰요.</>},
     ],
     link: "일본어판 열기",
+    href: "/dashboard?view=ja",
   },
   en: {
-    title: <>영어 공고도<br />영문판으로</>,
-    lead: "한국어 이력서 옆에 영문판을 따로 두고 영어 공고에 쓰는 기능을 준비하고 있어요. 지금 AI로 옮길 수 있는 언어는 일본어예요. 아래 영문 이름 제안은 지금도 이 기기에서 써 볼 수 있어요.",
+    title: <>영어 공고에는<br />영문판으로</>,
+    lead: "한국어 이력서 옆에 영문판을 따로 두고, Greenhouse·Lever·Workday·LinkedIn 같은 글로벌 채용 양식에는 영문판으로 작성해요. 원티드·잡코리아에서도 공고 제목이 영어면 영문판을 골라요. 영문판은 직접 고치거나 로그인한 뒤 AI로 옮길 수 있어요.",
     points: [
-      {title:"영문 입력칸", body:<>영문 양식에는 <span lang="en">First name·Last name</span>이 나뉘어 있고, <span lang="en">Cover letter</span> 칸이 따로 있는 곳이 많아요.</>},
-      {title:"글자 수 제한", body:<><span lang="en">“Maximum 500 words”</span>처럼 글자 수 대신 단어 수로 제한하는 곳이 많아요.</>},
+      {title:"영문 입력칸", body:<><span lang="en">First name·Last name</span>은 인적 사항의 영문 이름으로 나눠 넣고, <span lang="en">Why do you want to join?</span> 같은 칸을 찾아 채워요.</>},
+      {title:"단어 수 제한", body:<><span lang="en">“300 words max”</span> 같은 제한을 읽고, 넘치는 문장 앞에서 멈춰요.</>},
     ],
-    note: "영문판 작성은 아직 준비 중이에요. 지금은 일본어판만 쓸 수 있어요.",
-    link: "지금 쓸 수 있는 일본어판 열기",
+    link: "영문판 열기",
+    href: "/dashboard?view=en",
   },
 };
 
@@ -42,7 +43,7 @@ export function LanguageShowcase() {
           <span lang="ja">日本語</span>
         </button>
         <button type="button" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>
-          <span lang="en">English</span><span className="switch-badge">준비 중</span>
+          <span lang="en">English</span>
         </button>
       </div>
       <Languages size={28} strokeWidth={1.6} aria-hidden="true" />
@@ -53,9 +54,8 @@ export function LanguageShowcase() {
           <li key={point.title}><strong>{point.title}</strong><span>{point.body}</span></li>
         ))}
       </ul>
-      {text.note && <p className="lang-note">{text.note}</p>}
       <NameDemo language={language} />
-      <div className="feature-links"><Link href="/dashboard?view=ja">{text.link}</Link></div>
+      <div className="feature-links"><Link href={text.href}>{text.link}</Link></div>
     </>
   );
 }

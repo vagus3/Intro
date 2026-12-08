@@ -3,7 +3,7 @@ import { House, Languages, Layers, NotebookPen, PanelsTopLeft, Ruler, type Lucid
 const items: { href: string; icon: LucideIcon; title: string; detail: string }[] = [
   { href: "#resume", icon: NotebookPen, title: "이력서", detail: "한 번 써 두는 원본" },
   { href: "#autofill", icon: PanelsTopLeft, title: "지원서 자동 작성", detail: "빈칸을 이력서로 채우기" },
-  { href: "#japan", icon: Languages, title: "일본 지원", detail: "일본어판과 이름 읽기" },
+  { href: "#japan", icon: Languages, title: "해외 지원", detail: "일본어판·영문판과 이름 표기" },
   { href: "#vault", icon: Layers, title: "경험 보관함", detail: "공고에 맞는 경험 고르기" },
   { href: "#overview", icon: House, title: "지원 현황", detail: "마감 전 덜 쓴 곳 찾기" },
   { href: "#rules", icon: Ruler, title: "글자수 규칙", detail: "사이트마다 다른 계산 비교" },
