@@ -84,7 +84,7 @@ def test_names_and_contacts_are_masked_and_fit_summary_is_restored(user, client_
         },
         ensure_ascii=False,
     )
-    monkeypatch.setattr(views, "get_provider", lambda: Recording(model))
+    monkeypatch.setattr(views, "get_route", lambda tier: Recording(model))
     res = post(
         client_for(user),
         payload(name=NAME, items=[item(1, text="김지원이 배차 대시보드를 만들었고 010-1234-5678로 연락")]),
@@ -141,7 +141,7 @@ def test_saved_address_is_masked_even_when_not_sent_by_client(user, client_for, 
             yield self.text
 
     model = json.dumps({"fit_summary": "요약", "per_item": [], "gaps": [], "order": []}, ensure_ascii=False)
-    monkeypatch.setattr(views, "get_provider", lambda: Recording(model))
+    monkeypatch.setattr(views, "get_route", lambda tier: Recording(model))
     body = payload(items=[item(1, detail="관악로 1에서 진행한 스터디")])
     assert post(client, body).status_code == 200
     assert "관악로 1" not in seen["user"]
@@ -187,7 +187,7 @@ def test_invalid_requests_are_rejected_before_the_model(user, client_for, mutate
 
 
 def test_garbage_model_output_returns_502(user, client_for, monkeypatch):
-    monkeypatch.setattr(views, "get_provider", lambda: CannedProvider("그냥 산문입니다."))
+    monkeypatch.setattr(views, "get_route", lambda tier: CannedProvider("그냥 산문입니다."))
     res = post(client_for(user), payload())
     assert res.status_code == 502
 
@@ -212,7 +212,7 @@ def test_code_fenced_json_and_invalid_references_are_cleaned(user, client_for, m
         )
         + "\n```"
     )
-    monkeypatch.setattr(views, "get_provider", lambda: CannedProvider(model))
+    monkeypatch.setattr(views, "get_route", lambda tier: CannedProvider(model))
     data = post(client_for(user), payload()).json()
     assert [entry["id"] for entry in data["per_item"]] == ["item:1", "item:2"]
     assert data["per_item"][1]["target_question"] is None

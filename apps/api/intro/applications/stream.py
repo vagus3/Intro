@@ -32,7 +32,7 @@ from intro.ai.pipeline import (
     rule_kwargs,
 )
 from intro.ai.prompts import strip_citations
-from intro.ai.providers import get_provider
+from intro.ai.routing import get_route, route_info
 from intro.audit.service import record
 from intro.billing.gate import Ticket, admit, denied, settle
 from intro.notify.push import notify_owner
@@ -160,7 +160,8 @@ async def _run_generation(
     finally:
         if ticket is not None:
             try:
-                await settle(ticket, ok=ok, route=provider.name, chars_out=chars_out)
+                route, fallback = route_info(provider)
+                await settle(ticket, ok=ok, route=route, fallback=fallback, chars_out=chars_out)
             except Exception:
                 logger.exception("AI 사용 기록 정리 실패 answer=%s", answer_id)
         await out.put(None)
@@ -189,7 +190,7 @@ async def generate_answer_stream(request, answer_id: UUID):
     if not ticket.allowed:
         return denied(ticket)
 
-    provider = get_provider()
+    provider = get_route(ticket.tier)
     prepared = build_prompt(ctx)
 
     # 생성은 요청(연결)과 분리된 백그라운드 작업으로 돌린다. 화면을 떠나도 끝까지 실행되어

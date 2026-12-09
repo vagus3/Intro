@@ -142,7 +142,7 @@ def test_model_output_is_validated_and_trimmed(user, client_for, monkeypatch):
         "score": 90,
     }
     text = "물론이죠!\n```json\n" + json.dumps(model, ensure_ascii=False) + "\n```"
-    monkeypatch.setattr(views, "get_provider", lambda: CannedProvider(text))
+    monkeypatch.setattr(views, "get_route", lambda tier: CannedProvider(text))
     data = post(client_for(user), payload(name=None)).json()
     assert len(data["summary"]) <= 300
     assert data["strengths"] == ["하나", "둘", "셋"]
@@ -151,7 +151,7 @@ def test_model_output_is_validated_and_trimmed(user, client_for, monkeypatch):
 
 
 def test_unusable_model_output_returns_502(user, client_for, monkeypatch):
-    monkeypatch.setattr(views, "get_provider", lambda: CannedProvider("그냥 산문입니다."))
+    monkeypatch.setattr(views, "get_route", lambda tier: CannedProvider("그냥 산문입니다."))
     res = post(client_for(user), payload())
     assert res.status_code == 502
     assert "다시 시도" in res.json()["detail"]

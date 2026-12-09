@@ -43,8 +43,8 @@ from intro.security.rls import owner_scope
 from intro.vault.resume import known_pii
 
 from .feedback import FeedbackRequest, review_answer
-from .providers import get_provider
 from .recommend import InvalidRecommendation, RecommendationError, parse_request, recommend
+from .routing import get_route, route_info
 from .translate import TARGETS, TranslationItem, translate_items
 
 logger = logging.getLogger(__name__)
@@ -113,7 +113,7 @@ async def translate_resume(request):
     if not ticket.allowed:
         return denied(ticket)
 
-    provider = get_provider()
+    provider = get_route(ticket.tier)
     # 본문은 남기지 않고 개수·분량만 기록한다.
     await sync_to_async(record)(
         "ai.translate",
@@ -133,10 +133,15 @@ async def translate_resume(request):
         )
     except Exception:
         logger.exception("이력서 번역 실패 user=%s", user.pk)
-        await settle(ticket, ok=False, route=provider.name)
+        await settle(ticket, ok=False, route=route_info(provider)[0])
         return JsonResponse({"detail": "번역 중 오류가 발생했습니다. 다시 시도해 주세요."}, status=502)
+    route, fallback = route_info(provider)
     await settle(
-        ticket, ok=bool(translated), route=provider.name, chars_out=sum(len(t) for t in translated.values())
+        ticket,
+        ok=bool(translated),
+        route=route,
+        fallback=fallback,
+        chars_out=sum(len(t) for t in translated.values()),
     )
     return JsonResponse(
         {
@@ -262,7 +267,7 @@ async def answer_feedback(request):
     if not ticket.allowed:
         return denied(ticket)
 
-    provider = get_provider()
+    provider = get_route(ticket.tier)
     # 답변·회사·문항은 남기지 않고 글자 수와 키워드 수만 기록한다.
     await sync_to_async(record)(
         "ai.feedback",
@@ -279,14 +284,19 @@ async def answer_feedback(request):
         feedback = await review_answer(req, provider, known=known)
     except Exception:
         logger.exception("답변 피드백 실패 user=%s", user.pk)
-        await settle(ticket, ok=False, route=provider.name)
+        await settle(ticket, ok=False, route=route_info(provider)[0])
         return JsonResponse({"detail": "피드백을 만들지 못했습니다. 다시 시도해 주세요."}, status=502)
     if feedback is None:
         logger.warning("답변 피드백 출력을 쓸 수 없음 user=%s", user.pk)
-        await settle(ticket, ok=False, route=provider.name)
+        await settle(ticket, ok=False, route=route_info(provider)[0])
         return JsonResponse({"detail": "피드백을 만들지 못했습니다. 다시 시도해 주세요."}, status=502)
+    route, fallback = route_info(provider)
     await settle(
-        ticket, ok=True, route=provider.name, chars_out=len(json.dumps(feedback, ensure_ascii=False))
+        ticket,
+        ok=True,
+        route=route,
+        fallback=fallback,
+        chars_out=len(json.dumps(feedback, ensure_ascii=False)),
     )
     return JsonResponse({**feedback, "provider": provider.name})
 
@@ -307,7 +317,7 @@ async def recommend_items(request):
     if not ticket.allowed:
         return denied(ticket)
 
-    provider = get_provider()
+    provider = get_route(ticket.tier)
     # 회사명·문항·항목 글은 남기지 않고 개수와 분량만 기록한다.
     await sync_to_async(record)(
         "ai.recommend",
@@ -326,11 +336,14 @@ async def recommend_items(request):
         result = await recommend(inp, provider, known=known)
     except RecommendationError:
         logger.warning("보관함 추천 출력을 쓸 수 없음 user=%s", user.pk)
-        await settle(ticket, ok=False, route=provider.name)
+        await settle(ticket, ok=False, route=route_info(provider)[0])
         return JsonResponse({"detail": "추천을 만들지 못했어요. 다시 시도해 주세요."}, status=502)
     except Exception:
         logger.exception("보관함 추천 실패 user=%s", user.pk)
-        await settle(ticket, ok=False, route=provider.name)
+        await settle(ticket, ok=False, route=route_info(provider)[0])
         return JsonResponse({"detail": "추천을 만들지 못했어요. 다시 시도해 주세요."}, status=502)
-    await settle(ticket, ok=True, route=provider.name, chars_out=len(json.dumps(result, ensure_ascii=False)))
+    route, fallback = route_info(provider)
+    await settle(
+        ticket, ok=True, route=route, fallback=fallback, chars_out=len(json.dumps(result, ensure_ascii=False))
+    )
     return JsonResponse({**result, "provider": provider.name})
