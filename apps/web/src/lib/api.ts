@@ -34,20 +34,20 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 
-/** AI 초안 스트림(SSE). fetch 스트림으로 읽어 delta/done/error 이벤트를 콜백으로 넘긴다. */
-export async function streamDraft(
-  answerId: string,
-  body: { experience_ids?: string[]; tone?: string },
-  on: { delta: (text: string) => void; done: (data: unknown) => void; error: (detail: string) => void },
-) {
-  const res = await fetch(`/api/v1/answers/${answerId}/generate`, {
+type SseHandlers = { delta: (text: string) => void; done: (data: unknown) => void; error: (detail: string, code?: string) => void };
+
+/** POST 후 Server-Sent Events(delta/done/error)를 읽어 콜백으로 넘긴다. 한도(429)는 code와 함께 error로. */
+async function postSse(path: string, body: unknown, on: SseHandlers, signal?: AbortSignal) {
+  const res = await fetch(`/api/v1${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
     credentials: "same-origin",
     body: JSON.stringify(body),
+    signal,
   });
   if (!res.ok || !res.body) {
-    on.error(`요청 실패 (${res.status})`);
+    const detail = await res.json().catch(() => null) as { detail?: string; code?: string } | null;
+    on.error(detail?.detail ?? `요청 실패 (${res.status})`, detail?.code ?? String(res.status));
     return;
   }
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -67,4 +67,18 @@ export async function streamDraft(
       else if (event === "error") on.error(data.detail);
     }
   }
+}
+
+/** 서버 공고에 묶인 AI 초안 스트림(SSE). 결과는 답변 버전으로 저장된다. */
+export async function streamDraft(
+  answerId: string,
+  body: { experience_ids?: string[]; tone?: string },
+  on: SseHandlers,
+) {
+  await postSse(`/answers/${answerId}/generate`, body, on);
+}
+
+/** 작업실 초안 스트림(SSE). 요청에 담은 경험으로만 쓰고 서버에 저장하지 않는다. */
+export async function streamWorkspaceDraft(body: unknown, on: SseHandlers, signal?: AbortSignal) {
+  await postSse("/ai/draft", body, on, signal);
 }

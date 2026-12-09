@@ -44,6 +44,7 @@ EXPECTED_OPERATION_IDS = [
     "translateResume",
     "reviewAnswer",
     "recommendItems",
+    "draftAnswer",
     "createInquiry",
     "listInquiries",
     "getInquiry",
@@ -81,6 +82,7 @@ AI_PATHS = {
     "/api/v1/ai/translate": "translateResume",
     "/api/v1/ai/feedback": "reviewAnswer",
     "/api/v1/ai/recommend": "recommendItems",
+    "/api/v1/ai/draft": "draftAnswer",
 }
 
 
