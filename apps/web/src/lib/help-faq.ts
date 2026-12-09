@@ -243,8 +243,8 @@ export const FAQ: readonly FaqEntry[] = [
     category: "library",
     q: ["공고별 이력서로 자동 작성할 수 있나요?", "Can autofill use a résumé tailored to a posting?"],
     a: [
-      "아직은 아니에요. 채용 사이트 자동 작성은 기본 이력서를 써요. 공고별 이력서는 미리 보기와 텍스트 복사로 지원서에 붙여 넣을 수 있어요.",
-      "Not yet. Autofill on job sites uses your default résumé. A résumé by posting can be pasted into an application through preview and text copying.",
+      "네. 채용 사이트에서 작성(또는 빈칸 자동 작성)을 누르면 확인 창에서 ‘기본 이력서’와 공고별 이력서 중 고를 수 있어요. 지원서 제목에 회사명이 있으면 그 공고별 이력서를 먼저 골라 둬요. 공고별 이력서에 넣은 경력·프로젝트만 그 순서로, 공고용 성과·자기소개·지원 동기 문구로 채우고 기본 이력서는 바뀌지 않아요. 일본어판·영문판으로 작성할 때는 기본 이력서를 써요.",
+      "Yes. When you press Write (or Autofill empty fields) on a job site, the confirmation lets you choose your main résumé or a tailored one. If the application title contains the company name, that tailored résumé is preselected. Only the career and project entries you chose are filled, in that order, with the wording you tailored for the posting; your main résumé stays the same. Japanese and English versions always use your main résumé.",
     ],
     keywords: ["맞춤 이력서", "복사"],
   },

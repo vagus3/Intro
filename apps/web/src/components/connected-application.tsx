@@ -6,6 +6,8 @@ import Link from "next/link";
 import { connect, fillEmptyFields, type ConnectedTarget } from "@/lib/application-form";
 import { hasEntry, type ResumeRecord } from "@/lib/experiences";
 import { summarize } from "@/lib/translated";
+import { matchVariant, tailoredRecord, type ResumeVariant } from "@/lib/resume-variants";
+import { useVariantsSnapshot } from "@/lib/vault-store";
 import { englishTitle, languageOf, siteOf, type Language } from "@/lib/job-sites";
 import { notifyCompleted, useCopy } from "./display-preferences";
 import { Dropdown } from "./dropdown";
@@ -73,6 +75,9 @@ export function ConnectedApplication({record, sites, showReviewLink = false}: {
   const [consent, setConsent] = useState<{action:"fill" | "open";target:ConnectedTarget} | null>(null);
   const [language, setLanguage] = useState<Language>("ja");
   const localized = useLocalizedResume();
+  const variantSnap = useVariantsSnapshot();
+  const variants: ResumeVariant[] = variantSnap.status === "ready" ? variantSnap.value : [];
+  const [resumeChoice, setResumeChoice] = useState("");
   const [conversionFailed, setConversionFailed] = useState(false);
   const hasResume = hasResumeContent(record);
   const selected = sites.targets.find(target => target.connection === sites.choice);
@@ -87,12 +92,14 @@ export function ConnectedApplication({record, sites, showReviewLink = false}: {
       void sites.refresh();
     }
   }
-  async function fill(target:ConnectedTarget, writingLanguage:Language) {
+  async function fill(target:ConnectedTarget, writingLanguage:Language, variantId = "") {
     if (!hasResume || busy) return;
     setBusy(true); setMessage(""); setConversionFailed(false);
     try {
       if (writingLanguage !== "ko") setLastTarget(writingLanguage);
-      const prepared = await localized.prepare(record, writingLanguage);
+      // 공고별 이력서는 한국어로 쓸 때만 덮는다(번역판은 기본 이력서 기준).
+      const variant = writingLanguage === "ko" ? variants.find(item => item.id === variantId) : undefined;
+      const prepared = await localized.prepare(variant ? tailoredRecord(record, variant) : record, writingLanguage);
       if (!prepared) {
         setConversionFailed(true);
         const [ko, en] = targetNames[writingLanguage === "ko" ? "ja" : writingLanguage];
@@ -113,7 +120,7 @@ export function ConnectedApplication({record, sites, showReviewLink = false}: {
       return;
     }
     if (consent.action === "open") await openSelected(consent.target);
-    else await fill(consent.target, translatedTarget ? language : "ko");
+    else await fill(consent.target, translatedTarget ? language : "ko", resumeChoice);
   }
   return <section className="connected-application sheet" aria-label={t("채용 사이트 자동 작성", "Application autofill")}>
     <h2>{t("채용 사이트 자동 작성", "Application autofill")}</h2>
@@ -135,6 +142,7 @@ export function ConnectedApplication({record, sites, showReviewLink = false}: {
       <button type="button" className="action-solid" disabled={busy || !selected || !hasResume} onClick={()=>{
         if (!selected) return;
         setLanguage(languageOf(selected));
+        setResumeChoice(matchVariant(variants, selected.title));
         setConsent({action:"fill",target:selected});
       }}>
         {busy ? (localized.conversions.ja.busy || localized.conversions.en.busy ? t("변환 중…", "Translating…") : t("작성 중…", "Filling…")) : t("빈칸 자동 작성", "Autofill empty fields")}
@@ -159,6 +167,8 @@ export function ConnectedApplication({record, sites, showReviewLink = false}: {
         pending:aiPending(record, localized.versions[translatedTarget], translatedTarget),
         ready:summarize(record, localized.versions[translatedTarget], translatedTarget).current,
         byTitle:translatedTarget === "en" && siteOf(consent.target)?.language !== "en" && englishTitle(consent.target.title)} : undefined}
+      resume={variants.length ? {value:resumeChoice, onChange:setResumeChoice,
+        options:[{value:"", label:""}, ...variants.map(variant => ({value:variant.id, label:[variant.company, variant.role].filter(Boolean).join(" · ")}))]} : undefined}
       onConfirm={runApproved} onDismiss={()=>setConsent(null)}/> :
       <ConfirmationDialog title={t("지원서 탭으로 이동할까요?", "Switch to the application tab?")}
         description={t("‘"+destinationLabel(consent.target)+"’ 탭을 화면 앞으로 가져옵니다.", "Bring the tab for “"+destinationLabel(consent.target)+"” to the front.")}

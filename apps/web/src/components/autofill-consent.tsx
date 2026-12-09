@@ -17,11 +17,16 @@ export function destinationLabel(target: ConnectedTarget) {
  */
 export type LanguageChoice = {target: "ja" | "en"; value: Language; onChange: (value: Language) => void; pending: number; ready: number; byTitle?: boolean};
 
-export function AutofillConsent({destination, showResultTab = false, language, onConfirm, onDismiss}: {
-  destination:string; showResultTab?:boolean; language?:LanguageChoice; onConfirm:()=>void | Promise<void>; onDismiss:()=>void;
+/** 한국어로 쓸 때 고르는 이력서: 기본 이력서("") 또는 공고별 이력서(id). */
+export type ResumeChoice = {options: {value: string; label: string}[]; value: string; onChange: (value: string) => void};
+
+export function AutofillConsent({destination, showResultTab = false, language, resume, onConfirm, onDismiss}: {
+  destination:string; showResultTab?:boolean; language?:LanguageChoice; resume?:ResumeChoice; onConfirm:()=>void | Promise<void>; onDismiss:()=>void;
 }) {
   const t = useCopy();
   const name = useId();
+  const resumeName = useId();
+  const korean = !language || language.value === "ko";
   const converting = Boolean(language && language.value === language.target && language.pending > 0);
   const ja = language?.target === "ja";
   const versionKo = ja ? "일본어판" : "영문판", versionEn = ja ? "Japanese version" : "English version";
@@ -47,6 +52,14 @@ export function AutofillConsent({destination, showResultTab = false, language, o
       <label><input type="radio" name={name} checked={language.value === "ko"} onChange={() => language.onChange("ko")}/>
         <span><strong>{t("한국어 원본으로 작성", "Use the Korean original")}</strong>
           <small>{t("저장한 한국어 이력서를 그대로 입력해요.", "Fills in your Korean résumé as written.")}</small></span></label>
+    </fieldset>}
+    {resume && korean && resume.options.length > 1 && <fieldset className="language-choice resume-choice">
+      <legend>{t("어떤 이력서로 채울까요?", "Which résumé should we use?")}</legend>
+      {resume.options.map(option => <label key={option.value}>
+        <input type="radio" name={resumeName} checked={resume.value === option.value} onChange={() => resume.onChange(option.value)}/>
+        <span><strong>{option.value ? t("공고별 이력서 · ", "Tailored · ") + option.label : t("기본 이력서", "Main résumé")}</strong>
+          <small>{option.value ? t("이 공고용으로 고른 경력·순서·문구로 채워요. 기본 이력서는 바뀌지 않아요.", "Uses the entries, order and wording you chose for this posting. Your main résumé stays the same.")
+            : t("내 이력서에 쓴 그대로 채워요.", "Fills in your résumé as written.")}</small></span></label>)}
     </fieldset>}
   </ConfirmationDialog>;
 }
