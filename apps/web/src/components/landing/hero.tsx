@@ -2,12 +2,12 @@
 
 import { Pause, Pencil, Play } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useDisplayPreference } from "@/components/display-preferences";
 import { sites } from "@/lib/job-sites";
 import { FeatureVideo } from "./feature-video";
-import { HeroField } from "./hero-field";
+import { SiteOrbit } from "./site-orbit";
 
 const GENERIC = "지원";
 const WORDS = [GENERIC, ...sites.map((site) => site.name)];
@@ -27,14 +27,17 @@ function useStill() {
 }
 
 /**
- * 첫 화면. 가운데 큰 제목의 '지원' 자리에 채용 사이트 이름이 차례로 바뀌어 들어가고,
- * 아래 사이트 띠에서 사이트를 누르면 그 이름으로 멈춘다. 바탕 점 격자는 마우스를 따라 빛난다.
+ * 첫 화면(화면 높이만큼). 바탕에서 채용 사이트 타일이 제목 둘레를 회전목마처럼 돈다(three.js, SiteOrbit).
+ * 가운데 큰 제목의 '지원' 자리에 사이트 이름이 차례로 들어가고, 타일이나 사이트 목록에서 고르면 그 이름으로 멈춘다.
+ * WebGL을 쓸 수 없으면 흐르는 사이트 띠(2D)로 바꾼다. 작성 영상은 첫 화면 바로 아래에 둔다.
  */
 export function LandingHero() {
   const still = useStill();
   const [word, setWord] = useState({ index: 0, previous: -1 });
   const [picked, setPicked] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
+  const [mode, setMode] = useState<"orbit" | "strip">("orbit");
+  const copy = useRef<HTMLDivElement>(null);
   const rotating = !still && !paused && picked === null;
 
   useEffect(() => {
@@ -47,28 +50,43 @@ export function LandingHero() {
 
   function pick(id: string) {
     if (picked === id) { setPicked(null); return; }
-    const index = WORDS.indexOf(sites.find((site) => site.id === id)?.name ?? GENERIC);
+    const index = WORDS.indexOf(sites.find(site => site.id === id)?.name ?? GENERIC);
     setPicked(id);
-    setWord((current) => current.index === index ? current : { index, previous: current.index });
+    setWord(current => current.index === index ? current : { index, previous: current.index });
   }
+  const fallBack = useCallback(() => setMode("strip"), []);
+  const togglePause = () => setPaused(value => !value);
 
   return (
-    <section className="landing-hero" aria-labelledby="hero-title">
-      <HeroField still={still} />
-      <div className="hero-center wrap">
-        <p className="product-label"><span className="label-rule" aria-hidden="true" /> 이력서 · 자기소개서 작성 도구</p>
-        <h1 id="hero-title">
-          <span className="sr-only">한 번 쓴 내 이력, 지원 양식에 맞게.</span>
-          <span aria-hidden="true">한 번 쓴 내 이력,<br /><Swap word={word} /> 양식에 맞게.</span>
-        </h1>
-        <p className="hero-intro">이력서는 Intro에 한 번 작성하세요. 로그인한 채용 지원서를 연결하면 버튼 한 번으로 내 경험과 지원 동기를 각 문항에 채워요.</p>
-        <div className="hero-actions">
-          <Link href="/dashboard" className="primary-action"><Pencil size={17} aria-hidden="true" />내 이력서 작성하기</Link>
-          <Link href="/guide" className="secondary-action">사용 방법 보기</Link>
+    <>
+      <section className="landing-hero" aria-labelledby="hero-title" data-mode={mode}>
+        {mode === "orbit" && <SiteOrbit picked={picked} paused={paused} still={still} onPick={pick} onUnavailable={fallBack} safeArea={copy} />}
+        <div className="hero-center wrap" ref={copy}>
+          <p className="product-label"><span className="label-rule" aria-hidden="true" /> 이력서 · 자기소개서 작성 도구</p>
+          <h1 id="hero-title">
+            <span className="sr-only">한 번 쓴 내 이력, 지원 양식에 맞게.</span>
+            <span aria-hidden="true">한 번 쓴 내 이력,<br /><Swap word={word} /> 양식에 맞게.</span>
+          </h1>
+          <p className="hero-intro">이력서는 Intro에 한 번 작성하세요. 로그인한 채용 지원서를 연결하면 버튼 한 번으로 내 경험과 지원 동기를 각 문항에 채워요.</p>
+          <div className="hero-actions">
+            <Link href="/dashboard" className="primary-action"><Pencil size={17} aria-hidden="true" />내 이력서 작성하기</Link>
+            <Link href="/guide" className="secondary-action">사용 방법 보기</Link>
+          </div>
+          <p className="hero-note">회원가입 없이 바로 써 볼 수 있어요</p>
+          {mode === "strip" && <SiteStrip picked={picked} onPick={pick} paused={paused} still={still} onPause={togglePause} />}
         </div>
-        <p className="hero-note">회원가입 없이 바로 써 볼 수 있어요</p>
-        <SiteStrip picked={picked} onPick={pick} paused={paused} still={still} onPause={() => setPaused((value) => !value)} />
-      </div>
+        {mode === "orbit" && (
+          <>
+            {/* 3D 장면은 화면 읽기에서 숨기므로, 같은 일을 하는 사이트 버튼을 둔다(키보드로 들어오면 보인다) */}
+            <SiteButtons picked={picked} onPick={pick} />
+            {!still && (
+              <button type="button" className="hero-motion hero-motion-corner" onClick={togglePause} aria-label={paused ? "움직임 다시 켜기" : "움직임 멈추기"}>
+                {paused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
+              </button>
+            )}
+          </>
+        )}
+      </section>
       <div className="hero-video wrap">
         <TiltFrame still={still}>
           <FeatureVideo id="how" className="workflow-video" priority src="/media/resume-workflow.mp4" poster="/media/resume-workflow.webp" width={960} height={640}
@@ -76,7 +94,24 @@ export function LandingHero() {
             description="영상 내용: 원본에 적어 둔 인턴 경험이 경력형 양식에서는 담당 업무와 주요 성과 두 칸에 나뉘어 들어가고, 문항형 양식에서는 한 문항의 답으로 합쳐지는 과정을 보여 줍니다." />
         </TiltFrame>
       </div>
-    </section>
+    </>
+  );
+}
+
+const STRIP_TITLE = "이 채용 사이트의 지원 양식에 맞춰 채워요";
+
+/** 3D 장면과 같은 일을 하는 사이트 버튼(평소에는 숨기고, 키보드로 들어오면 첫 화면 아래에 보인다). */
+function SiteButtons({ picked, onPick }: { picked: string | null; onPick: (id: string) => void }) {
+  return (
+    <div className="hero-sites-a11y" role="group" aria-label={STRIP_TITLE}>
+      <ul>
+        {sites.map(site => (
+          <li key={site.id}>
+            <button type="button" aria-pressed={picked === site.id} onClick={() => onPick(site.id)}>{site.name}</button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -105,7 +140,7 @@ function Swap({ word }: { word: { index: number; previous: number } }) {
   );
 }
 
-/** 지원 양식을 맞춰 주는 채용 사이트 띠. 흘러가다가 마우스를 올리거나 키보드로 들어오면 멈춘다. */
+/** WebGL을 못 쓸 때의 2D 사이트 띠. 흘러가다가 마우스를 올리거나 키보드로 들어오면 멈춘다. */
 function SiteStrip({ picked, onPick, paused, still, onPause }: { picked: string | null; onPick: (id: string) => void; paused: boolean; still: boolean; onPause: () => void }) {
   const list = (copy: boolean) => (
     <ul aria-hidden={copy || undefined}>
@@ -120,7 +155,7 @@ function SiteStrip({ picked, onPick, paused, still, onPause }: { picked: string 
   );
   return (
     <div className="hero-sites" data-paused={paused || undefined}>
-      <p id="hero-sites-title">이 채용 사이트의 지원 양식에 맞춰 채워요</p>
+      <p id="hero-sites-title">{STRIP_TITLE}</p>
       <div className="hero-sites-row">
         <div className="hero-marquee" role="group" aria-labelledby="hero-sites-title">
           {list(false)}

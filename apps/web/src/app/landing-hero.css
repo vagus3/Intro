@@ -1,19 +1,25 @@
 /*
- * 첫 화면: 가운데 모인 큰 제목, 마우스를 따라 빛나는 점 격자, 흘러가는 채용 사이트 띠, 아래에서 일어서는 작성 영상.
+ * 첫 화면(화면 높이만큼): 바탕에서 채용 사이트 타일이 제목 둘레를 회전목마처럼 돌고(three.js),
+ * 가운데 큰 제목·버튼이 그 위에 있다. 작성 영상은 바로 아래에서 일어선다.
  * 색은 모두 테마 변수라 시스템 설정의 배경색(화이트·쿨 그레이)을 따른다.
  */
 .landing-hero {
   position: relative; isolation: isolate; overflow: hidden;
-  padding-block: clamp(3.25rem, 7.5vw, 6.25rem) clamp(2.5rem, 5vw, 4.5rem);
+  display: grid; place-items: center; min-height: calc(100svh - 4.5rem);
+  padding-block: clamp(3rem, 8vh, 6rem);
   background: radial-gradient(ellipse 72% 58% at 50% 0%, var(--color-accent-wash), transparent 72%);
 }
-.hero-field {
-  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none;
-  --field-dot: var(--color-rule-strong); --field-glow: var(--color-accent);
-  -webkit-mask-image: radial-gradient(ellipse 78% 62% at 50% 32%, #000 30%, transparent 78%);
-  mask-image: radial-gradient(ellipse 78% 62% at 50% 32%, #000 30%, transparent 78%);
+.landing-hero[data-mode="strip"] { min-height: 0; padding-block: clamp(3.25rem, 7.5vw, 6.25rem) clamp(2.5rem, 5vw, 4rem); }
+.hero-orbit { position: absolute; inset: 0; z-index: 0; opacity: 0; transition: opacity .9s ease; }
+.hero-orbit[data-ready] { opacity: 1; }
+.hero-orbit-canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+.hero-center { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
+.hero-center > * { pointer-events: auto; }
+/* 타일이 지나가도 글이 읽히게, 제목 뒤를 바탕색으로 살짝 덮는다 */
+.landing-hero[data-mode="orbit"] .hero-center::before {
+  content: ""; position: absolute; inset: -14% -10%; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-canvas) 82%, transparent), transparent);
 }
-.hero-center { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .hero-center .product-label { justify-content: center; }
 .hero-center h1 { margin-block: 1.1rem 1.3rem; font-size: clamp(2.35rem, 5.1vw, 4.35rem); font-weight: 650; line-height: 1.2; letter-spacing: -.07em; }
 .hero-center .hero-intro { max-width: 34em; }
@@ -58,8 +64,21 @@
 .hero-motion:hover { color: var(--blue); border-color: var(--color-rule-strong); }
 @keyframes hero-marquee { to { transform: translateX(-100%); } }
 
+/* 3D 장면과 같은 일을 하는 사이트 버튼: 평소엔 숨기고 키보드로 들어오면 첫 화면 아래에 보인다 */
+.hero-sites-a11y { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hero-sites-a11y:focus-within {
+  z-index: 3; left: 50%; bottom: 1.25rem; width: min(calc(100% - 2rem), 60rem); height: auto; overflow: visible; clip-path: none; white-space: normal;
+  transform: translateX(-50%); padding: .7rem; border: 1px solid var(--line); border-radius: 1rem;
+  background: color-mix(in srgb, var(--color-sheet) 92%, transparent); box-shadow: 0 18px 40px -28px #17243a66;
+}
+.hero-sites-a11y ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
+.hero-sites-a11y button { min-height: 2.5rem; padding: .4rem .9rem; border: 1px solid var(--line); border-radius: 999px; background: var(--color-sheet); color: var(--muted); font-size: .9rem; font-weight: 600; }
+.hero-sites-a11y button[aria-pressed="true"] { color: var(--blue); border-color: var(--blue); background: var(--color-accent-wash); }
+.hero-motion-corner { position: absolute; z-index: 2; right: clamp(1rem, 3vw, 2rem); bottom: clamp(1rem, 3vw, 2rem); }
+
 /* 작성 영상: 아래에서 비스듬히 누워 있다가 스크롤하면 바로 선다 */
-.hero-video { margin-top: clamp(2.5rem, 5vw, 3.75rem); }
+.hero-video { margin-top: clamp(1rem, 3vw, 2rem); }
+.landing-hero[data-mode="strip"] + .hero-video { margin-top: 0; }
 .hero-tilt { perspective: 1800px; }
 .hero-tilt > * {
   width: min(100%, 62rem); margin-inline: auto; transform-origin: 50% 0;
@@ -71,7 +90,7 @@
 .hero-tilt figcaption { text-align: center; }
 
 @media (max-width: 45rem) {
-  .landing-hero { padding-block: 2.5rem 2rem; }
+  .landing-hero { padding-block: 2.5rem 2rem; min-height: calc(100svh - 3.75rem); }
   .hero-center h1 { font-size: clamp(2.2rem, 9.4vw, 3.2rem); margin-block: .8rem 1rem; }
   /* 좁은 화면에서는 바뀌는 단어가 한 줄을 차지한다 */
   .hero-swap { display: block; margin-inline: auto; text-align: center; }
