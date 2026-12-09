@@ -63,6 +63,8 @@ EXPECTED_OPERATION_IDS = [
     "setAutoRenew",
     "getRefundQuote",
     "refund",
+    "listSiteForms",
+    "getSiteForm",
 ]
 
 EXPECTED_TAGS = [
@@ -75,6 +77,7 @@ EXPECTED_TAGS = [
     "푸시 알림",
     "고객센터",
     "구독·결제",
+    "사이트 양식 기준",
 ]
 
 AI_PATHS = {

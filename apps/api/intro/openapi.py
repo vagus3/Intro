@@ -39,6 +39,7 @@ TAG_AI = "AI"
 TAG_PUSH = "푸시 알림"
 TAG_SUPPORT = "고객센터"
 TAG_BILLING = "구독·결제"
+TAG_FORMS = "사이트 양식 기준"
 
 API_TAGS = [
     {"name": TAG_ACCOUNT, "description": "로그인한 계정 정보, AI 학습 동의, 내 데이터 내보내기와 탈퇴."},
@@ -79,6 +80,13 @@ API_TAGS = [
             "요금제(Free·Lite·Frontier), 토스페이먼츠 결제·자동 갱신, 휴대폰 본인확인, 환불, "
             "내 등급과 AI 사용량. "
             "오류 본문에는 `detail`과 함께 `code`가 있습니다. 설계: docs/design/billing.md."
+        ),
+    },
+    {
+        "name": TAG_FORMS,
+        "description": (
+            "채용 사이트마다 지원 방식·이름 칸·지원서 항목·분량 세는 기본값. "
+            "AI 초안에도 같은 기준을 넣습니다. 설계: docs/design/site-forms.md."
         ),
     },
 ]
@@ -424,6 +432,13 @@ GENERATE_DESCRIPTION = """답변 하나의 초안을 AI로 만들고, 결과를 
 class AiDraftPosting(BaseModel):
     company: str = Field(default="", max_length=draft.COMPANY_CHARS, description="회사명.")
     role: str = Field(default="", max_length=draft.ROLE_CHARS, description="직무.")
+    site: str | None = Field(
+        default=None,
+        description=(
+            "채용 사이트 id(wanted·saramin·greenhouse 등, `GET /forms/sites`). "
+            "보내면 그 사이트의 양식 기준을 프롬프트에 함께 넣습니다. 모르는 값은 무시합니다."
+        ),
+    )
 
 
 class AiDraftQuestion(BaseModel):
