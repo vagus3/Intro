@@ -175,7 +175,10 @@ pub fn count(text: &str, rule: &CountRule) -> Counts {
     let chars_with_spaces = unit_len(t, rule.unit) + extra_per_newline;
     let without: String = t.chars().filter(|&c| !is_whitespace(c)).collect();
     let chars_without_spaces = unit_len(&without, rule.unit);
-    let words = t.split(is_whitespace).filter(|part| !part.is_empty()).count();
+    let words = t
+        .split(is_whitespace)
+        .filter(|part| !part.is_empty())
+        .count();
 
     let (bytes, unencodable) = match rule.encoding {
         ByteEncoding::Utf8 => (t.len(), 0),
