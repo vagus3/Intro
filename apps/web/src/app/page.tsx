@@ -169,7 +169,7 @@ export default function LandingPage() {
       <footer className="landing-footer wrap">
         <div><Link href="/" aria-label="intro 첫 화면"><Wordmark size={20} /></Link><p>이력서 · 자기소개서 작성 도구</p></div>
         <nav aria-label="푸터 메뉴">
-          <Link href="/guide">사용 가이드</Link><a href="#rules">글자수 체험</a><Link href="/help">고객센터</Link>
+          <Link href="/guide">사용 가이드</Link><a href="#rules">글자수 체험</a><Link href="/pricing">요금제</Link><Link href="/help">고객센터</Link>
           <Link href="/settings/system"><Settings size={15} aria-hidden="true" />시스템 설정</Link>
         </nav>
         <address><small>서비스 문의 및 지원 양식 제안</small><a href={"mailto:" + SUPPORT_EMAIL}><Mail size={16} aria-hidden="true" />{SUPPORT_EMAIL}</a></address>

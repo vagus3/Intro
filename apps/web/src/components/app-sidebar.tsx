@@ -1,13 +1,15 @@
 "use client";
 
 import clsx from "clsx";
-import { BookOpen, LifeBuoy, LogIn, NotebookPen, Lock, Menu, Settings, ShieldCheck, UserRound, X } from "lucide-react";
+import { BookOpen, Gauge, LifeBuoy, LogIn, NotebookPen, Lock, Menu, Settings, ShieldCheck, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { useCopy } from "./display-preferences";
 import { useSession } from "./auth/use-session";
+import { PlanBadge } from "./billing/billing-settings";
+import { usePlan } from "./billing/plan-cards";
 import { Wordmark } from "@/components/wordmark";
 import { applicationLinks } from "@/lib/workspace-navigation";
 
@@ -16,6 +18,7 @@ const NAV = [
   ...applicationLinks,
   { href: "/guide", label: "사용 가이드", en:"User guide", icon: BookOpen },
   { href: "/help", label: "고객센터", en: "Help center", icon: LifeBuoy },
+  { href: "/settings/billing", label: "구독·사용량", en:"Plan & usage", icon: Gauge },
   { href: "/settings/system", label: "시스템 설정", en:"System settings", icon: Settings },
   { href: "/settings/security", label: "보안 센터", en:"Security", icon: ShieldCheck },
 ];
@@ -71,14 +74,16 @@ function SealNote() {
 /** 로그인 상태: 로그인했으면 계정 관리, 아니면 로그인·회원가입으로 안내한다. */
 function AccountLink({ onNavigate }: { onNavigate?: () => void }) {
   const t = useCopy();
-  const session = useSession();
+  const { session, me } = usePlan();
   const pathname = usePathname();
   if (session.status === "loading") return <div className="account-link account-link-loading" aria-hidden="true" />;
   if (session.status === "authenticated") {
+    // 등급을 아직 못 읽었거나 구독이 없으면 Free로 표시한다.
     return (
       <Link href="/settings/account" onClick={onNavigate} className="account-link" aria-current={pathname === "/settings/account" ? "page" : undefined}>
         <UserRound size={18} aria-hidden="true" />
-        <span><strong>{t("계정","Account")}</strong><small>{session.user.email}</small></span>
+        <span><span className="account-title"><strong>{t("계정","Account")}</strong><PlanBadge plan={me?.plan ?? "free"} trial={me?.trial} /></span>
+          <small>{session.user.email}</small></span>
       </Link>
     );
   }

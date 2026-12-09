@@ -17,6 +17,7 @@ export function LandingHeader() {
         {applicationLinks.map(({ href, label, en }) => (
           <Link key={href} href={href}>{t(label, en)}</Link>
         ))}
+        <Link href="/pricing">{t("요금제", "Pricing")}</Link>
       </nav>
       {/* 로그인 전에는 "로그인 · 회원가입" 하나만, 로그인한 뒤에는 계정과 "내 이력서"를 보여 준다. */}
       <div className="landing-account">
