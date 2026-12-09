@@ -2,78 +2,41 @@ import type { PlanId } from "@/lib/billing";
 
 type Copy = [ko: string, en: string];
 
-/** 요금제 카드에 적는 내용. 숫자는 plans.json과 맞춘다(Free 하루 5회, Lite·Frontier 시간당 60·하루 300, Frontier 월 100). */
-export const PLAN_COPY: Record<PlanId, { tagline: Copy; features: Copy[]; fine?: Copy }> = {
+/**
+ * 요금제 카드 문구. 숫자는 plans.json과 맞춘다(Free 하루 5회, Lite·Frontier 시간당 60·하루 300, Frontier 월 100).
+ * 별표(*)는 카드 아래 '사용량 제한' 안내와 이어진다.
+ */
+export const PLAN_COPY: Record<PlanId, { tagline: Copy; heading: Copy; features: Copy[] }> = {
   free: {
-    tagline: ["이력서를 한 번 쓰고 지원서마다 채우는 기본 도구", "The core tools to write once and fill every form"],
+    tagline: ["이력서 작성과 지원서 자동 작성", "Write once, fill every form"],
+    heading: ["기본으로 쓸 수 있는 기능:", "What's included:"],
     features: [
-      ["이력서·경험 보관함·지원서 작성 무제한", "Unlimited résumé, library and applications"],
-      ["글자수·바이트 계산과 지원서 자동 채우기", "Character and byte counts, form autofill"],
-      ["AI 하루 5회(초안·피드백·번역·추천 합산)", "AI 5 times a day (drafts, feedback, translation, picks)"],
-      ["기본 AI 모델", "Standard AI model"],
-      ["계정에 암호화 저장, 여러 기기에서 이어 쓰기", "Encrypted account storage across devices"],
+      ["이력서·경험 보관함·지원서 작성", "Résumé, experience library and applications"],
+      ["글자수·바이트 계산과 지원서 자동 작성", "Character counts and form autofill"],
+      ["AI 하루 5회*", "AI 5 times a day*"],
+      ["계정에 암호화 저장", "Encrypted account storage"],
     ],
   },
   lite: {
-    tagline: ["지원 시즌에 AI를 마음껏 쓰는 요금제", "For application season, with plenty of AI"],
+    tagline: ["지원 시즌에 넉넉한 AI", "Plenty of AI for application season"],
+    heading: ["Free의 모든 기능과 더불어:", "Everything in Free, plus:"],
     features: [
-      ["Free의 모든 기능", "Everything in Free"],
-      ["AI 시간당 60회, 하루 300회", "AI up to 60 an hour, 300 a day"],
-      ["고급 AI 모델로 초안·피드백·번역·추천", "Advanced AI model for drafts, feedback, translation and picks"],
-      ["일본어·영문 이력서 변환도 같은 한도로", "Japanese and English résumé translation within the same limits"],
+      ["AI 시간당 60회·하루 300회*", "AI up to 60 an hour, 300 a day*"],
+      ["고급 AI 모델로 초안·피드백·번역·추천", "Advanced AI for drafts, feedback, translation and picks"],
+      ["일본어·영문 이력서 AI 변환", "AI translation of your résumé into Japanese and English"],
       ["결제 후 7일 안, 유료 AI를 쓰지 않았으면 전액 환불", "Full refund within 7 days if you haven't used paid AI"],
     ],
   },
   frontier: {
-    tagline: ["중요한 지원서를 최상위 모델로 다듬는 요금제", "Polish the applications that matter with the top model"],
+    tagline: ["중요한 지원서를 최상위 모델로", "The top model for the applications that matter"],
+    heading: ["Lite의 모든 기능과 더불어:", "Everything in Lite, plus:"],
     features: [
-      ["Lite의 모든 기능", "Everything in Lite"],
-      ["최상위 AI 모델로 초안·피드백 월 100회", "Top-tier AI model for drafts and feedback, 100 a month"],
+      ["최상위 AI 모델로 초안·피드백 월 100회*", "Top-tier AI for drafts and feedback, 100 a month*"],
       ["100회를 넘으면 고급 모델로 이어서 작성", "Keeps going on the advanced model after 100"],
-      ["7일 무료 체험: 최상위 작업 10회, 카드 등록 없음", "7-day free trial: 10 top-tier tasks, no card needed"],
+      ["카드 등록 없는 7일 무료 체험", "7-day free trial, no card needed"],
     ],
-    fine: ["체험이 끝나도 자동으로 결제되지 않아요.", "The trial never turns into a charge on its own."],
   },
 };
-
-export const COMPARISON: { label: Copy; values: Record<PlanId, Copy> }[] = [
-  {
-    label: ["AI 사용 횟수", "AI requests"],
-    values: {
-      free: ["하루 5회", "5 a day"],
-      lite: ["시간당 60회 · 하루 300회", "60 an hour · 300 a day"],
-      frontier: ["시간당 60회 · 하루 300회", "60 an hour · 300 a day"],
-    },
-  },
-  {
-    label: ["AI 모델", "AI model"],
-    values: {
-      free: ["기본", "Standard"],
-      lite: ["고급", "Advanced"],
-      frontier: ["최상위(초안·피드백 월 100회) + 고급", "Top tier (100 drafts/feedback a month) + advanced"],
-    },
-  },
-  {
-    label: ["이력서·보관함·지원서", "Résumé, library, applications"],
-    values: { free: ["무제한", "Unlimited"], lite: ["무제한", "Unlimited"], frontier: ["무제한", "Unlimited"] },
-  },
-  {
-    label: ["지원서 자동 채우기", "Form autofill"],
-    values: { free: ["포함", "Included"], lite: ["포함", "Included"], frontier: ["포함", "Included"] },
-  },
-  {
-    label: ["무료 체험", "Free trial"],
-    values: { free: ["—", "—"], lite: ["—", "—"], frontier: ["7일 · 최상위 10회", "7 days · 10 top-tier tasks"] },
-  },
-  {
-    label: ["환불", "Refunds"],
-    values: {
-      free: ["—", "—"],
-      lite: ["7일 안 유료 AI 미사용 시 전액", "Full within 7 days if paid AI unused"],
-      frontier: ["7일 안 유료 AI 미사용 시 전액", "Full within 7 days if paid AI unused"],
-    },
-  },
-];
 
 export const PRICING_FAQ: { q: Copy; a: Copy }[] = [
   {
@@ -103,9 +66,5 @@ export const PRICING_FAQ: { q: Copy; a: Copy }[] = [
       "처음 결제하거나 체험을 시작할 때 한 번만 해요. 한 사람이 체험을 여러 번 받지 않게 하고, 만 19세 미만 결제를 막기 위해서예요. 이름과 번호는 저장하지 않고 확인 시각·출생 연도와 식별값의 해시만 보관해요.",
       "Only once, before your first payment or trial. It keeps trials to one per person and blocks payments by anyone under 19. We don't store your name or number—only when you verified, your birth year and a hash of the identifier.",
     ],
-  },
-  {
-    q: ["가격에 부가세가 포함돼 있나요?", "Do prices include VAT?"],
-    a: ["네. 표시한 가격은 부가세를 포함한 금액이에요.", "Yes. All prices include Korean VAT."],
   },
 ];

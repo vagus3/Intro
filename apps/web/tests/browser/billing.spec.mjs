@@ -48,29 +48,52 @@ async function mock(page, {session = signedIn, config = enabled, me = freeMe} = 
   return state;
 }
 
-test("요금제: 화면 폭을 채우는 카드 3장, 기간 전환, 결제를 켜기 전에는 '결제 준비 중'", async ({page}) => {
+test("요금제: 가운데 모인 카드 3장(아이콘·가격·버튼·목록), 기간 전환, 결제를 켜기 전에는 '결제 준비 중'", async ({page}) => {
   await mock(page, {session:signedOut, config:null});
   await page.goto("/pricing");
   const cards = page.locator(".plan-card");
   await expect(cards).toHaveCount(3);
   await expect(cards.nth(0)).toContainText("Free");
-  await expect(cards.nth(1)).toContainText("9,900원");
-  await expect(cards.nth(2)).toContainText("19,900원");
+  await expect(cards.nth(1)).toContainText("9,900원 / 월");
+  await expect(cards.nth(1)).toContainText("Free의 모든 기능과 더불어:");
+  await expect(cards.nth(2)).toContainText("19,900원 / 월");
+  await expect(cards.nth(2)).toContainText("Lite의 모든 기능과 더불어:");
   await expect(page.getByRole("status")).toContainText("결제를 준비하고 있어요");
   await expect(cards.nth(1).getByRole("button", {name:"결제 준비 중"})).toBeDisabled();
   await page.getByRole("radio", {name:/3개월/}).click();
-  await expect(cards.nth(1)).toContainText("24,900원");
-  await expect(cards.nth(1)).toContainText("월 8,300원꼴");
-  const box = await page.locator(".pricing-grid").boundingBox();
-  expect(box.width).toBeGreaterThan(page.viewportSize().width * 0.9);
+  await expect(cards.nth(1)).toContainText("8,300원 / 월");
+  await expect(cards.nth(1)).toContainText("3개월 청구 금액: 24,900원");
+  // 한 줄에 나란히, 가운데 정렬, 구분선(머리 아래) 높이가 같다
+  const boxes = await Promise.all([0, 1, 2].map(i => cards.nth(i).boundingBox()));
+  expect(new Set(boxes.map(box => Math.round(box.y))).size).toBe(1);
+  expect(boxes.every(box => box.width <= 370)).toBe(true);
+  const left = boxes[0].x, right = page.viewportSize().width - (boxes[2].x + boxes[2].width);
+  expect(Math.abs(left - right)).toBeLessThan(4);
+  const heads = await Promise.all([0, 1, 2].map(i => cards.nth(i).locator(".plan-head").boundingBox()));
+  expect(new Set(heads.map(box => Math.round(box.height))).size).toBe(1);
 });
 
-test("요금제: 결제를 켜면 결제·체험 링크, 로그인한 회원의 등급은 Free로 표시", async ({page}) => {
+test("요금제: 색은 시스템 설정의 배경색을 따른다(쿨 그레이)", async ({page}) => {
+  await mock(page, {session:signedOut, config:null});
+  await page.addInitScript(() => localStorage.setItem("intro.display.coolBackground", "1"));
+  await page.goto("/pricing");
+  await expect(page.locator(".pricing")).toHaveCSS("background-color", "rgb(237, 241, 247)");
+  await expect(page.locator(".plan-card").first()).toHaveCSS("background-color", "rgb(255, 255, 255)");
+});
+
+test("요금제: 결제를 켜면 결제·체험 링크, 로그인한 회원의 Free 카드는 '현재 플랜'", async ({page}) => {
   await mock(page);
   await page.goto("/pricing");
-  await expect(page.getByRole("link", {name:"Lite 시작하기"})).toHaveAttribute("href", "/checkout?plan=lite&period=month");
+  await expect(page.getByRole("link", {name:"Lite 플랜 시작하기"})).toHaveAttribute("href", "/checkout?plan=lite&period=month");
   await expect(page.getByRole("link", {name:"카드 없이 7일 체험하기"})).toHaveAttribute("href", "/checkout?plan=frontier&mode=trial");
-  await expect(page.locator(".plan-card").first()).toContainText("지금 쓰는 중");
+  await expect(page.locator(".plan-card").first().getByRole("button", {name:"현재 플랜"})).toBeDisabled();
+});
+
+test("요금제: 이용 중인 등급 카드는 '플랜 유지하기'", async ({page}) => {
+  await mock(page, {me:liteMe});
+  await page.goto("/pricing");
+  await expect(page.getByRole("link", {name:"Lite 플랜 유지하기"})).toHaveAttribute("href", "/settings/billing");
+  await expect(page.getByRole("link", {name:"Frontier 플랜 시작하기"})).toBeVisible();
 });
 
 test("결제: 본인확인 → 동의 → 테스트 결제창(카카오페이) → 승인 → 구독·사용량", async ({page}) => {

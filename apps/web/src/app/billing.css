@@ -1,78 +1,47 @@
 /* 요금제·결제·구독 화면(docs/design/billing.md §9) */
 
-/* --- 요금제 /pricing ----------------------------------------------------- */
-.pricing-hero { width: min(76rem, calc(100% - clamp(2.25rem, 8vw, 8rem))); margin-inline: auto; padding-block: clamp(1.75rem, 4vw, 3.25rem) clamp(1.25rem, 2.6vw, 2rem); border-top: 1px solid var(--color-rule); text-align: center; }
-.pricing-hero .product-label { justify-content: center; }
-.pricing-hero h1 { margin-block: .85rem .7rem; font-size: clamp(2rem, 3.6vw, 3.25rem); font-weight: 650; line-height: 1.2; letter-spacing: -.06em; }
-.pricing-hero > p:last-child { max-width: 40rem; margin-inline: auto; color: var(--color-ink-soft); line-height: 1.75; }
-
-.pricing-board { width: calc(100% - clamp(1.5rem, 4vw, 4rem)); max-width: 104rem; margin-inline: auto; }
-.pricing-controls { display: flex; flex-direction: column; align-items: center; gap: .75rem; margin-bottom: clamp(1rem, 2vw, 1.5rem); }
-.period-switch { display: inline-flex; padding: .25rem; background: var(--color-desk); border: 1px solid var(--color-rule); border-radius: 999px; }
-.period-switch button { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem; padding: .35rem 1.1rem; border-radius: 999px; color: var(--color-ink-soft); font-weight: 600; font-size: .94rem; transition: background-color .16s, color .16s, box-shadow .16s; }
-.period-switch button[aria-checked="true"] { color: var(--color-ink); background: var(--color-sheet); box-shadow: 0 1px 2px rgb(23 36 58 / .12), 0 0 0 1px var(--color-rule); }
-.period-switch em { padding: .05rem .45rem; color: var(--color-grid-ink); background: var(--color-grid-wash); border-radius: 999px; font-size: .78rem; font-style: normal; }
-.pricing-soon { padding: .55rem .95rem; color: var(--color-soon); background: #fff6e6; border: 1px solid #f1d7a8; border-radius: .6rem; font-size: .9rem; }
-
-/* 화면 폭을 채우는 3열 카드. 큰 화면에서는 남은 높이를 채운다. */
-.pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.75rem, 1.3vw, 1.25rem); min-height: clamp(34rem, calc(100dvh - 19rem), 52rem); list-style: none; }
-.plan-card { position: relative; display: flex; flex-direction: column; gap: 1.15rem; min-width: 0; padding: clamp(1.4rem, 2.3vw, 2.4rem); background: var(--color-sheet); border: 1px solid var(--color-rule); border-radius: 1.35rem; }
-.plan-card[data-plan="lite"] { border-color: #b7c4f0; box-shadow: 0 0 0 1px #b7c4f0 inset; }
-.plan-card[data-plan="frontier"] { color: #eef2ff; background: radial-gradient(120% 80% at 100% 0%, #2f4ab8 0%, transparent 55%), linear-gradient(165deg, #1b2a4a 0%, #121c33 100%); border-color: #121c33; }
-.plan-card header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .65rem; }
-.plan-card h2 { margin-right: auto; font-size: clamp(1.35rem, 1.9vw, 1.7rem); font-weight: 700; letter-spacing: -.03em; }
-.plan-tag { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; color: #2943a6; background: var(--color-accent-wash); border-radius: 999px; font-size: .78rem; font-weight: 600; }
-.plan-card[data-plan="frontier"] .plan-tag { color: #f5e7b8; background: rgb(255 255 255 / .1); }
-.plan-tag-current { color: var(--color-grid-ink); background: var(--color-grid-wash); }
-.plan-card[data-plan="frontier"] .plan-tag-current { color: #bfe8cc; }
-.plan-tagline { color: var(--color-ink-soft); font-size: .96rem; line-height: 1.6; }
-.plan-card[data-plan="frontier"] .plan-tagline { color: #c4cde4; }
-.plan-price p { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem; }
-.plan-price strong { font-size: clamp(2.2rem, 3.4vw, 3.1rem); font-weight: 700; line-height: 1.1; letter-spacing: -.05em; }
-.plan-price span { color: var(--color-ink-soft); font-size: .95rem; }
-.plan-price small { display: block; margin-top: .35rem; color: var(--color-ink-faint); font-size: .84rem; }
-.plan-card[data-plan="frontier"] :is(.plan-price span, .plan-price small) { color: #aab5d3; }
-.plan-actions { display: flex; flex-direction: column; gap: .55rem; }
-.plan-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: .65rem 1rem; border-radius: .75rem; font-weight: 650; font-size: .98rem; transition: background-color .16s, filter .16s; }
-.plan-button[data-variant="solid"] { color: white; background: var(--color-accent); }
-.plan-button[data-variant="solid"]:hover { background: #263d9b; }
-.plan-button[data-variant="bright"] { color: #121c33; background: #f5e7b8; }
-.plan-button[data-variant="bright"]:hover { background: #fff1c7; }
-.plan-button[data-variant="quiet"] { color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-rule-strong); }
-.plan-button[data-variant="quiet"]:hover { background: var(--color-desk); }
-.plan-card[data-plan="frontier"] .plan-button[data-variant="quiet"] { color: #eef2ff; background: rgb(255 255 255 / .08); border-color: rgb(255 255 255 / .22); }
-.plan-button:disabled { cursor: not-allowed; opacity: .6; }
-.plan-trial { align-self: center; padding: .3rem .5rem; color: #f5e7b8; font-size: .9rem; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
-.plan-features { display: flex; flex-direction: column; gap: .7rem; padding-top: 1.15rem; border-top: 1px solid var(--color-rule); list-style: none; font-size: .95rem; line-height: 1.55; }
-.plan-card[data-plan="frontier"] .plan-features { border-color: rgb(255 255 255 / .14); }
+/* --- 요금제 /pricing -----------------------------------------------------
+   가운데 모인 카드. 색은 모두 테마 변수(--color-*)를 쓴다 → 시스템 설정의 배경색(화이트·쿨 그레이)을 따른다. */
+.pricing main { padding: clamp(2rem, 5vw, 3.5rem) clamp(1rem, 3vw, 2rem) 3rem; }
+.pricing-title { margin-bottom: 1.5rem; color: var(--color-ink); font-size: clamp(1.65rem, 3vw, 2.2rem); font-weight: 600; letter-spacing: -.035em; text-align: center; }
+.pricing-board { display: flex; flex-direction: column; align-items: center; gap: 1rem; width: min(100%, 74rem); margin-inline: auto; }
+.period-switch { display: inline-flex; gap: .25rem; padding: .3rem; background: var(--color-desk); border: 1px solid var(--color-rule); border-radius: .85rem; }
+.period-switch button { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.4rem; padding: .4rem 1rem; color: var(--color-ink-soft); border: 1px solid transparent; border-radius: .6rem; font-size: .93rem; font-weight: 500; transition: background-color .16s, color .16s, border-color .16s; }
+.period-switch button[aria-checked="true"] { color: var(--color-ink); background: var(--color-sheet); border-color: var(--color-rule-strong); box-shadow: 0 1px 2px rgb(23 36 58 / .08); }
+.period-switch em { color: var(--color-grid-ink); font-size: .78rem; font-style: normal; font-weight: 600; }
+.pricing-soon { padding: .5rem .9rem; color: var(--color-soon); background: var(--color-desk); border: 1px solid var(--color-rule); border-radius: .6rem; font-size: .88rem; }
+.pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 23rem)); justify-content: center; gap: 1.25rem; width: 100%; margin-top: .75rem; list-style: none; }
+/* 카드마다 머리(아이콘~버튼)와 목록 두 줄. subgrid로 세 카드의 구분선 높이를 맞춘다. */
+.plan-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; min-width: 0; background: var(--color-sheet); border: 1px solid var(--color-rule); border-radius: 1rem; }
+.plan-head { padding: 1.75rem 1.6rem 1.4rem; border-bottom: 1px solid var(--color-rule); }
+.plan-icon { display: block; margin: -.2rem 0 .9rem -.3rem; color: var(--color-ink); }
+.plan-head h2 { color: var(--color-ink); font-size: 1.5rem; font-weight: 600; letter-spacing: -.02em; }
+.plan-tagline { margin-top: .2rem; color: var(--color-ink-soft); font-size: .9rem; }
+.plan-price { display: flex; align-items: center; gap: .65rem; margin-block: 1.3rem 1.15rem; }
+.plan-price strong { color: var(--color-ink); font-size: 2.15rem; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.03em; line-height: 1; }
+.plan-price span { display: flex; flex-direction: column; gap: .1rem; color: var(--color-ink-soft); font-size: .78rem; line-height: 1.35; }
+.plan-button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 2.75rem; padding: .55rem 1rem; border: 1px solid transparent; border-radius: .65rem; font-size: .95rem; font-weight: 600; transition: background-color .16s, border-color .16s, opacity .16s; }
+.plan-button[data-variant="primary"] { color: var(--color-sheet); background: var(--color-ink); }
+.plan-button[data-variant="primary"]:hover { background: var(--color-accent); }
+.plan-button[data-variant="secondary"] { color: var(--color-ink); background: var(--color-desk); border-color: var(--color-rule); }
+.plan-button[data-variant="secondary"]:hover:not(:disabled) { border-color: var(--color-rule-strong); }
+.plan-button:disabled { cursor: not-allowed; opacity: .65; }
+.plan-note { margin-top: .6rem; color: var(--color-ink-faint); font-size: .78rem; text-align: center; }
+.plan-trial { display: block; margin-top: .35rem; color: var(--color-accent); font-size: .85rem; font-weight: 600; text-align: center; text-decoration: underline; text-underline-offset: .2em; }
+.plan-body { padding: 1.3rem 1.6rem 1.6rem; }
+.plan-body > p { margin-bottom: .75rem; color: var(--color-ink-soft); font-size: .88rem; }
+.plan-features { display: flex; flex-direction: column; gap: .55rem; color: var(--color-ink); font-size: .9rem; line-height: 1.5; list-style: none; }
 .plan-features li { display: flex; gap: .55rem; }
-.plan-features svg { flex-shrink: 0; margin-top: .22rem; color: var(--color-grid-ink); }
-.plan-card[data-plan="frontier"] .plan-features svg { color: #f5e7b8; }
-.plan-fine { margin-top: auto; color: #aab5d3; font-size: .84rem; }
-
-.pricing-assurance { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 2rem; margin-block: clamp(2rem, 4vw, 3.25rem); padding-block: 1.5rem; border-block: 1px solid var(--color-rule); }
-.pricing-assurance div { display: flex; gap: .75rem; }
-.pricing-assurance svg { flex-shrink: 0; margin-top: .15rem; color: var(--color-accent); }
-.pricing-assurance p { color: var(--color-ink-soft); font-size: .92rem; line-height: 1.65; }
-.pricing-assurance strong { display: block; color: var(--color-ink); font-size: .98rem; }
-.pricing-compare h2, .pricing-faq h2 { margin-bottom: 1rem; font-size: clamp(1.35rem, 2vw, 1.7rem); font-weight: 650; letter-spacing: -.03em; }
-.compare-scroll { overflow-x: auto; border: 1px solid var(--color-rule); border-radius: 1rem; }
-.compare-scroll table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: .93rem; }
-.compare-scroll :is(th, td) { padding: .85rem 1.1rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--color-rule); }
-.compare-scroll tr:last-child :is(th, td) { border-bottom: 0; }
-.compare-scroll thead th { color: var(--color-ink); background: var(--color-desk); font-weight: 650; }
-.compare-scroll tbody th { width: 22%; color: var(--color-ink-soft); font-weight: 500; }
-.pricing-faq { margin-block: clamp(2rem, 4vw, 3.25rem); }
+.plan-features svg { flex-shrink: 0; margin-top: .2rem; color: var(--color-ink-soft); }
+.pricing-notes { max-width: 46rem; margin: 2rem auto 0; color: var(--color-ink-faint); font-size: .84rem; line-height: 1.8; text-align: center; }
+.pricing-notes a, .pricing-business a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.pricing-notes a:hover, .pricing-business a:hover { color: var(--color-ink); }
+.pricing-faq { max-width: 46rem; margin: 2.75rem auto 0; }
+.pricing-faq h2 { margin-bottom: .4rem; color: var(--color-ink); font-size: 1.15rem; font-weight: 600; }
 .pricing-faq details { border-bottom: 1px solid var(--color-rule); }
-.pricing-faq summary { padding-block: 1rem; font-weight: 600; }
-.pricing-faq details p { padding-bottom: 1rem; color: var(--color-ink-soft); line-height: 1.75; }
-.pricing-terms { margin-top: 1.25rem; color: var(--color-ink-soft); font-size: .9rem; }
-.pricing-terms a { color: var(--color-accent); text-decoration: underline; text-underline-offset: .2em; }
-
-@media (max-width: 64rem) {
-  .pricing-grid { grid-template-columns: minmax(0, 1fr); min-height: 0; max-width: 34rem; margin-inline: auto; }
-  .pricing-assurance { grid-template-columns: minmax(0, 1fr); }
-}
+.pricing-faq summary { padding-block: .9rem; color: var(--color-ink); font-weight: 500; }
+.pricing-faq details p { padding-bottom: .9rem; color: var(--color-ink-soft); font-size: .92rem; line-height: 1.75; }
+.pricing-business { max-width: 60rem; margin: 2.75rem auto 0; padding-top: 1.5rem; color: var(--color-ink-faint); border-top: 1px solid var(--color-rule); font-size: .76rem; font-style: normal; line-height: 1.9; text-align: center; }
 
 /* --- 결제 /checkout ------------------------------------------------------ */
 .checkout { min-height: 100dvh; background: var(--color-desk); }
