@@ -68,7 +68,8 @@ test("일본 사이트를 나라별로 보여 주고, 일본어를 고르면 변
   expect(requests[0].items.map(item => item.key).sort()).toEqual([
     "entry.career-main.action", "entry.career-main.role", "entry.career-main.title", "profile.body", "profile.school"]);
   expect(JSON.stringify(requests[0].items)).not.toContain("jiwon@example.com");
-  expect(requests[0].name_ja).toBe("キム ジウォン");
+  expect(requests[0].name_target).toBe("キム ジウォン");
+  expect(requests[0].target).toBe("ja");
   const apply = (await operations(page)).find(call => call.op === "apply");
   expect(apply.changes).toEqual([
     {key:"sei", before:"", after:"キム"}, {key:"seikana", before:"", after:"キム"},

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Check, CloudOff, LoaderCircle, TriangleAlert } from "lucide-react";
 import type { DocSnapshot } from "@/lib/doc-sync";
 import { hasEntry, type ResumeRecord } from "@/lib/experiences";
-import { japaneseStore, resumeStore, useJapaneseSnapshot, useResumeSnapshot } from "@/lib/resume-store";
+import { englishStore, japaneseStore, resumeStore, useTranslatedSnapshot, useResumeSnapshot } from "@/lib/resume-store";
 import { hasResumeContent } from "./connected-application";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { useCopy } from "./display-preferences";
@@ -34,20 +34,22 @@ type Confirm = "mine" | "theirs" | "replace" | "discard" | "";
 export function ResumeSyncNotice() {
   const t = useCopy();
   const resume = useResumeSnapshot();
-  const ja = useJapaneseSnapshot();
+  const ja = useTranslatedSnapshot("ja");
+  const en = useTranslatedSnapshot("en");
   const [confirm, setConfirm] = useState<Confirm>("");
   const [uploading, setUploading] = useState(false);
   const [uploadFailed, setUploadFailed] = useState(false);
   if (resume.source === "local") return null;
 
   const record: ResumeRecord = resume.value;
-  const conflicted = resume.sync === "conflict" ? resumeStore : ja.sync === "conflict" ? japaneseStore : null;
-  const conflictSnapshot = resume.sync === "conflict" ? resume : ja;
-  const failed = resume.status === "error" || ja.status === "error";
-  const hasLocalCopy = resume.localCopy !== null || ja.localCopy !== null;
+  const conflicted = resume.sync === "conflict" ? resumeStore : ja.sync === "conflict" ? japaneseStore : en.sync === "conflict" ? englishStore : null;
+  const conflictSnapshot = resume.sync === "conflict" ? resume : ja.sync === "conflict" ? ja : en;
+  const failed = resume.status === "error" || ja.status === "error" || en.status === "error";
+  const hasLocalCopy = resume.localCopy !== null || ja.localCopy !== null || en.localCopy !== null;
   const retryAll = () => {
     resumeStore.retry();
     japaneseStore.retry();
+    englishStore.retry();
   };
 
   async function upload() {
@@ -56,12 +58,14 @@ export function ResumeSyncNotice() {
     let ok = true;
     if (resume.localCopy !== null) ok = (await resumeStore.importLocal()) && ok;
     if (ja.localCopy !== null) ok = (await japaneseStore.importLocal()) && ok;
+    if (en.localCopy !== null) ok = (await englishStore.importLocal()) && ok;
     setUploading(false);
     setUploadFailed(!ok);
   }
   function discardAll() {
     if (resume.localCopy !== null) resumeStore.discardLocal();
     if (ja.localCopy !== null) japaneseStore.discardLocal();
+    if (en.localCopy !== null) englishStore.discardLocal();
   }
 
   if (failed) return <section className="sync-notice" data-tone="warn" role="alert">
@@ -98,18 +102,18 @@ export function ResumeSyncNotice() {
     </>;
   }
 
-  if (resume.sync === "signed-out" || ja.sync === "signed-out") return <section className="sync-notice" data-tone="warn" role="alert">
+  if ([resume, ja, en].some(item => item.sync === "signed-out")) return <section className="sync-notice" data-tone="warn" role="alert">
     <p>{t("로그인이 만료돼 이력서를 저장하지 못했어요. 다시 로그인하면 이어서 저장해요. 그 전에 이 탭을 닫으면 저장하지 않은 변경은 사라져요.",
       "Your sign-in expired, so your résumé wasn't saved. Sign in again to keep saving. Closing this tab first discards unsaved edits.")}</p>
     <div className="sync-actions"><Link className="action-solid" href="/auth/login?next=%2Fdashboard">{t("다시 로그인", "Sign in again")}</Link></div>
   </section>;
 
-  if (resume.sync === "offline" || ja.sync === "offline") return <section className="sync-notice" role="status">
+  if ([resume, ja, en].some(item => item.sync === "offline")) return <section className="sync-notice" role="status">
     <p>{t("연결이 끊겨 아직 저장하지 못했어요. 연결되면 자동으로 다시 저장해요.", "You're offline, so changes aren't saved yet. We'll retry automatically.")}</p>
     <div className="sync-actions"><button type="button" className="action-solid" onClick={retryAll}>{t("지금 다시 저장", "Save now")}</button></div>
   </section>;
 
-  if (resume.sync === "rejected" || ja.sync === "rejected") return <section className="sync-notice" data-tone="warn" role="alert">
+  if ([resume, ja, en].some(item => item.sync === "rejected")) return <section className="sync-notice" data-tone="warn" role="alert">
     <p>{t("서버가 이력서를 저장하지 않았어요. 아주 긴 항목이 있는지 확인하세요(자기소개서 본문 20,000자, 그 밖의 글 칸 4,000자까지).",
       "The server didn't accept your résumé. Check for very long fields (statement up to 20,000 characters, other text fields up to 4,000).")}</p>
     <div className="sync-actions"><button type="button" className="action-solid" onClick={retryAll}>{t("다시 저장", "Save again")}</button></div>
@@ -121,9 +125,10 @@ export function ResumeSyncNotice() {
   const copyName = copy?.profile.name.trim() ?? "";
   const experiences = copy ? copy.entries.filter(hasEntry).length : 0;
   const withJapanese = ja.localCopy !== null;
+  const withEnglish = en.localCopy !== null;
   const summary = t(
-    "이 브라우저 사본: " + (copyName || "이름 없음") + " · 경험 " + experiences + "개" + (withJapanese ? " · 일본어판 포함" : ""),
-    "This browser's copy: " + (copyName || "No name") + " · " + experiences + " experiences" + (withJapanese ? " · Japanese version included" : ""));
+    "이 브라우저 사본: " + (copyName || "이름 없음") + " · 경험 " + experiences + "개" + (withJapanese ? " · 일본어판 포함" : "") + (withEnglish ? " · 영문판 포함" : ""),
+    "This browser's copy: " + (copyName || "No name") + " · " + experiences + " experiences" + (withJapanese ? " · Japanese version included" : "") + (withEnglish ? " · English version included" : ""));
   const accountHasResume = hasResumeContent(record);
   return <section className="sync-notice" aria-labelledby="local-copy-heading">
     <h2 id="local-copy-heading">{t("로그인 전에 이 브라우저에 쓴 이력서가 있어요", "This browser has a résumé from before you signed in")}</h2>

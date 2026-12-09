@@ -148,7 +148,7 @@ def delete_experience(request, exp_id: UUID):
     return Status(204, None)
 
 
-# --- 이력서 문서 (한국어 원본 "source", 일본어판 "ja") ------------------------
+# --- 이력서 문서 (한국어 원본 "source", 일본어판 "ja", 영문판 "en") -----------
 
 
 def _resume_kind(kind: str) -> str:
@@ -176,7 +176,8 @@ def _document_out(kind: str, doc: ResumeDocument | None) -> dict:
     operation_id="getResume",
     summary="이력서 불러오기",
     description=(
-        "kind는 `source`(한국어 원본) 또는 `ja`(일본어판)입니다. 문서가 없으면 version 0과 data null을 "
+        "kind는 `source`(한국어 원본), `ja`(일본어판), `en`(영문판) 중 하나입니다. "
+        "문서가 없으면 version 0과 data null을 "
         "돌려줍니다. "
         "헤더 `X-Intro-Owner`를 보내면 현재 로그인 계정과 같은지 확인합니다."
     ),
@@ -184,7 +185,7 @@ def _document_out(kind: str, doc: ResumeDocument | None) -> dict:
     openapi_extra=docs(
         UNAUTHORIZED,
         OWNER_MISMATCH,
-        (404, "kind가 source 또는 ja가 아님."),
+        (404, "kind가 source, ja, en이 아님."),
         parameters=[OWNER_HEADER],
     ),
 )
@@ -205,14 +206,14 @@ def get_resume(request, kind: str):
         "처음 만듭니다. "
         "본문은 512KB 이하이고, 계정마다 분당 120회까지 저장할 수 있습니다. 저장된 내용은 암호화되어 "
         "있습니다. "
-        "kind는 source 또는 ja입니다."
+        "kind는 source, ja, en 중 하나입니다."
     ),
     tags=[TAG_RESUME],
     openapi_extra=docs(
         UNAUTHORIZED,
         CSRF_FAILED,
         OWNER_MISMATCH,
-        (404, "kind가 source 또는 ja가 아님."),
+        (404, "kind가 source, ja, en이 아님."),
         VERSION_CONFLICT,
         (413, "요청 본문이 512KB(524288바이트)를 넘음."),
         RATE_LIMITED,

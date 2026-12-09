@@ -66,7 +66,7 @@ test("섹션 제목과 기능 바로가기가 설계 순서대로 있다", async
   ], {useInnerText:true});
   const shelf = page.getByRole("navigation", {name:"기능 바로가기"});
   await expect(shelf.getByRole("link")).toHaveCount(6);
-  for (const [name, hash] of [["이력서","#resume"],["지원서 자동 작성","#autofill"],["일본 지원","#japan"],["경험 보관함","#vault"],["지원 현황","#overview"],["글자수 규칙","#rules"]]) {
+  for (const [name, hash] of [["이력서","#resume"],["지원서 자동 작성","#autofill"],["해외 지원","#japan"],["경험 보관함","#vault"],["지원 현황","#overview"],["글자수 규칙","#rules"]]) {
     await expect(shelf.getByRole("link", {name:new RegExp("^" + name)})).toHaveAttribute("href", hash);
   }
   await shelf.getByRole("link", {name:new RegExp("^지원 현황")}).click();
@@ -158,6 +158,35 @@ test("KanaDemo: 이름을 바꾸면 읽기가 바뀌고, 한글이 아니면 안
   await input.click({clickCount:3});
   await page.keyboard.type("Kim");
   await expect(status).toContainText("한글로 쓴 이름을 넣어 보세요");
+});
+
+test("언어 버튼: 영어로 바꾸면 안내·이름 표기·링크가 영문판으로 바뀐다", async ({page}) => {
+  await offline(page);
+  await page.goto("/#japan");
+  const group = page.getByRole("group", {name:"공고 언어"});
+  const japanese = group.getByRole("button", {name:"日本語"});
+  const english = group.getByRole("button", {name:/English/});
+  await expect(japanese).toHaveAttribute("aria-pressed", "true");
+  await expect(english).toHaveAttribute("aria-pressed", "false");
+  await english.click();
+  await expect(english).toHaveAttribute("aria-pressed", "true");
+  await expect(japanese).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#japan-title")).toHaveText("영어 공고에는영문판으로");
+  await expect(page.locator("#japan").getByRole("link", {name:"영문판 열기"})).toHaveAttribute("href", "/dashboard?view=en");
+  const status = page.locator("#japan [role=status]");
+  await expect(status).toContainText("First name");
+  await expect(status).toContainText("Jiwon");
+  await expect(status).toContainText("Kim");
+  const input = page.getByLabel("한글 이름");
+  await input.click({clickCount:3});
+  await page.keyboard.type("박서연");
+  await expect(status).toContainText("Seoyeon");
+  await expect(status).toContainText("Park");
+  await japanese.click();
+  await expect(page.locator("#japan-title")).toHaveText("일본 공고에는일본어판으로");
+  await expect(page.locator("#japan").getByRole("link", {name:"일본어판 열기"})).toHaveAttribute("href", "/dashboard?view=ja");
+  await expect(input).toHaveValue("박서연");
+  await expect(status).toContainText("パク ソヨン");
 });
 
 test("영상이 나타날 때 레이아웃이 흔들리지 않는다", async ({page}) => {

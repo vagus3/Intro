@@ -36,10 +36,10 @@ test.describe("FAQ (로그아웃)", () => {
 
   test("분류 칩은 aria-pressed로 상태를 알리고 그 분류만 보여 준다", async ({ page }) => {
     await page.goto("/help");
-    const chip = page.getByRole("button", { name: /^일본 채용/ });
+    const chip = page.getByRole("button", { name: /^해외 채용/ });
     await chip.click();
     await expect(chip).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".faq-entry")).toHaveCount(2);
+    await expect(page.locator(".faq-entry")).toHaveCount(3);
   });
 
   test("찾지 못하면 문의하기 버튼이 제목을 채우고 제목 칸에 포커스를 준다", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { birthDateProblem, fullAddress, residence, resumeSections, type Profile } from "./resume.ts";
+import { birthDateProblem, englishFullName, fullAddress, residence, resumeSections, type Profile } from "./resume.ts";
 import { applicationProfile, hasEntry, type ResumeRecord } from "./experiences.ts";
 import { isJapanese, splitName, toHiragana } from "./japanese.ts";
 
@@ -8,8 +8,9 @@ export type NameKind = "familyName" | "givenName" | "familyKana" | "givenKana";
 // "address" is the full street address, "residence" only province and district.
 export type AddressKind = "address" | "residence";
 export type DateFormat = "iso" | "compact" | "dot" | "slash";
-export type Source = keyof Profile | NameKind | AddressKind | "experience" | "choose";
-export type Field = { key: string; kind: Source; label: string; value: string; max: number; format?: DateFormat };
+export type Source = keyof Profile | NameKind | AddressKind | "nameEn" | "experience" | "choose";
+/** max: 글자 수 상한(-1이면 없음). maxWords: 영어 양식의 단어 수 상한(없으면 undefined). */
+export type Field = { key: string; kind: Source; label: string; value: string; max: number; maxWords?: number; format?: DateFormat };
 
 /** Format an ISO birth date for a form. Returns "" when the value is empty or not an ISO date. */
 export function formatBirthDate(iso: string, format: DateFormat = "dot") {
@@ -55,7 +56,12 @@ export function draft(field: Field, profile: Profile, style: string) {
   if (field.kind === "address") return fullAddress(profile);
   if (field.kind === "residence") return residence(profile);
   if (field.kind === "birthDate") return formatBirthDate(profile.birthDate, field.format);
+  if (field.kind === "nameEn") return englishFullName(profile, true);
   if (field.kind === "familyName" || field.kind === "givenName") {
+    // 영문 지원서(이름이 라틴 문자)는 인적 사항의 영문 성·이름을 그대로 쓴다.
+    if (!/[가-힣぀-ヿ一-鿿]/.test(profile.name) && (profile.nameEnFamily.trim() || profile.nameEnGiven.trim())) {
+      return (field.kind === "familyName" ? profile.nameEnFamily : profile.nameEnGiven).trim();
+    }
     const [family, given] = splitName(profile.name);
     return field.kind === "familyName" ? family : given;
   }
@@ -132,16 +138,27 @@ function answerFor(field: Field, record: ResumeRecord, preferred?: Profile, styl
  * Keep the leading sentences that fit within the site's limit. Never cut a sentence or an identifier,
  * and stop at the first sentence that does not fit so the answer still reads in order.
  */
-export function fitSentences(text: string, max: number) {
+export function fitSentences(text: string, max: number, maxWords?: number) {
   const japanese = isJapanese(text);
   const sentences = text.split(/(?<=[。！？])|(?<=[.!?])\s+|\n+/u).map(sentence => sentence.trim()).filter(Boolean);
   let fitted = "";
   for (const sentence of sentences) {
     const next = fitted ? fitted + (japanese ? "" : " ") + sentence : sentence;
-    if (next.length > max) break;
+    if ((max >= 0 && next.length > max) || (maxWords !== undefined && countWords(next) > maxWords)) break;
     fitted = next;
   }
   return fitted;
+}
+
+/** 영어 양식의 단어 수. 공백으로 나눈 덩어리 수(하이픈으로 이은 말은 한 단어). */
+export function countWords(text: string) {
+  const value = text.trim();
+  return value ? value.split(/\s+/u).length : 0;
+}
+
+/** 양식 칸의 상한(글자 수·단어 수)을 넘는지. */
+export function overLimit(field: Pick<Field, "max" | "maxWords">, text: string) {
+  return (field.max >= 0 && text.length > field.max) || (field.maxWords !== undefined && countWords(text) > field.maxWords);
 }
 
 export async function fillEmptyFields(
@@ -160,9 +177,9 @@ export async function fillEmptyFields(
     if (field.value !== "") { existing++; continue; }
     if (counts.get(field.kind + "/" + field.label) !== 1) continue;
     let answer = answerFor(field, record, preferred, style).trim();
-    if (field.max >= 0 && answer.length > field.max) {
+    if (overLimit(field, answer)) {
       if (!["body", "experience", "choose", "result", "action", "motivation"].includes(field.kind)) continue;
-      answer = fitSentences(answer, field.max);
+      answer = fitSentences(answer, field.max, field.maxWords);
     }
     if (!answer) continue;
     changes.push({key:field.key, before:"", after:answer});

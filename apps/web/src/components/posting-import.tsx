@@ -39,14 +39,15 @@ function parse(text: string) {
     const m = line.match(/^\s*\d+[.)]\s*(.+?)\s*\(([^)]*)\)\s*$/);
     if (!m) continue;
     const spec = m[2];
-    const num = spec.match(/([\d,]+)\s*(자|바이트|byte)/i);
+    const num = spec.match(/([\d,]+)\s*(자|바이트|byte|단어|words?)/i);
     const isBytes = /바이트|byte/i.test(spec);
-    const basis: LimitBasis = isBytes ? "bytes" : /공백\s*제외/.test(spec) ? "without_spaces" : "with_spaces";
+    const isWords = /단어|\bwords?\b/i.test(spec);
+    const basis: LimitBasis = isBytes ? "bytes" : isWords ? "words" : /공백\s*제외/.test(spec) ? "without_spaces" : "with_spaces";
     questions.push({
       prompt: m[1],
       max: num ? Number(num[1].replace(/,/g, "")) : null,
       basis,
-      basisStated: isBytes || /공백\s*(포함|제외)/.test(spec),
+      basisStated: isBytes || isWords || /공백\s*(포함|제외)/.test(spec),
     });
   }
   const keywords = (text.match(/우대\s*사항\s*:\s*(.+)/)?.[1] ?? "")
@@ -158,10 +159,10 @@ export function PostingImport() {
                 </p>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <Chip tone="grid">
-                    {q.max ? `${q.max.toLocaleString("ko-KR")}${q.basis === "bytes" ? "바이트" : "자"}` : "분량 없음"}
+                    {q.max ? `${q.max.toLocaleString("ko-KR")}${q.basis === "bytes" ? "바이트" : q.basis === "words" ? " 단어" : "자"}` : "분량 없음"}
                   </Chip>
                   {q.basisStated ? (
-                    <Chip>{q.basis === "without_spaces" ? "공백 제외" : q.basis === "bytes" ? "바이트" : "공백 포함"}</Chip>
+                    <Chip>{q.basis === "without_spaces" ? "공백 제외" : q.basis === "bytes" ? "바이트" : q.basis === "words" ? "단어 수" : "공백 포함"}</Chip>
                   ) : (
                     <Chip tone="mark">공백 포함 여부 확인 필요</Chip>
                   )}

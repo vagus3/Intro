@@ -219,19 +219,28 @@ class AiTranslateItem(BaseModel):
 
 class AiTranslateRequest(BaseModel):
     model_config = ConfigDict(title="AiTranslateRequest")
-    target: str = Field(description='번역 대상 언어. 지금은 "ja"만 받습니다.')
+    target: str = Field(description='번역 대상 언어. "ja"(일본어) 또는 "en"(영어).')
     items: list[AiTranslateItem] = Field(
         min_length=1,
         max_length=TRANSLATE_MAX_ITEMS,
         description=f"번역할 항목. 1~{TRANSLATE_MAX_ITEMS}개, 전체 합계 {TRANSLATE_MAX_TOTAL}자 이하.",
     )
     name: str | None = Field(default=None, max_length=60, description="한국어 이름(가림 처리 후 복원에 씀).")
-    name_ja: str | None = Field(default=None, max_length=60, description="일본어 표기 이름.")
+    name_target: str | None = Field(
+        default=None,
+        max_length=60,
+        description=(
+            "대상 언어로 쓴 이름(일본어 표기 또는 영문 이름). 번역문 안의 이름을 이 값으로 되돌립니다."
+        ),
+    )
+    name_ja: str | None = Field(
+        default=None, max_length=60, description="name_target의 옛 이름. name_target이 없을 때만 씁니다."
+    )
 
 
 class AiTranslateItemOut(BaseModel):
     key: str = Field(description="요청의 key.")
-    text: str = Field(description="일본어 번역문.")
+    text: str = Field(description="번역문(target 언어).")
 
 
 class AiTranslateResponse(BaseModel):
@@ -242,7 +251,9 @@ class AiTranslateResponse(BaseModel):
 
 class AiFeedbackLimit(BaseModel):
     max: int = Field(ge=1, le=FEEDBACK_MAX_LIMIT, description="분량 제한 값.")
-    basis: str = Field(default="with_spaces", description="with_spaces, without_spaces, bytes 중 하나.")
+    basis: str = Field(
+        default="with_spaces", description="with_spaces, without_spaces, bytes, words 중 하나."
+    )
     newline: str = Field(default="lf", description="lf 또는 crlf.")
     encoding: str = Field(default="utf8", description="utf8, cp949, shift_jis 중 하나.")
 
@@ -403,7 +414,8 @@ GENERATE_EXAMPLE = (
 )
 
 TRANSLATE_DESCRIPTION = (
-    "이력서 항목을 한국어에서 일본어로 번역합니다. 이름과 연락처처럼 가려야 할 값은 번역 전에 자리표시자로 "
+    "이력서 항목을 한국어에서 일본어(target=ja) 또는 영어(target=en)로 번역합니다. "
+    "이름과 연락처처럼 가려야 할 값은 번역 전에 자리표시자로 "
     "바꾸고, "
     "번역 후에 되돌립니다. 원문은 저장하지 않고, 감사 기록에는 개수와 글자 수만 남깁니다."
 )
@@ -565,7 +577,7 @@ def extra_paths() -> tuple[dict, dict]:
     paths["/api/v1/ai/translate"] = {
         "post": _ai_operation(
             operation_id="translateResume",
-            summary="이력서 번역(한국어 → 일본어)",
+            summary="이력서 번역(한국어 → 일본어·영어)",
             description=TRANSLATE_DESCRIPTION,
             request=AiTranslateRequest,
             response=AiTranslateResponse,

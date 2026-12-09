@@ -23,7 +23,7 @@ export const FAQ_CATEGORIES: readonly { id: FaqCategoryId; label: Copy }[] = [
   { id: "start", label: ["시작하기", "Getting started"] },
   { id: "resume", label: ["이력서·저장", "Résumé & saving"] },
   { id: "autofill", label: ["채용 사이트 자동 작성", "Filling job sites"] },
-  { id: "japan", label: ["일본 채용", "Applying in Japan"] },
+  { id: "japan", label: ["해외 채용", "Applying abroad"] },
   { id: "ai", label: ["지원 현황·AI", "Overview & AI"] },
   { id: "library", label: ["경험 보관함", "Experience library"] },
   { id: "account", label: ["계정·보안·탈퇴", "Account & security"] },
@@ -160,7 +160,7 @@ export const FAQ: readonly FaqEntry[] = [
     keywords: ["글자수", "바이트", "줄바꿈", "공백", "분량"],
     links: [{ href: "/postings/new", label: ["공고 가져오기 열기", "Open Import posting"] }],
   },
-  // 일본 채용
+  // 해외 채용(일본·영어)
   {
     id: "japan-sites",
     category: "japan",
@@ -182,6 +182,17 @@ export const FAQ: readonly FaqEntry[] = [
     ],
     keywords: ["일본어", "번역", "변환", "후리가나", "フリガナ", "가타카나"],
     links: [{ href: "/dashboard?view=ja", label: ["일본어판 열기", "Open the Japanese version"] }],
+  },
+  {
+    id: "english",
+    category: "japan",
+    q: ["영어 공고에도 쓸 수 있나요?", "Can I use it for English postings?"],
+    a: [
+      "네. 내 이력서의 영어 지원용 화면에서 영문판을 직접 쓰거나 로그인한 뒤 AI로 옮길 수 있어요. Greenhouse·Lever·Workday·LinkedIn 같은 글로벌 채용 양식과, 원티드·잡코리아처럼 한국 사이트라도 공고 제목이 영어인 공고는 영문판으로 작성해요. 이름은 인적 사항의 영문 이름(First name·Last name)을 쓰고, \"300 words max\" 같은 단어 수 제한을 지켜요. 단계가 나뉜 양식은 지금 보이는 단계만 채우고, 비자·성별 같은 선택 질문은 채우지 않아요.",
+      "Yes. Write the English version on your résumé's English screen, or translate it with AI after you sign in. Global application forms such as Greenhouse, Lever, Workday and LinkedIn, and postings with English titles on Korean sites such as Wanted or JobKorea, are filled from the English version. Your name comes from the English first and last name in your personal details, and word limits such as \"300 words max\" are respected. Multi-step forms are filled one visible step at a time, and questions such as visa or gender are left for you.",
+    ],
+    keywords: ["영어", "영문", "English", "Greenhouse", "Lever", "Workday", "LinkedIn", "words"],
+    links: [{ href: "/dashboard?view=en", label: ["영문판 열기", "Open the English version"] }],
   },
   // 지원 현황·AI
   {

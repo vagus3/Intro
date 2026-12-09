@@ -41,7 +41,7 @@
         "properties": {
           "basis": {
             "default": "with_spaces",
-            "description": "with_spaces, without_spaces, bytes 중 하나.",
+            "description": "with_spaces, without_spaces, bytes, words 중 하나.",
             "title": "Basis",
             "type": "string"
           },
@@ -557,7 +557,7 @@
             "type": "string"
           },
           "text": {
-            "description": "일본어 번역문.",
+            "description": "번역문(target 언어).",
             "title": "Text",
             "type": "string"
           }
@@ -606,11 +606,25 @@
               }
             ],
             "default": null,
-            "description": "일본어 표기 이름.",
+            "description": "name_target의 옛 이름. name_target이 없을 때만 씁니다.",
             "title": "Name Ja"
           },
+          "name_target": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "대상 언어로 쓴 이름(일본어 표기 또는 영문 이름). 번역문 안의 이름을 이 값으로 되돌립니다.",
+            "title": "Name Target"
+          },
           "target": {
-            "description": "번역 대상 언어. 지금은 \"ja\"만 받습니다.",
+            "description": "번역 대상 언어. \"ja\"(일본어) 또는 \"en\"(영어).",
             "title": "Target",
             "type": "string"
           }
@@ -792,7 +806,8 @@
             "enum": [
               "with_spaces",
               "without_spaces",
-              "bytes"
+              "bytes",
+              "words"
             ],
             "title": "Limit Basis",
             "type": "string"
@@ -1749,7 +1764,8 @@
             "enum": [
               "with_spaces",
               "without_spaces",
-              "bytes"
+              "bytes",
+              "words"
             ],
             "title": "Limit Basis",
             "type": "string"
@@ -1797,7 +1813,8 @@
             "enum": [
               "with_spaces",
               "without_spaces",
-              "bytes"
+              "bytes",
+              "words"
             ],
             "title": "Limit Basis",
             "type": "string"
@@ -1870,7 +1887,7 @@
             "title": "Data"
           },
           "kind": {
-            "description": "문서 종류: source(한국어 원본) 또는 ja(일본어판).",
+            "description": "문서 종류: source(한국어 원본), ja(일본어판), en(영문판).",
             "title": "Kind",
             "type": "string"
           },
@@ -2388,7 +2405,7 @@
     },
     "/api/v1/ai/translate": {
       "post": {
-        "description": "이력서 항목을 한국어에서 일본어로 번역합니다. 이름과 연락처처럼 가려야 할 값은 번역 전에 자리표시자로 바꾸고, 번역 후에 되돌립니다. 원문은 저장하지 않고, 감사 기록에는 개수와 글자 수만 남깁니다.",
+        "description": "이력서 항목을 한국어에서 일본어(target=ja) 또는 영어(target=en)로 번역합니다. 이름과 연락처처럼 가려야 할 값은 번역 전에 자리표시자로 바꾸고, 번역 후에 되돌립니다. 원문은 저장하지 않고, 감사 기록에는 개수와 글자 수만 남깁니다.",
         "operationId": "translateResume",
         "requestBody": {
           "content": {
@@ -2467,7 +2484,7 @@
             "OwnerSessionAuth": []
           }
         ],
-        "summary": "이력서 번역(한국어 → 일본어)",
+        "summary": "이력서 번역(한국어 → 일본어·영어)",
         "tags": [
           "AI"
         ]
@@ -4129,7 +4146,7 @@
     },
     "/api/v1/vault/resume/{kind}": {
       "get": {
-        "description": "kind는 `source`(한국어 원본) 또는 `ja`(일본어판)입니다. 문서가 없으면 version 0과 data null을 돌려줍니다. 헤더 `X-Intro-Owner`를 보내면 현재 로그인 계정과 같은지 확인합니다.",
+        "description": "kind는 `source`(한국어 원본), `ja`(일본어판), `en`(영문판) 중 하나입니다. 문서가 없으면 version 0과 data null을 돌려줍니다. 헤더 `X-Intro-Owner`를 보내면 현재 로그인 계정과 같은지 확인합니다.",
         "operationId": "getResume",
         "parameters": [
           {
@@ -4180,7 +4197,7 @@
                 }
               }
             },
-            "description": "kind가 source 또는 ja가 아님."
+            "description": "kind가 source, ja, en이 아님."
           }
         },
         "security": [
@@ -4194,7 +4211,7 @@
         ]
       },
       "put": {
-        "description": "version에 지금 값을 넣어 보내면 저장되고 version이 1 올라갑니다. 문서가 없을 때는 version 0으로 처음 만듭니다. 본문은 512KB 이하이고, 계정마다 분당 120회까지 저장할 수 있습니다. 저장된 내용은 암호화되어 있습니다. kind는 source 또는 ja입니다.",
+        "description": "version에 지금 값을 넣어 보내면 저장되고 version이 1 올라갑니다. 문서가 없을 때는 version 0으로 처음 만듭니다. 본문은 512KB 이하이고, 계정마다 분당 120회까지 저장할 수 있습니다. 저장된 내용은 암호화되어 있습니다. kind는 source, ja, en 중 하나입니다.",
         "operationId": "saveResume",
         "parameters": [
           {
@@ -4265,7 +4282,7 @@
                 }
               }
             },
-            "description": "kind가 source 또는 ja가 아님."
+            "description": "kind가 source, ja, en이 아님."
           },
           "409": {
             "content": {

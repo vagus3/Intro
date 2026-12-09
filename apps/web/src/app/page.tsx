@@ -1,9 +1,9 @@
-import { EyeOff, House, KeyRound, Languages, Layers, LockKeyhole, Mail, NotebookPen, Paperclip, Pencil, PanelsTopLeft, Ruler, Settings } from "lucide-react";
+import { EyeOff, House, KeyRound, Layers, LockKeyhole, Mail, NotebookPen, Paperclip, Pencil, PanelsTopLeft, Ruler, Settings } from "lucide-react";
 import Link from "next/link";
 
 import { FeatureIndex } from "@/components/landing/feature-index";
 import { FeatureVideo } from "@/components/landing/feature-video";
-import { KanaDemo } from "@/components/landing/kana-demo";
+import { LanguageShowcase } from "@/components/landing/language-showcase";
 import { LandingHeader } from "@/components/landing/header";
 import { MatchDemo } from "@/components/landing/match-demo";
 import { RuleDemo } from "@/components/landing/rule-demo";
@@ -82,15 +82,7 @@ export default function LandingPage() {
         <div className="feature-band" data-tone="desk">
           <section className="feature wrap" id="japan" aria-labelledby="japan-title">
             <div className="section-copy feature-copy">
-              <Languages size={28} strokeWidth={1.6} aria-hidden="true" />
-              <h2 id="japan-title">일본 공고에는<br />일본어판으로</h2>
-              <p>한국어 이력서 옆에 일본어판을 따로 두고, 일본 채용 사이트에는 일본어판으로 작성해요. 일본어판은 직접 고치거나 로그인한 뒤 AI로 옮길 수 있어요. 한국어 원문을 고치면 다시 옮겨야 할 항목을 알려 줘요.</p>
-              <ul className="feature-points">
-                <li><strong>일본식 입력칸</strong><span><span lang="ja">氏名·フリガナ</span>는 성과 이름 칸에 나눠 넣고, <span lang="ja">自己PR·志望動機</span> 칸을 찾아 채워요.</span></li>
-                <li><strong>글자 수 제한</strong><span><span lang="ja">「400字以内」</span> 같은 제한을 읽고, 넘치는 문장 앞에서 멈춰요.</span></li>
-              </ul>
-              <KanaDemo />
-              <div className="feature-links"><Link href="/dashboard?view=ja">일본어판 열기</Link></div>
+              <LanguageShowcase />
             </div>
             <FeatureVideo src="/media/japan-es.mp4" poster="/media/japan-es.webp" width={1200} height={800}
               name="일본 ES 자동 작성 영상" caption="일본 ES 예시에는 일본어판 내용이 들어가요."

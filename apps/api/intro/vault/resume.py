@@ -45,7 +45,11 @@ class SourceEntry(_Strict):
 class SourceDocument(_Strict):
     body: str = Field(default="", max_length=20000)
     name: str = Field(default="", max_length=100)
+    # 영문 이름은 성·이름 두 칸. nameEn(한 칸)은 예전 문서를 그대로 받으려고 남겨 둔다.
+    # 웹이 읽을 때 두 칸으로 옮긴다.
     nameEn: str = Field(default="", max_length=100)
+    nameEnGiven: str = Field(default="", max_length=60)
+    nameEnFamily: str = Field(default="", max_length=60)
     kana: str = Field(default="", max_length=100)
     # 날짜 형식만 본다. 미래 날짜는 거부하지 않는다(필드 하나 때문에 저장 전체가 막히지 않게).
     birthDate: str = Field(default="", pattern=r"^(?:\d{4}-\d{2}-\d{2})?$", max_length=10)
@@ -124,7 +128,22 @@ class JaDocument(_Strict):
         return value
 
 
-_MODELS = {"source": SourceDocument, "ja": JaDocument}
+# --- 영문판 (kind = "en") ------------------------------------------------
+# 일본어판과 같은 모양이다. 이름은 번역하지 않고 원본의 영문 성·이름을 쓰므로 name·kana 칸이 없다.
+
+
+class EnProfile(_Strict):
+    body: str | None = Field(default=None, max_length=40000)
+    motivation: str | None = Field(default=None, max_length=12000)
+    school: str | None = Field(default=None, max_length=400)
+    major: str | None = Field(default=None, max_length=400)
+
+
+class EnDocument(JaDocument):
+    profile: EnProfile = Field(default_factory=EnProfile)  # type: ignore[assignment]
+
+
+_MODELS = {"source": SourceDocument, "ja": JaDocument, "en": EnDocument}
 
 
 def clean_document(kind: str, data: dict[str, Any]) -> dict[str, Any]:
@@ -133,7 +152,7 @@ def clean_document(kind: str, data: dict[str, Any]) -> dict[str, Any]:
         parsed = _MODELS[kind].model_validate(data)
     except ValidationError as exc:
         raise HttpError(422, "이력서 형식이 올바르지 않아요.") from exc
-    if kind == "ja":
+    if kind in ("ja", "en"):
         return parsed.model_dump(exclude_none=True)
     return parsed.model_dump()
 
@@ -193,6 +212,17 @@ def known_pii(user) -> list[tuple[str, str]]:
     if source:
         add("NAME", source.get("name"))
         add("NAME_EN", source.get("nameEn"))
+        given = (
+            (source.get("nameEnGiven") or "").strip() if isinstance(source.get("nameEnGiven"), str) else ""
+        )
+        family = (
+            (source.get("nameEnFamily") or "").strip() if isinstance(source.get("nameEnFamily"), str) else ""
+        )
+        if given and family:
+            add("NAME_EN", f"{given} {family}")
+            add("NAME_EN", f"{family} {given}")
+        # 성만 따로는 가리지 않는다(Lee·Park 같은 흔한 단어가 회사·제품 이름 안에서도 가려진다).
+        add("NAME_EN", given)
         add("NAME_KANA", source.get("kana"))
         add("EMAIL", source.get("email"))
         add("PHONE", source.get("phone"))

@@ -1,10 +1,23 @@
 {
   "manifest_version": 3,
   "name": "intro 지원서 연결",
-  "version": "0.8.0",
-  "description": "로그인한 지원서 탭(한국·일본 채용 사이트)을 선택하고 Intro 이력서로 빈 항목을 자동 작성합니다.",
-  "permissions": ["activeTab", "scripting", "storage"],
-  "action": {"default_title": "intro와 현재 탭 연결"},
-  "background": {"service_worker": "worker.js"},
-  "minimum_chrome_version": "106"
+  "version": "0.9.0",
+  "description": "로그인한 지원서 탭(한국·일본·글로벌 채용 사이트)을 선택하고 Intro 이력서로 빈 항목을 자동 작성합니다.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "action": {
+    "default_title": "intro와 현재 탭 연결"
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "minimum_chrome_version": "106",
+  "host_permissions": [
+    "https://*.greenhouse.io/*",
+    "https://jobs.lever.co/*",
+    "https://jobs.eu.lever.co/*"
+  ]
 }

@@ -16,6 +16,8 @@ PROFILE_KEYS = [
     "body",
     "name",
     "nameEn",
+    "nameEnGiven",
+    "nameEnFamily",
     "kana",
     "birthDate",
     "phone",
@@ -175,6 +177,8 @@ BAD_DOCUMENTS = [
     ("source", source_doc(entries=[{"id": "x", "kind": "award"}])),
     ("ja", {"profile": {"foo": "x"}}),
     ("ja", {"sources": {"profile.body": "xyz"}}),
+    ("en", {"profile": {"kana": "x"}}),
+    ("en", {"profile": {"name": "Jiwon Kim"}}),
 ]
 
 
@@ -236,9 +240,11 @@ def test_export_includes_resume_documents(user, client_for, monkeypatch):
     c = client_for(user)
     put(c, "source", 0, source_doc())
     put(c, "ja", 0, ja_doc())
+    put(c, "en", 0, {"profile": {"body": "Frontend engineer."}})
     data = c.post("/api/v1/me/export").json()
     assert data["resume"]["name"] == "김지원"
     assert data["resume_ja"]["profile"]["name"] == "キム ジウォン"
+    assert data["resume_en"]["profile"]["body"] == "Frontend engineer."
 
 
 def test_withdrawal_removes_resume_documents(user, client_for, monkeypatch):
@@ -264,6 +270,31 @@ def test_swapped_ciphertext_between_documents_fails_to_open(user, client_for):
         ja.__dict__.pop("_sealed_cache", None)
         with pytest.raises(SealError):
             _ = ja.data
+
+
+def test_english_version_is_saved_separately_and_exported(user, client_for):
+    c = client_for(user)
+    doc = {
+        "profile": {"body": "Frontend engineer.", "school": "Hanbit University"},
+        "entries": {"career-main": {"title": "Gaon Logistics"}},
+        "sources": {"profile.body": "0123abcd"},
+    }
+    assert put(c, "en", 0, doc).status_code == 200
+    assert get(c, "en").json()["data"]["profile"]["school"] == "Hanbit University"
+    assert get(c, "ja").json()["version"] == 0
+    with owner_scope(user.pk):
+        raw = bytes(ResumeDocument.objects.values_list("data_ct", flat=True).get(kind="en"))
+    assert b"Hanbit University" not in raw
+
+
+def test_split_english_name_is_masked_in_both_orders(user, client_for):
+    c = client_for(user)
+    put(c, "source", 0, source_doc(nameEn="", nameEnGiven="Jiwon", nameEnFamily="Kim"))
+    with owner_scope(user.pk):
+        known = known_pii(user)
+    assert ("NAME_EN", "Jiwon Kim") in known and ("NAME_EN", "Kim Jiwon") in known
+    assert ("NAME_EN", "Jiwon") in known
+    assert ("NAME_EN", "Kim") not in known
 
 
 def test_known_pii_lists_personal_values_for_masking(user, client_for):

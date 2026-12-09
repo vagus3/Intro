@@ -5,7 +5,7 @@ from uuid import UUID
 from ninja import Schema
 from pydantic import Field
 
-Basis = Literal["with_spaces", "without_spaces", "bytes"]
+Basis = Literal["with_spaces", "without_spaces", "bytes", "words"]
 
 
 class CountRule(Schema):

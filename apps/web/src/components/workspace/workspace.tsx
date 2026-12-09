@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useDisplayPreference } from "@/components/display-preferences";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { ManuscriptMeter } from "@/components/manuscript-meter";
-import { answerProgress } from "@/lib/answer-progress";
+import { answerProgress, limitUnit } from "@/lib/answer-progress";
 import { AiMark, Button, Chip, DDay, LinkButton } from "@/components/ui";
 import { MarkedEditor } from "@/components/workspace/marked-editor";
 import { getExperience, ruleChips, SOURCE_LABEL, type Posting, type Question } from "@/lib/mock-data";
@@ -231,7 +231,7 @@ export function Workspace({ posting }: { posting: Posting }) {
               ))}
               <Chip>
                 제한 {q.limit.max.toLocaleString("ko-KR")}
-                {q.limit.basis === "bytes" ? "바이트" : "자"}
+                {limitUnit(q.limit.basis)}
               </Chip>
             </div>
           </div>

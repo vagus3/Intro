@@ -1,6 +1,6 @@
 // Keys and labels are shared by the Korean editor, the Japanese version and the application form.
 export const labels = {
-  name: ["이름", "Name"], nameEn: ["영문 이름", "Name in English"], kana: ["이름 읽기(フリガナ)", "Name reading (furigana)"],
+  name: ["이름", "Name"], nameEnGiven: ["영문 이름(First name)", "First name"], nameEnFamily: ["영문 성(Last name)", "Last name"], kana: ["이름 읽기(フリガナ)", "Name reading (furigana)"],
   birthDate: ["생년월일", "Date of birth"], phone: ["휴대폰 번호", "Mobile number"], email: ["이메일", "Email"],
   postcode: ["우편번호", "Postal code"], region: ["시·도", "Province or metro city"], city: ["시·군·구", "City or district"],
   addressDetail: ["상세 주소", "Street address"], school: ["학교명", "School"], major: ["전공", "Major"],
@@ -13,7 +13,7 @@ export type ProfileKey = keyof typeof labels;
 export type Profile = Record<ProfileKey, string>;
 export const profileKeys = Object.keys(labels) as ProfileKey[];
 export const empty: Profile = {
-  body:"", name:"", nameEn:"", birthDate:"", phone:"", email:"", postcode:"", region:"", city:"", addressDetail:"",
+  body:"", name:"", nameEnGiven:"", nameEnFamily:"", birthDate:"", phone:"", email:"", postcode:"", region:"", city:"", addressDetail:"",
   school:"", major:"", portfolio:"", project:"", period:"", company:"", role:"", action:"", result:"", motivation:"", kana:"",
 };
 export const sample: Profile = {
@@ -29,7 +29,7 @@ export const storageKey = "intro.resume.source.v1";
 export const profileLimits: Record<ProfileKey, number> = {
   body: 20000, motivation: 4000, action: 4000, result: 4000, portfolio: 2000,
   email: 254, school: 200, major: 200, project: 200, company: 200, role: 200, addressDetail: 200,
-  name: 100, nameEn: 100, kana: 100, period: 100, region: 60, city: 60, phone: 40, postcode: 10, birthDate: 10,
+  name: 100, nameEnGiven: 60, nameEnFamily: 60, kana: 100, period: 100, region: 60, city: 60, phone: 40, postcode: 10, birthDate: 10,
 };
 
 // Korean administrative first-level divisions offered as suggestions for the 시·도 field.
@@ -45,6 +45,9 @@ export function parseProfile(raw: string | null): Profile {
     if (!stored || typeof stored !== "object") return empty;
     const profile = {...empty};
     for (const key of profileKeys) if (typeof stored[key] === "string") profile[key] = stored[key];
+    if (typeof stored.nameEn === "string" && !profile.nameEnGiven && !profile.nameEnFamily) {
+      [profile.nameEnFamily, profile.nameEnGiven] = splitLegacyNameEn(stored.nameEn, profile.name);
+    }
     return profile;
   } catch { return empty; }
 }
@@ -87,6 +90,34 @@ export function birthDateProblem(value: string) {
   const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
   return day < 1 || day > days;
+}
+/** 영문 이름 한 칸("Kim Jiwon" 또는 "Jiwon Kim")을 [성, 이름]으로 나눈다. 한글 이름의 성을 로마자로 쓴 단어를 성으로 보고,
+ * 알 수 없으면 첫 단어를 성으로 본다(옛 입력 예시가 "Kim Jiwon"이었다). */
+export function splitLegacyNameEn(value: string, koreanName = ""): [string, string] {
+  const words = value.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return [words[0] ?? "", ""];
+  const surname = koreanSurnameSpellings(koreanName);
+  const last = words[words.length - 1];
+  if (surname.length && surname.includes(last.toLowerCase()) && !surname.includes(words[0].toLowerCase())) {
+    return [last, words.slice(0, -1).join(" ")];
+  }
+  return [words[0], words.slice(1).join(" ")];
+}
+const surnameSpellings: Record<string, string[]> = {
+  김: ["kim", "gim"], 이: ["lee", "yi", "rhee", "i"], 박: ["park", "pak", "bak"], 최: ["choi", "choe"], 정: ["jung", "jeong", "chung"],
+  강: ["kang", "gang"], 조: ["cho", "jo"], 윤: ["yoon", "yun"], 장: ["jang", "chang"], 임: ["lim", "im", "rim"], 한: ["han"],
+  오: ["oh", "o"], 서: ["seo", "suh"], 신: ["shin", "sin"], 권: ["kwon", "gwon"], 황: ["hwang"], 안: ["ahn", "an"], 송: ["song"],
+  류: ["ryu", "yoo", "yu"], 유: ["yoo", "yu"], 홍: ["hong"], 전: ["jeon", "jun", "chun"], 고: ["ko", "go"], 문: ["moon", "mun"],
+  손: ["son", "sohn"], 배: ["bae"], 백: ["baek", "paik"], 허: ["heo", "huh"], 남: ["nam"], 노: ["noh", "no", "roh"], 하: ["ha"],
+};
+function koreanSurnameSpellings(name: string) {
+  const value = name.trim();
+  return surnameSpellings[value.slice(0, 1)] ?? [];
+}
+/** 영문 이름 한 칸이 필요할 때. 영어 양식은 "Jiwon Kim", 한국어·일본어 양식은 성을 앞에 "Kim Jiwon". */
+export function englishFullName(profile: Pick<Profile, "nameEnGiven" | "nameEnFamily">, familyFirst: boolean) {
+  const parts = familyFirst ? [profile.nameEnFamily, profile.nameEnGiven] : [profile.nameEnGiven, profile.nameEnFamily];
+  return parts.map(part => part.trim()).filter(Boolean).join(" ");
 }
 export function nameEnProblem(value: string) {
   const text = value.trim();
