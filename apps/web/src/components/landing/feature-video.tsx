@@ -1,16 +1,9 @@
 "use client";
 
 import { Pause, Play } from "lucide-react";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { useDisplayPreference } from "@/components/display-preferences";
-
-const QUERY = "(prefers-reduced-motion: reduce)";
-function subscribe(notify: () => void) {
-  const media = window.matchMedia(QUERY);
-  media.addEventListener("change", notify);
-  return () => media.removeEventListener("change", notify);
-}
 
 type FeatureVideoProps = {
   src: string; poster: string; width: number; height: number;
@@ -22,14 +15,13 @@ type FeatureVideoProps = {
   id?: string; className?: string;
 };
 
-// 화면에 절반 이상 보일 때만 재생하고, 벗어나면 멈춘다. 동작 줄이기(시스템·앱 설정)에서는 자동 재생하지 않는다.
+// 화면에 절반 이상 보이면 자동 재생하고, 벗어나면 멈춘다(소리 없음, 반복).
+// 시스템의 동작 줄이기와 상관없이 재생하되, 앱 설정에서 동작 효과를 줄였으면 자동 재생하지 않는다. 일시정지 버튼은 늘 있다.
 export function FeatureVideo({ src, poster, width, height, name, caption, description, tab, priority = false, id, className }: FeatureVideoProps) {
   const ref = useRef<HTMLVideoElement>(null);
   const userPaused = useRef(false);
   const descriptionId = useId();
-  const systemReduce = useSyncExternalStore(subscribe, () => window.matchMedia(QUERY).matches, () => true);
-  const appReduce = useDisplayPreference("reduceMotion");
-  const autoPlay = !systemReduce && !appReduce;
+  const autoPlay = !useDisplayPreference("reduceMotion");
   const [near, setNear] = useState(priority);
   const [playing, setPlaying] = useState(false);
 
