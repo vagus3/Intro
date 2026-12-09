@@ -26,7 +26,8 @@ const csp = [
   "img-src 'self' blob: data:",
   "font-src 'self'",
   `connect-src 'self' ${TOSS}`,
-  `frame-src ${TOSS}`,
+  // 'self': 지원서 예시 양식(/bridge/sample-*.html)을 iframe으로 보여 준다
+  `frame-src 'self' ${TOSS}`,
   "object-src 'none'",
   "base-uri 'self'",
   // 소셜 로그인은 Django가 폼 제출을 각 제공자의 로그인 화면으로 넘긴다(form-action은 리다이렉트 대상에도 적용됨)
