@@ -91,7 +91,14 @@ def usage(owner_id, now: datetime | None = None, state: Standing | None = None) 
     frontier_used = 0
     frontier_limit = 0
     if state.plan == "frontier":
-        frontier_limit = plans.trial()["frontier"] if state.trial else plan.limits.get("frontier", 0)
+        if state.trial:
+            frontier_limit = plans.trial()["frontier"]
+        else:
+            # 월 100회: 3개월 결제나 이어 붙인 기간은 개월 수만큼 늘린다(30일 = 1개월).
+            months = 1
+            if state.period_start and state.period_end:
+                months = max(1, round((state.period_end - state.period_start).days / 30))
+            frontier_limit = plan.limits.get("frontier", 0) * months
         window = Q(created_at__gte=state.period_start) if state.period_start else Q()
         if state.period_end:
             window &= Q(created_at__lt=state.period_end)

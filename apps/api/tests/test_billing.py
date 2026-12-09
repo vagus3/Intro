@@ -317,6 +317,14 @@ def test_free_plan_allows_five_ai_requests_a_day(user, client_for, billing_on):
     assert events == [("translate", "basic", "ok")] * 5
 
 
+def test_frontier_tasks_are_one_hundred_a_month(user, client_for, billing_on):
+    client = client_for(user)
+    verify(client)
+    _, res = buy(client, "frontier", "quarter")
+    assert res.json()["me"]["usage"]["frontier_limit"] == 300
+    assert res.json()["me"]["usage"]["hourly_limit"] == 60
+
+
 def test_failed_ai_requests_do_not_count(user, billing_on):
     with owner_scope(user.pk):
         decision = entitlements.authorize(user.pk, "translate")
