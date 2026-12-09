@@ -160,7 +160,7 @@ export function JobSites() {
         <strong>{selected.title || selected.host}</strong><small>{selected.host}{selected.path}</small></div> :
         <p className="job-description">{t(site.description,site.descriptionEn)}</p>}
       {waiting && <div className="job-waiting"><p role="status">{waiting.stage === "portal" ?
-        t("PC Chrome에 연결 확장 0.9.0을 설치한 뒤, 이 Intro 탭에서 확장 아이콘을 누르세요.", "Install extension 0.9.0 in desktop Chrome, then click its icon on this Intro tab.") :
+        t("PC Chrome에 연결 확장 0.10.0을 설치한 뒤, 이 Intro 탭에서 확장 아이콘을 누르세요.", "Install extension 0.10.0 in desktop Chrome, then click its icon on this Intro tab.") :
         t("지원서 화면에서 확장 아이콘을 누른 뒤 Intro로 돌아오세요. 공고를 확인하고 자동 작성에 동의할 수 있어요.", "Click the extension on the application form, then return to Intro to confirm the posting and allow autofill.")}</p>
         {waiting.stage === "portal" && extension}
         <button type="button" className="text-action" onClick={()=>setJourney(null)}>{t("대기 취소", "Cancel request")}</button>

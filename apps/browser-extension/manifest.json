@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "intro 지원서 연결",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "로그인한 지원서 탭(한국·일본·글로벌 채용 사이트)을 선택하고 Intro 이력서로 빈 항목을 자동 작성합니다.",
   "permissions": [
     "activeTab",
@@ -18,6 +18,8 @@
   "host_permissions": [
     "https://*.greenhouse.io/*",
     "https://jobs.lever.co/*",
-    "https://jobs.eu.lever.co/*"
+    "https://jobs.eu.lever.co/*",
+    "https://jobs.ashbyhq.com/*",
+    "https://apply.workable.com/*"
   ]
 }
