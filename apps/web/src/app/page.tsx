@@ -5,6 +5,7 @@ import { FeatureIndex } from "@/components/landing/feature-index";
 import { FeatureVideo } from "@/components/landing/feature-video";
 import { LanguageShowcase } from "@/components/landing/language-showcase";
 import { LandingHeader } from "@/components/landing/header";
+import { LandingHero } from "@/components/landing/hero";
 import { MatchDemo } from "@/components/landing/match-demo";
 import { RuleDemo } from "@/components/landing/rule-demo";
 import { SiteList } from "@/components/landing/site-list";
@@ -13,6 +14,7 @@ import { Wordmark } from "@/components/wordmark";
 import { SUPPORT_EMAIL } from "@/lib/help-mail";
 import "./landing.css";
 import "./landing-features.css";
+import "./landing-hero.css";
 
 export default function LandingPage() {
   return (
@@ -21,22 +23,7 @@ export default function LandingPage() {
       <LandingHeader />
 
       <main id="main">
-        <div className="hero-wrap">
-          <section className="landing-hero wrap" aria-labelledby="hero-title">
-            <div className="hero-copy">
-              <p className="product-label"><span className="label-rule" aria-hidden="true" /> 이력서 · 자기소개서 작성 도구</p>
-              <h1 id="hero-title">한 번 쓴 내 이력,<br /><em>지원 양식에 맞게.</em></h1>
-              <p className="hero-intro">이력서는 Intro에 한 번 작성하세요. 로그인한 채용 지원서를 연결하면 버튼 한 번으로 내 경험과 지원 동기를 각 문항에 채워요.</p>
-              <div className="hero-actions">
-                <Link href="/dashboard" className="primary-action"><Pencil size={17} aria-hidden="true" />내 이력서 작성하기</Link>
-                <Link href="/guide" className="secondary-action">사용 방법 보기</Link>
-              </div>
-            </div>
-            <FeatureVideo id="how" className="workflow-video" priority src="/media/resume-workflow.mp4" poster="/media/resume-workflow.webp" width={960} height={640}
-              name="작성 과정 영상" caption="같은 경험이 경력형의 두 입력칸과 자소서형의 한 문항에 들어가는 과정"
-              description="영상 내용: 원본에 적어 둔 인턴 경험이 경력형 양식에서는 담당 업무와 주요 성과 두 칸에 나뉘어 들어가고, 문항형 양식에서는 한 문항의 답으로 합쳐지는 과정을 보여 줍니다." />
-          </section>
-        </div>
+        <LandingHero />
 
         <FeatureIndex />
 

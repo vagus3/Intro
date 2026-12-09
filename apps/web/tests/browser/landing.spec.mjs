@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// 랜딩 머리의 계정 버튼: 로그인 전에는 "로그인 · 회원가입" 하나만, 로그인한 뒤에는 "계정"과 "내 이력서".
-// "채용 양식에 작성" 탭은 랜딩 머리에서 뺐다(작업실 안의 탭은 그대로).
+// 랜딩 머리: 기능별 탭 없이 '서비스 이용하러 가기' 하나로 플랫폼(내 이력서)에 들어간다.
+// 그 옆에는 로그인 전 "로그인 · 회원가입", 로그인 뒤 "계정".
 const user = {id:"u-1", email:"jiwon@example.com", display:"jiwon", has_usable_password:false};
 
 async function mockSession(page, session) {
@@ -10,30 +10,47 @@ async function mockSession(page, session) {
   }));
 }
 
-test("로그인 전: 머리에는 로그인 · 회원가입 버튼만 있고 채용 양식에 작성 탭은 없다", async ({page}) => {
+test("로그인 전: 머리에는 로그인 · 회원가입과 서비스 이용하러 가기만 있고 기능 탭은 없다", async ({page}) => {
   await mockSession(page, {status:401, data:{}, meta:{is_authenticated:false}});
   await page.goto("/");
   const header = page.locator("header.landing-nav");
   await expect(header.getByRole("link", {name:"로그인 · 회원가입", exact:true})).toHaveAttribute("href", "/auth/login");
-  await expect(header.getByRole("link", {name:"내 이력서", exact:true})).toHaveCount(0);
+  await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toHaveAttribute("href", "/dashboard");
   await expect(header.getByRole("link", {name:"계정", exact:true})).toHaveCount(0);
-  await expect(header.getByRole("link", {name:"채용 양식에 작성"})).toHaveCount(0);
+  await expect(header.getByRole("navigation")).toHaveCount(0);
+  for (const name of ["채용 사이트", "지원 현황", "경험 보관함", "공고 가져오기", "요금제"]) {
+    await expect(header.getByRole("link", {name, exact:true})).toHaveCount(0);
+  }
 });
 
-test("로그인 서버에 연결할 수 없을 때도 로그인 · 회원가입 버튼을 보여 준다", async ({page}) => {
+test("로그인 서버에 연결할 수 없을 때도 로그인 · 회원가입과 서비스 이용하러 가기를 보여 준다", async ({page}) => {
   await page.goto("/");
   const header = page.locator("header.landing-nav");
   await expect(header.getByRole("link", {name:"로그인 · 회원가입", exact:true})).toHaveAttribute("href", "/auth/login");
-  await expect(header.getByRole("link", {name:"내 이력서", exact:true})).toHaveCount(0);
+  await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toHaveAttribute("href", "/dashboard");
 });
 
-test("로그인 뒤: 머리에는 계정과 내 이력서 버튼이 있다", async ({page}) => {
+test("로그인 뒤: 머리에는 계정과 서비스 이용하러 가기가 있다", async ({page}) => {
   await mockSession(page, {status:200, data:{user}, meta:{is_authenticated:true}});
   await page.goto("/");
   const header = page.locator("header.landing-nav");
-  await expect(header.getByRole("link", {name:"내 이력서", exact:true})).toHaveAttribute("href", "/dashboard");
+  await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toHaveAttribute("href", "/dashboard");
   await expect(header.getByRole("link", {name:"계정", exact:true})).toHaveAttribute("href", "/settings/account");
   await expect(header.getByRole("link", {name:"로그인 · 회원가입", exact:true})).toHaveCount(0);
+});
+
+test("머리는 스크롤해도 위에 붙어 있고, 휴대폰에서는 '로그인'으로 줄여 한 줄에 들어간다", async ({page}) => {
+  await mockSession(page, {status:401, data:{}, meta:{is_authenticated:false}});
+  await page.setViewportSize({width:360, height:740});
+  await page.goto("/");
+  const header = page.locator("header.landing-nav");
+  const login = header.getByRole("link", {name:"로그인 · 회원가입", exact:true});
+  await expect(login).toHaveText("로그인", {useInnerText:true});
+  await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.mouse.wheel(0, 900);
+  await expect(header).toHaveAttribute("data-scrolled");
+  expect((await header.boundingBox()).y).toBe(0);
 });
 
 test("랜딩 푸터: 고객센터 링크는 /help로 가고 옛 FAQ 앵커 링크는 없다", async ({page}) => {
@@ -225,5 +242,70 @@ test.describe("화면 확인", () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await page.screenshot({fullPage:true, path:testInfo.outputPath("landing-390.png")});
+  });
+});
+
+// 첫 화면: 가운데 제목의 '지원' 자리에 사이트 이름이 바뀌어 들어가고, 사이트 띠에서 고르면 멈춘다.
+test.describe("첫 화면", () => {
+  const word = page => page.locator('.hero-swap em[data-state="on"]');
+  const strip = page => page.getByRole("group", {name:"이 채용 사이트의 지원 양식에 맞춰 채워요"});
+
+  test("제목은 한 문장으로 읽히고, '지원' 자리에 채용 사이트 이름이 차례로 들어간다", async ({page}) => {
+    await offline(page);
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.goto("/");
+    await expect(page.getByRole("heading", {level:1})).toHaveAccessibleName("한 번 쓴 내 이력, 지원 양식에 맞게.");
+    await expect(word(page)).toHaveText("지원");
+    await expect(word(page)).toHaveText("원티드", {timeout:6000});
+    await expect(page.locator("canvas.hero-field")).toHaveAttribute("aria-hidden", "true");
+    await expect(page.locator("#how video")).toHaveCount(1);
+  });
+
+  test("사이트를 누르면 제목이 그 사이트로 멈추고, 다시 누르면 다시 바뀐다", async ({page}) => {
+    await offline(page);
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.goto("/");
+    const jobkorea = strip(page).getByRole("button", {name:"잡코리아", exact:true});
+    await jobkorea.dispatchEvent("click");
+    await expect(jobkorea).toHaveAttribute("aria-pressed", "true");
+    await expect(word(page)).toHaveText("잡코리아");
+    await page.waitForTimeout(3200);
+    await expect(word(page)).toHaveText("잡코리아");
+    await jobkorea.dispatchEvent("click");
+    await expect(jobkorea).toHaveAttribute("aria-pressed", "false");
+    await expect(word(page)).not.toHaveText("잡코리아", {timeout:6000});
+  });
+
+  test("움직임 멈추기 버튼은 띠와 제목을 멈춘다", async ({page}) => {
+    await offline(page);
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.goto("/");
+    await page.getByRole("button", {name:"움직임 멈추기"}).click();
+    await expect(page.getByRole("button", {name:"움직임 다시 켜기"})).toBeVisible();
+    await expect(page.locator(".hero-marquee ul").first()).toHaveCSS("animation-play-state", "paused");
+    const before = await word(page).textContent();
+    await page.waitForTimeout(3200);
+    await expect(word(page)).toHaveText(before);
+  });
+
+  test("동작 줄이기면 띠는 멈춘 채 사이트를 모두 보여 주고, 제목은 '지원'에 머문다", async ({page}) => {
+    await offline(page);
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.goto("/");
+    const chips = strip(page).getByRole("button");
+    await expect(chips).toHaveCount(13);
+    for (const chip of await chips.all()) await expect(chip).toBeInViewport();
+    await expect(page.getByRole("button", {name:"움직임 멈추기"})).toHaveCount(0);
+    await page.waitForTimeout(3000);
+    await expect(word(page)).toHaveText("지원");
+    await strip(page).getByRole("button", {name:"LinkedIn"}).click();
+    await expect(word(page)).toHaveText("LinkedIn");
+  });
+
+  test("색은 시스템 설정의 배경색을 따른다(쿨 그레이)", async ({page}) => {
+    await offline(page);
+    await page.addInitScript(() => localStorage.setItem("intro.display.coolBackground", "1"));
+    await page.goto("/");
+    await expect(page.locator(".landing")).toHaveCSS("background-color", "rgb(237, 241, 247)");
   });
 });

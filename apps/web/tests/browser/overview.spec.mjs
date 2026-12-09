@@ -6,8 +6,10 @@ test("지원서 목록 주소는 지원 현황으로 옮겨지고 메뉴에서 �
   const menu = page.getByRole("navigation", {name:"주 메뉴"});
   await expect(menu.getByRole("link", {name:"지원 현황"})).toHaveAttribute("aria-current", "page");
   await expect(menu.getByRole("link", {name:"지원서 목록"})).toHaveCount(0);
+  // 랜딩 머리에는 기능 탭 대신 '서비스 이용하러 가기'만 있다
   await page.goto("/");
-  await expect(page.getByRole("navigation", {name:"플랫폼 주요 기능"}).getByRole("link", {name:"지원 현황"})).toBeVisible();
+  await expect(page.getByRole("navigation", {name:"플랫폼 주요 기능"})).toHaveCount(0);
+  await expect(page.locator("header.landing-nav").getByRole("link", {name:"서비스 이용하러 가기"})).toHaveAttribute("href", "/dashboard");
   await expect(page.getByRole("link", {name:"지원서 목록"})).toHaveCount(0);
 });
 
