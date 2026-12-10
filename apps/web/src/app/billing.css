@@ -27,15 +27,17 @@
 .plan-button[data-variant="secondary"]:hover:not(:disabled) { border-color: var(--color-rule-strong); }
 .plan-button:disabled { cursor: not-allowed; opacity: .65; }
 .plan-note { margin-top: .6rem; color: var(--color-ink-faint); font-size: .78rem; text-align: center; }
-.plan-trial { display: block; margin-top: .35rem; color: var(--color-accent); font-size: .85rem; font-weight: 600; text-align: center; text-decoration: underline; text-underline-offset: .2em; }
+.plan-trial { display: flex; align-items: center; justify-content: center; min-height: 2.5rem; margin-top: .5rem; padding: .45rem .9rem; border: 1px solid var(--color-accent); border-radius: .6rem; background: var(--color-sheet); color: var(--color-accent); font-size: .85rem; font-weight: 600; text-align: center; transition: background-color .16s; }
+.plan-trial:is(:hover, :focus-visible) { background: var(--color-accent-wash); }
 .plan-body { padding: 1.3rem 1.6rem 1.6rem; }
 .plan-body > p { margin-bottom: .75rem; color: var(--color-ink-soft); font-size: .88rem; }
 .plan-features { display: flex; flex-direction: column; gap: .55rem; color: var(--color-ink); font-size: .9rem; line-height: 1.5; list-style: none; }
 .plan-features li { display: flex; gap: .55rem; }
 .plan-features svg { flex-shrink: 0; margin-top: .2rem; color: var(--color-ink-soft); }
 .pricing-notes { max-width: 46rem; margin: 2rem auto 0; color: var(--color-ink-faint); font-size: .84rem; line-height: 1.8; text-align: center; }
-.pricing-notes a, .pricing-business a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
-.pricing-notes a:hover, .pricing-business a:hover { color: var(--color-ink); }
+/* 밑줄 대신 작은 버튼 모양(문장 안에서도 눌리는 곳이 보이게) */
+.pricing-notes a, .pricing-business a { display: inline-flex; align-items: center; margin-block: .1rem; padding: .05rem .6rem; border: 1px solid var(--color-rule-strong); border-radius: 99px; background: var(--color-sheet); color: var(--color-ink-soft); line-height: 1.6; transition: border-color .16s, color .16s; }
+.pricing-notes a:is(:hover, :focus-visible), .pricing-business a:is(:hover, :focus-visible) { border-color: var(--color-accent); color: var(--color-accent); }
 .pricing-faq { max-width: 46rem; margin: 2.75rem auto 0; }
 .pricing-faq h2 { margin-bottom: .4rem; color: var(--color-ink); font-size: 1.15rem; font-weight: 600; }
 .pricing-faq details { border-bottom: 1px solid var(--color-rule); }

@@ -69,7 +69,7 @@ export function MarkedEditor({ value, onChange, terms, overflowAt, label, placeh
           {text}
         </mark>
       ) : (
-        <mark key={i} className="rounded-[2px] bg-over-wash text-transparent underline decoration-over decoration-2 underline-offset-[6px]">
+        <mark key={i} className="rounded-[3px] bg-over/15 text-transparent ring-1 ring-over/45 [box-decoration-break:clone]">
           {text}
         </mark>
       ),
