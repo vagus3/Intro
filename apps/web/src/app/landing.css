@@ -33,7 +33,6 @@
 .nav-action { background: var(--navy); color: white; font-size: .9rem; gap: .4rem; border-radius: 999px; padding-inline: 1.1rem .95rem; }
 .nav-action svg { transition: transform .18s; }
 .nav-action:hover svg { transform: translateX(2px); }
-.landing-login .label-short { display: none; }
 .nav-action:hover { background: #303c60; }
 .product-label { display: flex; align-items: center; gap: .55rem; font-size: .92rem; font-weight: 600; color: var(--blue); }
 .label-rule { width: 1.8rem; height: 2px; background: currentColor; }
@@ -103,7 +102,5 @@
 @media (max-width: 30rem) {
   .landing-nav-inner { min-height: 3.75rem; }
   .landing-login { padding-inline: .5rem; }
-  .landing-login .label-long { display: none; }
-  .landing-login .label-short { display: inline; }
   .nav-action { min-height: 2.5rem; padding-inline: .85rem .75rem; font-size: .84rem; }
 }

@@ -1,5 +1,6 @@
 import { AppSidebar } from "@/components/app-sidebar";
 
+import { WelcomeInvite } from "@/components/welcome-invite";
 import { WritingTabs } from "@/components/writing-tabs";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -10,6 +11,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <WritingTabs />
         {children}
       </main>
+      <WelcomeInvite />
     </div>
   );
 }

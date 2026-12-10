@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // 랜딩 머리: 기능별 탭 없이 '서비스 이용하러 가기' 하나로 플랫폼(내 이력서)에 들어간다.
-// 그 옆에는 로그인 전 "로그인 · 회원가입", 로그인 뒤 "계정".
+// 로그인·회원가입 링크는 없다(가입 안내는 플랫폼 화면 위 모달: welcome.spec.mjs). 로그인 뒤에는 "계정"이 보인다.
 const user = {id:"u-1", email:"jiwon@example.com", display:"jiwon", has_usable_password:false};
 
 async function mockSession(page, session) {
@@ -10,12 +10,13 @@ async function mockSession(page, session) {
   }));
 }
 
-test("로그인 전: 머리에는 로그인 · 회원가입과 서비스 이용하러 가기만 있고 기능 탭은 없다", async ({page}) => {
+test("로그인 전: 머리에는 서비스 이용하러 가기만 있고 로그인·회원가입 링크와 기능 탭은 없다", async ({page}) => {
   await mockSession(page, {status:401, data:{}, meta:{is_authenticated:false}});
   await page.goto("/");
   const header = page.locator("header.landing-nav");
-  await expect(header.getByRole("link", {name:"로그인 · 회원가입", exact:true})).toHaveAttribute("href", "/auth/login");
-  await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toHaveAttribute("href", "/dashboard");
+  await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toHaveAttribute("href", "/dashboard?welcome=1");
+  await expect(header.getByRole("link", {name:/로그인|회원가입/})).toHaveCount(0);
+  await expect(header.locator('a[href^="/auth/"]')).toHaveCount(0);
   await expect(header.getByRole("link", {name:"계정", exact:true})).toHaveCount(0);
   await expect(header.getByRole("navigation")).toHaveCount(0);
   for (const name of ["채용 사이트", "지원 현황", "경험 보관함", "공고 가져오기", "요금제"]) {
@@ -23,11 +24,11 @@ test("로그인 전: 머리에는 로그인 · 회원가입과 서비스 이용�
   }
 });
 
-test("로그인 서버에 연결할 수 없을 때도 로그인 · 회원가입과 서비스 이용하러 가기를 보여 준다", async ({page}) => {
+test("로그인 서버에 연결할 수 없을 때도 서비스 이용하러 가기는 그대로 보인다", async ({page}) => {
   await page.goto("/");
   const header = page.locator("header.landing-nav");
-  await expect(header.getByRole("link", {name:"로그인 · 회원가입", exact:true})).toHaveAttribute("href", "/auth/login");
-  await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toHaveAttribute("href", "/dashboard");
+  await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toHaveAttribute("href", "/dashboard?welcome=1");
+  await expect(header.getByRole("link", {name:/로그인|회원가입/})).toHaveCount(0);
 });
 
 test("로그인 뒤: 머리에는 계정과 서비스 이용하러 가기가 있다", async ({page}) => {
@@ -36,16 +37,14 @@ test("로그인 뒤: 머리에는 계정과 서비스 이용하러 가기가 있
   const header = page.locator("header.landing-nav");
   await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toHaveAttribute("href", "/dashboard");
   await expect(header.getByRole("link", {name:"계정", exact:true})).toHaveAttribute("href", "/settings/account");
-  await expect(header.getByRole("link", {name:"로그인 · 회원가입", exact:true})).toHaveCount(0);
+  await expect(header.getByRole("link", {name:/로그인|회원가입/})).toHaveCount(0);
 });
 
-test("머리는 스크롤해도 위에 붙어 있고, 휴대폰에서는 '로그인'으로 줄여 한 줄에 들어간다", async ({page}) => {
+test("머리는 스크롤해도 위에 붙어 있고, 휴대폰에서도 한 줄에 들어간다", async ({page}) => {
   await mockSession(page, {status:401, data:{}, meta:{is_authenticated:false}});
   await page.setViewportSize({width:360, height:740});
   await page.goto("/");
   const header = page.locator("header.landing-nav");
-  const login = header.getByRole("link", {name:"로그인 · 회원가입", exact:true});
-  await expect(login).toHaveText("로그인", {useInnerText:true});
   await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.mouse.wheel(0, 900);
