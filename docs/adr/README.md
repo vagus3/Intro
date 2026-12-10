@@ -10,3 +10,5 @@
 | [0004](0004-envelope-encryption-per-user-keys.md) | 사용자별 키 봉투 암호화 + RLS | 채택 |
 | [0005](0005-no-credentials-no-crawling.md) | 타 사이트 비밀번호 저장·서버 크롤링 금지, 브라우저 확장 사용 | 채택 |
 | [0006](0006-passwordless-bff-session.md) | 비밀번호 없는 로그인 + BFF 세션 쿠키 | 채택 |
+| [0007](0007-server-resume-storage.md) | 로그인한 사용자의 이력서를 서버에 봉인 문서로 저장 | 채택 |
+| [0008](0008-support-inquiries-operator-access.md) | 고객센터 문의는 봉인하지 않고 운영자 전용 RLS 경로로 읽음 | 채택 |

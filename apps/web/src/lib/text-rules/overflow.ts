@@ -23,6 +23,15 @@ function legacyBytes(g: string, encoding: "cp949" | "shift_jis"): number {
 export function overflowIndex(text: string, rule: CountRule, limit: Limit): number | null {
   segmenter ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
   const basis = limit.basis ?? "with_spaces";
+  if (basis === "words") {
+    // 제한 단어 수를 넘는 첫 단어의 시작 위치
+    let words = 0;
+    for (const match of text.matchAll(/[^\s\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/gu)) {
+      words += 1;
+      if (words > limit.max) return match.index ?? null;
+    }
+    return null;
+  }
   const encoding = rule.encoding ?? "utf8";
   let used = 0;
   for (const { segment, index } of segmenter.segment(text)) {
