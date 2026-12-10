@@ -222,10 +222,10 @@ export const FAQ: readonly FaqEntry[] = [
     category: "library",
     q: ["경험 보관함은 무엇에 쓰나요?", "What is the experience library for?"],
     a: [
-      "기술 스택·강점·활동(동아리·대외활동·수상·자격증 등)을 직접 추가하고 이력서의 경력·프로젝트와 함께 모아 봐요. 항목을 골라 공고의 필수·우대 기술과 인재상에 맞는지 바로 비교하고, 공고별 이력서로 넣을 항목과 순서를 정할 수 있어요. 기본 이력서는 바뀌지 않아요.",
-      "Add your tech stack, strengths and activities (clubs, extracurriculars, awards, certifications and more), and see them alongside the career and project entries in your résumé. Pick items to check them against a posting's required and preferred skills and the kind of person it's looking for, then choose which items go into a résumé for that posting, and in what order. Your main résumé stays unchanged.",
+      "기술 스택·강점·활동(동아리·대외활동·수상·자격증 등)을 직접 추가하고, 이력서의 경력·프로젝트와 함께 종류별 네 칸 보드로 모아 봐요. 경험 지도에서는 같은 기술 이름이나 태그로 이어진 항목을 한눈에 볼 수 있어요. ‘맞는 공고’는 고른 항목(고르지 않으면 보관함 전체)이 공고의 필수·우대 기술과 인재상을 얼마나 채우는지로 순위를 매기고, 공고에 맞는 조합을 골라 공고별 이력서로 만들 수 있어요. 기본 이력서는 바뀌지 않아요.",
+      "Add your tech stack, strengths and activities (clubs, extracurriculars, awards, certifications and more), and see them with the career and project entries from your résumé on a four-part board. The experience map shows which items connect through a shared skill or tag. ‘Matching postings’ ranks postings by how much of their required and preferred skills and talent your picked items (or your whole library) cover, and can pick a set for a posting and turn it into a résumé for that posting. Your main résumé stays unchanged.",
     ],
-    keywords: ["보관함", "기술 스택", "강점", "활동", "자격증"],
+    keywords: ["보관함", "기술 스택", "강점", "활동", "자격증", "경험 지도", "맞는 공고"],
     links: [{ href: "/vault", label: ["경험 보관함 열기", "Open the library"] }],
   },
   {

@@ -1,21 +1,27 @@
 "use client";
 
-import Link from "next/link";
 import clsx from "clsx";
-import { useState } from "react";
+import { LayoutGrid, Network, Search } from "lucide-react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
 
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { useCopy } from "@/components/display-preferences";
-import { Chip, LinkButton } from "@/components/ui";
+import { LinkButton } from "@/components/ui";
 import { postings } from "@/lib/mock-data";
 import { pruneRefs } from "@/lib/resume-variants";
-import { CARD_KIND_LABEL, completeness, LEVEL_LABEL, type BankCard, type VaultItem } from "@/lib/vault-items";
+import { searchCards } from "@/lib/vault-board";
+import type { BankCard, VaultItem } from "@/lib/vault-items";
+import { hitsByRef, matchPosting, postingTarget, suggestRefs, type CardHit } from "@/lib/vault-match";
 import { itemStore, variantStore } from "@/lib/vault-store";
 
+import { BoardView } from "./board-view";
+import { ExperienceMap } from "./experience-map";
 import { ItemForm } from "./item-form";
+import { MatchingPostings } from "./matching-postings";
 import { RecommendPanel } from "./recommend-panel";
 
-type Filter = "all" | "resume" | "skill" | "trait" | "activity";
+export type BankLayout = "board" | "map";
 
 type Props = {
   items: VaultItem[];
@@ -25,31 +31,30 @@ type Props = {
   editId: string;
   editable: boolean;
   name: string;
+  layout: BankLayout;
   onQuery: (next: Record<string, string | null>) => void;
 };
 
-export function BankView({ items, cards, postingId, addKind, editId, editable, name, onQuery }: Props) {
+const NO_HITS: ReadonlyMap<string, CardHit[]> = new Map();
+const NO_REFS: ReadonlySet<string> = new Set();
+
+export function BankView({ items, cards, postingId, addKind, editId, editable, name, layout, onQuery }: Props) {
   const t = useCopy();
-  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState<BankCard | null>(null);
 
-  const visible = cards.filter(card => {
-    if (filter === "all") return true;
-    if (filter === "resume") return card.source === "resume";
-    return card.kind === filter;
-  });
-  const count = (kind: Filter) => (kind === "all" ? cards.length : kind === "resume" ? cards.filter(c => c.source === "resume").length : cards.filter(c => c.kind === kind).length);
-  const selectedCards = cards.filter(card => selected.includes(card.ref));
+  const visible = useMemo(() => searchCards(cards, query), [cards, query]);
+  const selectedCards = useMemo(() => cards.filter(card => selected.includes(card.ref)), [cards, selected]);
+  const posting = postings.find(entry => entry.id === postingId);
+  const target = useMemo(() => (posting ? postingTarget(posting) : null), [posting]);
+  // 공고를 고르면 보관함 전체에서 어느 카드가 어떤 공고 용어를 채우는지, 어떤 카드를 담으면 좋은지 표시한다.
+  const hits = useMemo(() => (target ? hitsByRef(matchPosting(target, cards)) : NO_HITS), [target, cards]);
+  const suggested = useMemo(() => (target ? new Set(suggestRefs(target, cards)) : NO_REFS), [target, cards]);
   const editingItem = editId ? items.find(item => item.id === editId) ?? null : null;
   const formKind = editingItem ? editingItem.kind : addKind === "skill" || addKind === "trait" || addKind === "activity" ? addKind : null;
-  const filters: Array<[Filter, string, string]> = [
-    ["all", "전체", "All"],
-    ["resume", "이력서 경력·프로젝트", "From résumé"],
-    ["skill", "기술 스택", "Skills"],
-    ["trait", "성격·강점", "Strengths"],
-    ["activity", "활동", "Activities"],
-  ];
+  const searching = query.trim().length > 0;
+  const hiddenPicked = selectedCards.filter(card => !visible.includes(card)).length;
 
   function toggle(ref: string) {
     setSelected(current => (current.includes(ref) ? current.filter(item => item !== ref) : [...current, ref]));
@@ -64,150 +69,149 @@ export function BankView({ items, cards, postingId, addKind, editId, editable, n
     setPending(null);
   }
 
-  const subtitleOf = (card: BankCard) => (card.kind === "skill" ? (card.level ? t(LEVEL_LABEL[card.level][0], LEVEL_LABEL[card.level][1]) : "") : card.subtitle);
+  const layouts: Array<[BankLayout, string, string, typeof LayoutGrid]> = [
+    ["board", "보드", "Board", LayoutGrid],
+    ["map", "경험 지도", "Map", Network],
+  ];
 
   return (
     <div className={clsx("grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]", selectedCards.length > 0 && "pb-20 lg:pb-0")}>
-    <div className="flex min-w-0 flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <LinkButton id="add-skill" href="/vault?add=skill" scroll={false} variant="secondary">
-          {t("기술 스택 추가", "Add skill")}
-        </LinkButton>
-        <LinkButton id="add-trait" href="/vault?add=trait" scroll={false} variant="secondary">
-          {t("성격·강점 추가", "Add strength")}
-        </LinkButton>
-        <LinkButton id="add-activity" href="/vault?add=activity" scroll={false} variant="secondary">
-          {t("활동 추가", "Add activity")}
-        </LinkButton>
-      </div>
-
-      <div role="group" aria-label={t("종류로 거르기", "Filter by kind")} className="flex flex-wrap gap-2">
-        {filters.map(([key, ko, en]) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={filter === key}
-            onClick={() => setFilter(key)}
-            className={clsx("h-8 rounded-full border px-3 text-sm", filter === key ? "border-ink bg-ink text-white" : "border-rule bg-sheet text-ink-soft")}
-          >
-            {t(ko, en)} {count(key)}
-          </button>
-        ))}
-        <button type="button" onClick={() => setSelected(visible.map(c => c.ref))} className="h-8 px-2 text-sm underline underline-offset-4">
-          {t("보이는 항목 모두 선택", "Select all shown")}
-        </button>
-        <button type="button" onClick={() => setSelected([])} className="h-8 px-2 text-sm underline underline-offset-4">
-          {t("선택 해제", "Clear")}
-        </button>
-      </div>
-
-      {formKind && editable ? (
-        <ItemForm
-          key={`${formKind}-${editingItem?.id ?? "new"}`}
-          kind={formKind}
-          editing={editingItem}
-          items={items}
-          onDone={() => onQuery({ add: null, edit: null })}
-        />
-      ) : null}
-
-      {cards.length === 0 ? (
-        <div className="sheet flex flex-col gap-3 p-6 text-sm">
-          <p className="font-semibold">{t("아직 보관함이 비어 있어요", "Your library is empty")}</p>
-          <p className="text-ink-soft">
-            {t(
-              "이력서에 적은 경력·프로젝트는 여기에 자동으로 보여요. 이력서에 없는 기술 스택, 성격·강점, 동아리·수상 같은 활동을 직접 추가해 보세요.",
-              "Career and project entries from your résumé appear here automatically. Add skills, strengths and activities that aren't on your résumé.",
-            )}
-          </p>
-          <p className="text-ink-faint">{t("예: React · 자신 있음 / 끝까지 파고드는 끈기 / 교내 해커톤 우수상 (2025.05)", "e.g. React · Confident / Persistence / Hackathon award (2025.05)")}</p>
-          <div>
-            <Link href="/dashboard" className="underline underline-offset-4">{t("이력서 작성하기", "Write your résumé")}</Link>
-          </div>
+      <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <LinkButton id="add-skill" href="/vault?add=skill" scroll={false} variant="secondary">
+            {t("기술 스택 추가", "Add skill")}
+          </LinkButton>
+          <LinkButton id="add-trait" href="/vault?add=trait" scroll={false} variant="secondary">
+            {t("성격·강점 추가", "Add strength")}
+          </LinkButton>
+          <LinkButton id="add-activity" href="/vault?add=activity" scroll={false} variant="secondary">
+            {t("활동 추가", "Add activity")}
+          </LinkButton>
         </div>
-      ) : visible.length === 0 ? (
-        <p className="text-sm text-ink-soft">{t("이 종류의 항목이 아직 없어요.", "No items of this kind yet.")}</p>
-      ) : (
-        <ul aria-label={t("보관함 항목", "Library items")} className="grid gap-3">
-          {visible.map(card => {
-            const gaps = completeness(card);
-            const isItem = card.source === "bank";
-            const item = isItem ? items.find(i => i.id === card.id) : undefined;
-            const title = card.title.trim() || `${t("제목 없는", "Untitled")} ${t(CARD_KIND_LABEL[card.kind][0], CARD_KIND_LABEL[card.kind][1])}`;
-            return (
-              <li key={card.ref} className="sheet flex gap-3 p-4">
+
+        {formKind && editable ? (
+          <ItemForm
+            key={`${formKind}-${editingItem?.id ?? "new"}`}
+            kind={formKind}
+            editing={editingItem}
+            items={items}
+            onDone={() => onQuery({ add: null, edit: null })}
+          />
+        ) : null}
+
+        {cards.length === 0 ? (
+          <div className="sheet flex flex-col gap-3 p-6 text-sm">
+            <p className="font-semibold">{t("아직 보관함이 비어 있어요", "Your library is empty")}</p>
+            <p className="text-ink-soft">
+              {t(
+                "이력서에 적은 경력·프로젝트는 여기에 자동으로 보여요. 이력서에 없는 기술 스택, 성격·강점, 동아리·수상 같은 활동을 직접 추가해 보세요.",
+                "Career and project entries from your résumé appear here automatically. Add skills, strengths and activities that aren't on your résumé.",
+              )}
+            </p>
+            <p className="text-ink-faint">{t("예: React · 자신 있음 / 끝까지 파고드는 끈기 / 교내 해커톤 우수상 (2025.05)", "e.g. React · Confident / Persistence / Hackathon award (2025.05)")}</p>
+            <div>
+              <Link href="/dashboard" className="underline underline-offset-4">{t("이력서 작성하기", "Write your résumé")}</Link>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative min-w-[14rem] flex-1">
+                <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
+                <label htmlFor="vault-search" className="sr-only">
+                  {t("보관함 검색", "Search library")}
+                </label>
                 <input
-                  type="checkbox"
-                  id={`select-${card.ref}`}
-                  checked={selected.includes(card.ref)}
-                  onChange={() => toggle(card.ref)}
-                  aria-label={`${t("선택", "Select")}: ${title}`}
-                  className="mt-1 size-4 shrink-0"
+                  id="vault-search"
+                  type="search"
+                  value={query}
+                  onChange={event => setQuery(event.target.value)}
+                  placeholder={t("기술·활동·태그로 찾기", "Find by skill, activity or tag")}
+                  className="h-10 w-full rounded-control border border-rule-strong bg-sheet pl-9 pr-3 text-sm text-ink placeholder:text-ink-faint focus:border-ink"
                 />
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <div className="flex flex-wrap items-center gap-2 text-2xs text-ink-soft">
-                    <Chip>{t(CARD_KIND_LABEL[card.kind][0], CARD_KIND_LABEL[card.kind][1])}</Chip>
-                    {card.source === "resume" ? <Chip>{t("이력서", "Résumé")}</Chip> : null}
-                    {card.period ? <span>{card.period}</span> : null}
-                  </div>
-                  <p className="font-semibold text-ink">{title}</p>
-                  {subtitleOf(card) ? <p className="text-sm text-ink-soft">{subtitleOf(card)}</p> : null}
-                  {card.text ? <p className="prose-writing line-clamp-2 font-serif text-sm text-ink">{card.text}</p> : null}
-                  {card.tags.length ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {card.tags.map(tag => <Chip key={tag}>{tag}</Chip>)}
-                    </div>
-                  ) : null}
-                  {gaps.length ? (
-                    <ul className="flex flex-wrap gap-1.5 text-2xs text-ink-soft" aria-label={t("빠진 정보", "Missing details")}>
-                      {gaps.map(gap => <li key={gap.code}>· {t(gap.ko, gap.en)}</li>)}
-                    </ul>
-                  ) : null}
-                  <div className="flex flex-wrap gap-3 text-sm">
-                    {isItem && item ? (
-                      <>
-                        <Link href={`/vault?edit=${item.id}`} scroll={false} id={`edit-${item.id}`} className="underline underline-offset-4">
-                          {t("수정", "Edit")}
-                        </Link>
-                        <button type="button" id={`delete-${item.id}`} onClick={() => setPending(card)} className="underline underline-offset-4">
-                          {t("삭제", "Delete")}
-                        </button>
-                      </>
-                    ) : (
-                      <Link href={`/dashboard#entry-${card.id}`} className="underline underline-offset-4">
-                        {t("이력서에서 수정", "Edit in résumé")}
-                      </Link>
+              </div>
+              <div role="group" aria-label={t("보기 방식", "Layout")} className="inline-flex rounded-control border border-rule-strong bg-sheet p-0.5">
+                {layouts.map(([key, ko, en, Icon]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={layout === key}
+                    onClick={() => onQuery({ layout: key === "map" ? "map" : null })}
+                    className={clsx(
+                      "inline-flex h-8 items-center gap-1.5 rounded-[6px] px-3 text-sm",
+                      layout === key ? "bg-ink font-medium text-white" : "text-ink-soft hover:text-ink",
                     )}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                  >
+                    <Icon size={15} aria-hidden="true" />
+                    {t(ko, en)}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-    </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <p role="status" className="text-ink-soft">
+                {searching ? t(`${visible.length}개 찾음`, `${visible.length} found`) : t(`항목 ${cards.length}개`, `${cards.length} items`)}
+                {selectedCards.length ? t(` · ${selectedCards.length}개 고름`, ` · ${selectedCards.length} picked`) : ""}
+                {hiddenPicked ? t(`(검색에 가려진 ${hiddenPicked}개 포함)`, ` (${hiddenPicked} hidden by search)`) : ""}
+              </p>
+              <button type="button" onClick={() => setSelected(current => [...new Set([...current, ...visible.map(c => c.ref)])])} className="underline underline-offset-4">
+                {t("보이는 항목 모두 선택", "Select all shown")}
+              </button>
+              <button type="button" onClick={() => setSelected([])} className="underline underline-offset-4">
+                {t("선택 해제", "Clear")}
+              </button>
+            </div>
 
-      <RecommendPanel
-        selected={selectedCards}
-        allCards={cards}
-        postingId={postingId}
-        name={name}
-        onPosting={id => onQuery({ posting: id || null })}
-        postingOptions={postings}
-      />
+            {layout === "map" ? (
+              <ExperienceMap cards={visible} selected={selected} onToggle={toggle} hits={hits} />
+            ) : (
+              <BoardView
+                cards={visible}
+                items={items}
+                selected={selected}
+                onToggle={toggle}
+                onDelete={setPending}
+                hits={hits}
+                suggested={suggested}
+                searching={searching}
+              />
+            )}
+          </>
+        )}
+      </div>
+
+      <aside aria-label={t("공고와 맞춰 보기", "Compare with postings")} className="flex min-w-0 flex-col gap-6 lg:self-start">
+        <MatchingPostings
+          cards={cards}
+          selected={selectedCards}
+          postingId={postingId}
+          postingOptions={postings}
+          editable={editable}
+          onPosting={id => onQuery({ posting: id || null })}
+          onSelect={setSelected}
+        />
+        <RecommendPanel
+          selected={selectedCards}
+          allCards={cards}
+          postingId={postingId}
+          name={name}
+          onPosting={id => onQuery({ posting: id || null })}
+          postingOptions={postings}
+        />
+      </aside>
 
       {selectedCards.length > 0 ? (
         <div className="fixed inset-x-0 bottom-0 z-10 border-t border-rule bg-sheet p-3 lg:hidden">
           <button
             type="button"
             onClick={() => {
-              document.getElementById("recommend-panel")?.scrollIntoView({ block: "start" });
-              document.getElementById("recommend-heading")?.focus();
+              document.getElementById("matching-heading")?.scrollIntoView({ block: "start" });
+              document.getElementById("matching-heading")?.focus();
             }}
             className="h-11 w-full rounded-full bg-ink text-sm font-semibold text-white"
           >
-            {t(`${selectedCards.length}개 선택됨 · 추천 받기`, `${selectedCards.length} selected · Get advice`)}
+            {t(`${selectedCards.length}개 고름 · 맞는 공고 보기`, `${selectedCards.length} picked · See matching postings`)}
           </button>
         </div>
       ) : null}

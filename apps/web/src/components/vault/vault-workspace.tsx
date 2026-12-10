@@ -12,7 +12,7 @@ import { bankCards } from "@/lib/vault-items";
 import type { DocSnapshot } from "@/lib/doc-sync";
 import clsx from "clsx";
 
-import { BankView } from "./bank-view";
+import { BankView, type BankLayout } from "./bank-view";
 import { TimelineView } from "./timeline-view";
 import { VariantsView } from "./variants-view";
 
@@ -30,6 +30,7 @@ export function VaultWorkspace() {
   const posting = params.get("posting") ?? "";
   const addKind = params.get("add") ?? "";
   const editId = params.get("edit") ?? "";
+  const layout: BankLayout = params.get("layout") === "map" ? "map" : "board";
   const { record } = useResumeRecord();
   const itemSnap = useItemsSnapshot();
   const variantSnap = useVariantsSnapshot();
@@ -129,6 +130,7 @@ export function VaultWorkspace() {
           editId={editId}
           editable={editable}
           name={record.profile.name ?? ""}
+          layout={layout}
           onQuery={setQuery}
         />
       ) : null}

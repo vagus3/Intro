@@ -91,7 +91,7 @@ export function RecommendPanel({ selected, allCards, postingId, name, postingOpt
   );
 
   return (
-    <section aria-labelledby="recommend-heading" className="sheet flex flex-col gap-5 p-5 lg:sticky lg:top-6 lg:self-start" tabIndex={-1} id="recommend-panel">
+    <section aria-labelledby="recommend-heading" className="sheet flex flex-col gap-5 p-5" tabIndex={-1} id="recommend-panel">
       <h2 id="recommend-heading" tabIndex={-1} className="text-lg font-semibold">
         {t("공고에 맞춰 추천 받기", "Match to a posting")}
       </h2>
