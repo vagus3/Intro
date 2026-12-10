@@ -336,6 +336,15 @@
   backdrop-filter: blur(5px);
 }
 html:has(.confirm-dialog[open]) { overflow: hidden; }
+/* 로그인 전 방문자에게 가입을 권하는 안내(닫을 수 있다). 뒤의 플랫폼 화면은 .confirm-dialog::backdrop의 흐림으로 보인다 */
+.welcome-dialog { position: fixed; width: min(27rem, calc(100% - 2rem)); }
+.welcome-close { position: absolute; top: .7rem; right: .7rem; display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; color: var(--color-ink-soft); border-radius: .6rem; }
+.welcome-close:is(:hover, :focus-visible) { color: var(--color-ink); background: var(--color-desk); }
+.welcome-dialog p + p { margin-top: .6rem; }
+.welcome-dialog p.welcome-free { font-size: .88rem; color: var(--color-ink-faint); }
+.welcome-actions { display: flex; flex-direction: column; gap: .55rem; margin-top: 1.4rem; }
+.welcome-actions :is(.action-solid, .auth-secondary) { width: 100%; justify-content: center; }
+.welcome-dialog p.welcome-login { margin-top: 1rem; text-align: center; font-size: .9rem; }
 .confirm-symbol { display: inline-grid; place-items: center; width: 2.65rem; height: 2.65rem; border-radius: .8rem; color: var(--color-accent); background: var(--color-accent-wash); }
 .confirm-dialog[data-destructive] .confirm-symbol { color: var(--color-over); background: var(--color-over-wash); }
 .confirm-dialog h2 { margin: .95rem 0 .4rem; font-size: 1.3rem; font-weight: 650; line-height: 1.4; }
