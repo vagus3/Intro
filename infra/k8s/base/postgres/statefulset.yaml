@@ -20,6 +20,9 @@ spec:
         app.kubernetes.io/part-of: intro
     spec:
       automountServiceAccountToken: false
+      # 같은 네임스페이스의 Service마다 POSTGRES_PORT=tcp://10.x.x.x:5432 같은 환경 변수가 자동으로 붙습니다(서비스 링크).
+      # Django가 읽는 POSTGRES_PORT와 이름이 겹쳐 DB 접속이 깨지므로 끕니다. 서비스는 DNS 이름(postgres, api)으로 찾습니다.
+      enableServiceLinks: false
       securityContext:
         seccompProfile:
           type: RuntimeDefault
