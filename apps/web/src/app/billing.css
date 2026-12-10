@@ -126,3 +126,14 @@
 .payment-status[data-status="failed"] { color: var(--color-over); }
 .payment-status[data-status="done"] { color: var(--color-grid-ink); }
 .billing-note { padding: .8rem 1rem; color: var(--color-ink-soft); background: var(--color-desk); border-radius: .7rem; font-size: .88rem; line-height: 1.6; }
+/* 친구 초대 */
+.invite-mine { display: grid; gap: .85rem; padding: 1.05rem 1.25rem; }
+.invite-mine + .setting-row { border-top: 1px solid var(--color-rule); }
+.invite-mine .account-identity p { margin-top: .2rem; color: var(--color-ink-soft); font-size: .91rem; }
+.invite-code { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.invite-code code { padding: .4rem .85rem; color: var(--color-ink); background: var(--color-desk); border: 1px dashed var(--color-rule-strong); border-radius: .6rem; font: 600 1.15rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; user-select: all; }
+.invite-stats { color: var(--color-ink-soft); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.invite-redeem-field { display: flex; gap: .5rem; }
+.invite-redeem-field input { width: 11rem; min-height: 2.85rem; padding: .5rem .75rem; color: var(--color-ink); background: #fbfcff; border: 1px solid #c7d1e0; border-radius: .55rem; font-size: 1rem; }
+.invite-redeem-field input[aria-invalid="true"] { border-color: var(--color-over); background: var(--color-over-wash); }
+.invite-redeem .invite-error { flex-basis: 100%; margin-top: 0; }

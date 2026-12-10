@@ -4,6 +4,8 @@
  *   금액은 서버가 다시 정하므로 화면 표시용이다.
  * - 결제 대행사는 토스페이먼츠. 서버가 꺼져 있거나(정적 미리보기) 결제를 켜지 않았으면 "결제 준비 중".
  * - 가짜 결제(개발용)일 때는 토스 대신 화면 안의 테스트 결제창이 같은 리다이렉트 값을 만든다.
+ * - 친구 초대: 본인확인을 마친 회원의 초대 링크로 친구가 가입하고 본인확인까지 마치면 초대한 회원이
+ *   Frontier 기간(referral.days)을 받는다. 판정은 서버(apps/api/intro/billing/referrals.py)가 한다.
  */
 import { useSyncExternalStore } from "react";
 
@@ -27,6 +29,8 @@ type Catalog = {
   plans: Plan[];
   periods: Record<PeriodId, { months: number; days: number }>;
   trial: { plan: PlanId; days: number; frontier: number };
+  /** 친구 초대: 친구 한 명에 더하는 날 수, 가입 뒤 코드를 입력할 수 있는 날 수 */
+  referral: { days: number; redeem_days: number };
   refund_days: number;
   minimum_age: number;
 };
@@ -140,6 +144,24 @@ export type PaymentRecord = {
 
 export type RefundQuote = { amount: number; reason: string; message: string; order_id: string | null };
 
+export type ReferralStatus = {
+  /** 결제와 본인확인이 모두 켜져 있어야 연다(체험과 같은 조건). */
+  available: boolean;
+  /** 내 초대 코드. 본인확인 전에는 null. */
+  code: string | null;
+  reward_days: number;
+  redeem_days: number;
+  invited: number;
+  rewarded: number;
+  pending: number;
+  earned_days: number;
+  /** 체험 전에 받은 보상. 체험을 시작하면 체험 기간에 더해진다. */
+  bonus_days: number;
+  redeemed: { code: string; status: "pending" | "rewarded" | "rejected"; redeemed_at: string } | null;
+  can_redeem: boolean;
+  redeem_until: string | null;
+};
+
 export const billingApi = {
   config: () => api<BillingConfig>("/billing/config"),
   me: () => api<PlanStatus>("/billing/me"),
@@ -167,7 +189,66 @@ export const billingApi = {
     api<PlanStatus>("/billing/auto-renew", { method: "POST", body: JSON.stringify({ enabled }) }),
   refundQuote: () => api<RefundQuote>("/billing/refund-quote"),
   refund: () => api<{ refund: RefundQuote; me: PlanStatus }>("/billing/refund", { method: "POST" }),
+  referral: () => api<ReferralStatus>("/billing/referral"),
+  redeemReferral: (code: string) =>
+    api<ReferralStatus>("/billing/referral/redeem", { method: "POST", body: JSON.stringify({ code }) }),
 };
+
+// --- 친구 초대 코드 --------------------------------------------------------------------------
+
+/** 서버 referrals.ALPHABET과 같은 글자(헷갈리는 0·O·1·I를 뺀 32자)로 8자리. */
+const INVITE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;
+const INVITE_KEY = "intro.invite";
+const INVITE_TTL_MS = 60 * 60 * 1000;
+
+/** 'abcd-efgh'·' ABCD EFGH ' → 'ABCDEFGH'. 초대 코드 형식이 아니면 빈 값. */
+export function normalizeInvite(raw: string | null | undefined): string {
+  const code = (raw ?? "").replace(/[\s-]+/g, "").toUpperCase();
+  return INVITE_PATTERN.test(code) ? code : "";
+}
+
+/** 읽고 받아 적기 쉽게 4자씩 나눈다(ABCD-EFGH). */
+export function formatInvite(code: string): string {
+  return code.length === 8 ? code.slice(0, 4) + "-" + code.slice(4) : code;
+}
+
+/** 친구에게 보내는 가입 링크. 가입 화면이 코드를 대신 입력해 둔다. */
+export function inviteLink(code: string): string {
+  return new URL("/auth/signup?invite=" + encodeURIComponent(code), window.location.origin).toString();
+}
+
+/**
+ * 소셜 가입은 제공자 화면을 거쳐 돌아오므로 입력한 초대 코드를 이 탭에 잠시(1시간) 둔다.
+ * 탭을 닫으면 지워져 나중에 다른 계정에 쓰이지 않는다.
+ */
+export function rememberInvite(code: string) {
+  try {
+    sessionStorage.setItem(INVITE_KEY, JSON.stringify({ code, at: Date.now() }));
+  } catch {
+    /* 저장소를 쓸 수 없으면 설정 화면에서 직접 입력한다. */
+  }
+}
+
+export function peekInvite(): string {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(INVITE_KEY) ?? "null") as { code?: string; at?: number } | null;
+    if (saved && typeof saved.at === "number" && Date.now() - saved.at < INVITE_TTL_MS) return normalizeInvite(saved.code);
+  } catch {
+    /* 읽을 수 없으면 없는 것으로 본다. */
+  }
+  return "";
+}
+
+/** 남겨 둔 초대 코드를 꺼내고 지운다(한 번만 쓴다). */
+export function takeInvite(): string {
+  const code = peekInvite();
+  try {
+    sessionStorage.removeItem(INVITE_KEY);
+  } catch {
+    /* 지울 것이 없다. */
+  }
+  return code;
+}
 
 // --- 결제 설정(공개) -----------------------------------------------------------------------
 
