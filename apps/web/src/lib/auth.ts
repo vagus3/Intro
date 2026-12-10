@@ -148,10 +148,15 @@ export function redirectToProvider(provider: string, callbackPath: string) {
   form.submit();
 }
 
-/** 로그인 뒤 돌아갈 주소. 같은 사이트 안의 경로만 허용한다(오픈 리다이렉트 방지). */
-export function nextPath(fallback = "/dashboard") {
+/** 주소에 지정된 돌아갈 곳. 같은 사이트 안의 경로만 허용한다(오픈 리다이렉트 방지). 없으면 null. */
+export function explicitNext(): string | null {
   const next = new URLSearchParams(window.location.search).get("next") || "";
-  return next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : fallback;
+  return next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : null;
+}
+
+/** 로그인 뒤 돌아갈 주소. */
+export function nextPath(fallback = "/dashboard") {
+  return explicitNext() ?? fallback;
 }
 
 /** 탈퇴할 때 이 브라우저에 남은 이력서·첨부 파일·설정을 지운다. */

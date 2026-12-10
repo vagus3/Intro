@@ -8,11 +8,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useDisplayPreference } from "@/components/display-preferences";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { ManuscriptMeter } from "@/components/manuscript-meter";
-import { AiMark, Button, Chip, DDay } from "@/components/ui";
+import { answerProgress, limitUnit } from "@/lib/answer-progress";
+import { AiMark, Button, Chip, DDay, LinkButton } from "@/components/ui";
 import { MarkedEditor } from "@/components/workspace/marked-editor";
 import { getExperience, ruleChips, SOURCE_LABEL, type Posting, type Question } from "@/lib/mock-data";
 import { count, enableWasm, evaluate, getEngine, type CountRule } from "@/lib/text-rules";
 import { overflowIndex } from "@/lib/text-rules/overflow";
+import { saveAnswerDraft, usePostingBodies } from "@/components/use-answer-drafts";
 
 const AI_DRAFTS: Record<string, string> = {
   q2: `인턴으로 일하던 물류 스타트업에서 가장 어려웠던 문제는 배차 관제 대시보드의 첫 화면이 4초 넘게 걸리던 일이었습니다. 아침 배차 시간에는 담당자 여러 명이 동시에 화면을 새로 고치면서 불만이 계속 쌓였습니다.
@@ -71,9 +73,8 @@ function fitToLimit(text: string, q: Question): { text: string; note: string } {
 export function Workspace({ posting }: { posting: Posting }) {
   const reduceMotion = useDisplayPreference("reduceMotion");
   const [active, setActive] = useState(0);
-  const [bodies, setBodies] = useState<Record<string, string>>(() =>
-    Object.fromEntries(posting.questions.map((q) => [q.id, q.body])),
-  );
+  const bodies = usePostingBodies(posting);
+  const setBody = (id: string, text: string) => { saveAnswerDraft(posting.id, id, text); };
   const [draft, setDraft] = useState<{ status: "idle" | "streaming" | "ready"; text: string }>({ status: "idle", text: "" });
   const [notice, setNotice] = useState<string | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
@@ -138,7 +139,7 @@ export function Workspace({ posting }: { posting: Posting }) {
   }
 
   function applyDraft() {
-    setBodies((b) => ({ ...b, [q.id]: draft.text }));
+    setBody(q.id, draft.text);
     setDraft({ status: "idle", text: "" });
     setNotice("AI 초안을 이 문항에 적용했어요.");
   }
@@ -149,7 +150,7 @@ export function Workspace({ posting }: { posting: Posting }) {
     setConfirmation({
       title: "답변 분량을 줄일까요?", confirmLabel: "분량 줄이기",
       description: "문항 " + (active + 1) + "의 빈 줄을 합치고, 제한을 넘으면 뒤에서부터 문장을 덜어내요.",
-      onConfirm: () => { setBodies((b) => ({ ...b, [q.id]: result.text })); setNotice(result.note); },
+      onConfirm: () => { setBody(q.id, result.text); setNotice(result.note); },
     });
   }
 
@@ -159,8 +160,8 @@ export function Workspace({ posting }: { posting: Posting }) {
       <header className="flex flex-col gap-4 border-b border-rule pb-5 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
           <nav aria-label="경로" className="text-sm text-ink-soft">
-            <Link href="/applications" className="text-action">
-              지원서
+            <Link href="/overview" className="text-action">
+              지원 현황
             </Link>
             <span aria-hidden="true"> / </span>
             <span>{posting.company}</span>
@@ -175,10 +176,13 @@ export function Workspace({ posting }: { posting: Posting }) {
             <Chip>{SOURCE_LABEL[posting.source]}</Chip>
           </div>
         </div>
-        <Button variant="primary" onClick={() => setSubmitOpen(true)}>
-          <ClipboardCopy size={16} aria-hidden="true" />
-          제출 도우미
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <LinkButton href={`/vault?view=resumes&posting=${posting.id}`}>공고별 이력서</LinkButton>
+          <Button variant="primary" onClick={() => setSubmitOpen(true)}>
+            <ClipboardCopy size={16} aria-hidden="true" />
+            제출 도우미
+          </Button>
+        </div>
       </header>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[220px_minmax(0,1fr)_300px]">
@@ -187,6 +191,7 @@ export function Workspace({ posting }: { posting: Posting }) {
           <ol className="flex gap-2 overflow-x-auto pb-1 xl:flex-col xl:overflow-visible">
             {posting.questions.map((item, i) => {
               const m = measure(bodies[item.id] ?? "", item);
+              const progress = answerProgress(m.status, item.limit.basis);
               const selected = i === active;
               return (
                 <li key={item.id} className="min-w-60 xl:min-w-0">
@@ -204,12 +209,8 @@ export function Workspace({ posting }: { posting: Posting }) {
                       <span className="truncate text-sm text-ink-soft">{item.short}</span>
                     </span>
                     <ManuscriptMeter used={m.status.used} max={item.limit.max} basis={item.limit.basis} columns={25} cellSize={6} showLegend={false} />
-                    <span className={clsx("text-2xs", m.status.over ? "font-medium text-over" : "text-ink-soft")}>
-                      {m.status.used === 0
-                        ? "아직 비어 있어요"
-                        : m.status.over
-                          ? `${Math.abs(m.status.remaining)}${item.limit.basis === "bytes" ? "바이트" : "자"} 초과`
-                          : `${m.status.used.toLocaleString("ko-KR")} / ${item.limit.max.toLocaleString("ko-KR")}${item.limit.basis === "bytes" ? "바이트" : "자"}`}
+                    <span className={clsx("text-2xs", progress.tone === "over" ? "font-medium text-over" : "text-ink-soft")}>
+                      {progress.label}
                     </span>
                   </button>
                 </li>
@@ -230,7 +231,7 @@ export function Workspace({ posting }: { posting: Posting }) {
               ))}
               <Chip>
                 제한 {q.limit.max.toLocaleString("ko-KR")}
-                {q.limit.basis === "bytes" ? "바이트" : "자"}
+                {limitUnit(q.limit.basis)}
               </Chip>
             </div>
           </div>
@@ -238,7 +239,7 @@ export function Workspace({ posting }: { posting: Posting }) {
           <div className="sheet focus-within:border-ink">
             <MarkedEditor
               value={body}
-              onChange={(v) => setBodies((b) => ({ ...b, [q.id]: v }))}
+              onChange={(v) => setBody(q.id, v)}
               terms={matchedTerms}
               overflowAt={overflowAt}
               label={`문항 ${active + 1} 답변`}
@@ -269,6 +270,9 @@ export function Workspace({ posting }: { posting: Posting }) {
 
           {/* AI 작업 */}
           <div className="flex flex-col gap-3 rounded-sheet border border-dashed border-rule-strong p-4">
+            <Link href={`/vault?posting=${posting.id}`} scroll={false} className="w-fit text-sm underline underline-offset-4">
+              보관함에서 항목을 골라 이 공고 추천 받기
+            </Link>
             <div className="flex flex-wrap gap-2">
               <Button id="generate-draft" variant="primary" onClick={() => leaveDraft(() => startDraft("draft"), "버리고 다시 쓰기")} disabled={draft.status === "streaming"}>
                 <PenLine size={16} aria-hidden="true" />
@@ -402,6 +406,7 @@ export function Workspace({ posting }: { posting: Posting }) {
             글자수는 {engine === "wasm" ? "Rust 엔진(WASM)" : "브라우저 엔진(TS)"}으로 세고, 저장할 때 서버가 같은 규칙으로 다시
             확인해요.
           </p>
+          <p className="text-2xs text-ink-faint">고친 답변은 이 브라우저에 저장되고, 지원 현황의 점검에도 쓰여요.</p>
         </aside>
       </div>
 

@@ -1,0 +1,139 @@
+/* 요금제·결제·구독 화면(docs/design/billing.md §9) */
+
+/* --- 요금제 /pricing -----------------------------------------------------
+   가운데 모인 카드. 색은 모두 테마 변수(--color-*)를 쓴다 → 시스템 설정의 배경색(화이트·쿨 그레이)을 따른다. */
+.pricing main { padding: clamp(2rem, 5vw, 3.5rem) clamp(1rem, 3vw, 2rem) 3rem; }
+.pricing-title { margin-bottom: 1.5rem; color: var(--color-ink); font-size: clamp(1.65rem, 3vw, 2.2rem); font-weight: 600; letter-spacing: -.035em; text-align: center; }
+.pricing-board { display: flex; flex-direction: column; align-items: center; gap: 1rem; width: min(100%, 74rem); margin-inline: auto; }
+.period-switch { display: inline-flex; gap: .25rem; padding: .3rem; background: var(--color-desk); border: 1px solid var(--color-rule); border-radius: .85rem; }
+.period-switch button { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.4rem; padding: .4rem 1rem; color: var(--color-ink-soft); border: 1px solid transparent; border-radius: .6rem; font-size: .93rem; font-weight: 500; transition: background-color .16s, color .16s, border-color .16s; }
+.period-switch button[aria-checked="true"] { color: var(--color-ink); background: var(--color-sheet); border-color: var(--color-rule-strong); box-shadow: 0 1px 2px rgb(23 36 58 / .08); }
+.period-switch em { color: var(--color-grid-ink); font-size: .78rem; font-style: normal; font-weight: 600; }
+.pricing-soon { padding: .5rem .9rem; color: var(--color-soon); background: var(--color-desk); border: 1px solid var(--color-rule); border-radius: .6rem; font-size: .88rem; }
+.pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 23rem)); justify-content: center; gap: 1.25rem; width: 100%; margin-top: .75rem; list-style: none; }
+/* 카드마다 머리(아이콘~버튼)와 목록 두 줄. subgrid로 세 카드의 구분선 높이를 맞춘다. */
+.plan-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; min-width: 0; background: var(--color-sheet); border: 1px solid var(--color-rule); border-radius: 1rem; }
+.plan-head { padding: 1.75rem 1.6rem 1.4rem; border-bottom: 1px solid var(--color-rule); }
+.plan-icon { display: block; margin: -.2rem 0 .9rem -.3rem; color: var(--color-ink); }
+.plan-head h2 { color: var(--color-ink); font-size: 1.5rem; font-weight: 600; letter-spacing: -.02em; }
+.plan-tagline { margin-top: .2rem; color: var(--color-ink-soft); font-size: .9rem; }
+.plan-price { display: flex; align-items: center; gap: .65rem; margin-block: 1.3rem 1.15rem; }
+.plan-price strong { color: var(--color-ink); font-size: 2.15rem; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.03em; line-height: 1; }
+.plan-price span { display: flex; flex-direction: column; gap: .1rem; color: var(--color-ink-soft); font-size: .78rem; line-height: 1.35; }
+.plan-button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 2.75rem; padding: .55rem 1rem; border: 1px solid transparent; border-radius: .65rem; font-size: .95rem; font-weight: 600; transition: background-color .16s, border-color .16s, opacity .16s; }
+.plan-button[data-variant="primary"] { color: var(--color-sheet); background: var(--color-ink); }
+.plan-button[data-variant="primary"]:hover { background: var(--color-accent); }
+.plan-button[data-variant="secondary"] { color: var(--color-ink); background: var(--color-desk); border-color: var(--color-rule); }
+.plan-button[data-variant="secondary"]:hover:not(:disabled) { border-color: var(--color-rule-strong); }
+.plan-button:disabled { cursor: not-allowed; opacity: .65; }
+.plan-note { margin-top: .6rem; color: var(--color-ink-faint); font-size: .78rem; text-align: center; }
+.plan-trial { display: block; margin-top: .35rem; color: var(--color-accent); font-size: .85rem; font-weight: 600; text-align: center; text-decoration: underline; text-underline-offset: .2em; }
+.plan-body { padding: 1.3rem 1.6rem 1.6rem; }
+.plan-body > p { margin-bottom: .75rem; color: var(--color-ink-soft); font-size: .88rem; }
+.plan-features { display: flex; flex-direction: column; gap: .55rem; color: var(--color-ink); font-size: .9rem; line-height: 1.5; list-style: none; }
+.plan-features li { display: flex; gap: .55rem; }
+.plan-features svg { flex-shrink: 0; margin-top: .2rem; color: var(--color-ink-soft); }
+.pricing-notes { max-width: 46rem; margin: 2rem auto 0; color: var(--color-ink-faint); font-size: .84rem; line-height: 1.8; text-align: center; }
+.pricing-notes a, .pricing-business a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.pricing-notes a:hover, .pricing-business a:hover { color: var(--color-ink); }
+.pricing-faq { max-width: 46rem; margin: 2.75rem auto 0; }
+.pricing-faq h2 { margin-bottom: .4rem; color: var(--color-ink); font-size: 1.15rem; font-weight: 600; }
+.pricing-faq details { border-bottom: 1px solid var(--color-rule); }
+.pricing-faq summary { padding-block: .9rem; color: var(--color-ink); font-weight: 500; }
+.pricing-faq details p { padding-bottom: .9rem; color: var(--color-ink-soft); font-size: .92rem; line-height: 1.75; }
+.pricing-business { max-width: 60rem; margin: 2.75rem auto 0; padding-top: 1.5rem; color: var(--color-ink-faint); border-top: 1px solid var(--color-rule); font-size: .76rem; font-style: normal; line-height: 1.9; text-align: center; }
+
+/* --- 결제 /checkout ------------------------------------------------------ */
+.checkout { min-height: 100dvh; background: var(--color-desk); }
+.checkout-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: min(64rem, calc(100% - 2.5rem)); min-height: 4.5rem; margin-inline: auto; }
+.checkout-top .text-action { display: inline-flex; align-items: center; gap: .35rem; }
+.checkout-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 22rem); gap: 1.25rem; align-items: start; width: min(64rem, calc(100% - 2.5rem)); margin-inline: auto; padding-bottom: 3rem; }
+.checkout-panel, .checkout-summary { padding: clamp(1.25rem, 2.5vw, 1.9rem); background: var(--color-sheet); border: 1px solid var(--color-rule); border-radius: 1.1rem; }
+.checkout-panel h1 { font-size: clamp(1.5rem, 2.4vw, 1.9rem); font-weight: 700; letter-spacing: -.04em; }
+.checkout-panel > p { margin-top: .4rem; color: var(--color-ink-soft); }
+.checkout-step { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--color-rule); }
+.checkout-step h2 { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; font-size: 1.05rem; font-weight: 650; }
+.checkout-step h2 span { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; color: white; background: var(--color-ink); border-radius: 999px; font-size: .82rem; }
+.checkout-step[data-done] h2 span { background: var(--color-grid-ink); }
+.checkout-step p { color: var(--color-ink-soft); font-size: .93rem; line-height: 1.65; }
+.mode-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.mode-option { display: flex; gap: .65rem; padding: .95rem 1rem; border: 1px solid var(--color-rule-strong); border-radius: .85rem; cursor: pointer; }
+.mode-option:has(input:checked) { background: var(--color-accent-wash); border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent) inset; }
+.mode-option input { margin-top: .3rem; accent-color: var(--color-accent); }
+.mode-option strong { display: block; font-size: .97rem; }
+.mode-option small { display: block; margin-top: .2rem; color: var(--color-ink-soft); font-size: .85rem; line-height: 1.5; }
+.checkout-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-top: 1rem; }
+.checkout-actions .action-solid:disabled, .checkout-actions .auth-secondary:disabled { cursor: not-allowed; opacity: .55; }
+.checkout-error { margin-top: .85rem; padding: .7rem .9rem; color: var(--color-over); background: var(--color-over-wash); border-radius: .6rem; font-size: .92rem; }
+.checkout-ok { display: inline-flex; align-items: center; gap: .4rem; color: var(--color-grid-ink); font-weight: 600; font-size: .93rem; }
+.checkout-summary h2 { color: var(--color-ink-soft); font-size: .9rem; font-weight: 600; }
+.checkout-summary dl { display: grid; grid-template-columns: auto 1fr; gap: .55rem 1rem; margin-top: .9rem; font-size: .93rem; }
+.checkout-summary dt { color: var(--color-ink-soft); }
+.checkout-summary dd { text-align: right; font-weight: 600; }
+.checkout-total { display: flex; align-items: baseline; justify-content: space-between; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--color-rule); }
+.checkout-total strong { font-size: 1.6rem; letter-spacing: -.04em; }
+.checkout-summary ul { display: flex; flex-direction: column; gap: .45rem; margin-top: 1rem; color: var(--color-ink-soft); font-size: .86rem; line-height: 1.55; list-style: none; }
+.checkout-summary li { display: flex; gap: .45rem; }
+.checkout-summary li svg { flex-shrink: 0; margin-top: .2rem; color: var(--color-grid-ink); }
+#payment-method, #agreement { margin-top: .75rem; }
+.fake-pay { margin-top: 1rem; padding: 1rem; background: #fffdf5; border: 1px dashed #d9b864; border-radius: .9rem; }
+.fake-pay > p { color: var(--color-soon); font-size: .86rem; font-weight: 600; }
+.fake-methods { display: flex; flex-wrap: wrap; gap: .45rem; margin-block: .75rem; }
+.fake-methods label { display: inline-flex; align-items: center; gap: .35rem; padding: .45rem .75rem; background: var(--color-sheet); border: 1px solid var(--color-rule-strong); border-radius: 999px; font-size: .88rem; cursor: pointer; }
+.fake-methods label:has(input:checked) { color: #2943a6; background: var(--color-accent-wash); border-color: var(--color-accent); }
+.fake-methods input { accent-color: var(--color-accent); }
+.checkout-result { width: min(36rem, calc(100% - 2.5rem)); margin: clamp(1.5rem, 6vh, 4rem) auto; padding: clamp(1.5rem, 3vw, 2.25rem); text-align: center; background: var(--color-sheet); border: 1px solid var(--color-rule); border-radius: 1.2rem; }
+.checkout-result > svg { margin-inline: auto; color: var(--color-grid-ink); }
+.checkout-result[data-tone="fail"] > svg { color: var(--color-over); }
+.checkout-result h1 { margin-top: .85rem; font-size: 1.6rem; font-weight: 700; letter-spacing: -.04em; }
+.checkout-result p { margin-top: .5rem; color: var(--color-ink-soft); line-height: 1.7; }
+.checkout-result .checkout-actions { justify-content: center; margin-top: 1.4rem; }
+@media (max-width: 52rem) {
+  .checkout-main { grid-template-columns: minmax(0, 1fr); }
+  .checkout-summary { order: -1; }
+  .mode-options { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* --- 구독·사용량 /settings/billing --------------------------------------- */
+.billing-plan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 1.5rem; padding: 1.25rem; }
+.billing-plan h3 { display: flex; align-items: center; gap: .55rem; font-size: 1.3rem; font-weight: 700; letter-spacing: -.03em; }
+.billing-plan p { margin-top: .3rem; color: var(--color-ink-soft); font-size: .92rem; }
+.billing-plan-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.usage-meter { display: grid; gap: .45rem; padding: 1.05rem 1.25rem; }
+.usage-meter + .usage-meter { border-top: 1px solid var(--color-rule); }
+.usage-meter header { display: flex; justify-content: space-between; gap: 1rem; font-size: .93rem; }
+.usage-meter header strong { font-weight: 600; }
+.usage-meter header span { color: var(--color-ink-soft); font-variant-numeric: tabular-nums; }
+.usage-bar { height: .55rem; overflow: hidden; background: var(--color-desk); border-radius: 999px; }
+.usage-bar span { display: block; height: 100%; width: var(--fill, 0%); background: var(--color-accent); border-radius: inherit; transition: width .3s ease-out; }
+.usage-bar[data-full] span { background: var(--color-over); }
+.usage-meter small { color: var(--color-ink-faint); font-size: .8rem; }
+.switch { position: relative; display: inline-flex; flex-shrink: 0; width: 2.9rem; height: 1.65rem; }
+.switch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.switch span { width: 100%; height: 100%; background: var(--color-rule-strong); border-radius: 999px; transition: background-color .16s; }
+.switch span::after { content: ""; position: absolute; top: .2rem; left: .2rem; width: 1.25rem; height: 1.25rem; background: white; border-radius: 999px; box-shadow: 0 1px 2px rgb(0 0 0 / .2); transition: transform .16s; }
+.switch input:checked + span { background: var(--color-accent); }
+.switch input:checked + span::after { transform: translateX(1.25rem); }
+.switch input:focus-visible + span { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.switch input:disabled { cursor: not-allowed; }
+.switch input:disabled + span { opacity: .5; }
+.payment-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.payment-table :is(th, td) { padding: .75rem 1.1rem; text-align: left; border-bottom: 1px solid var(--color-rule); }
+.payment-table tr:last-child td { border-bottom: 0; }
+.payment-table th { color: var(--color-ink-soft); font-weight: 500; font-size: .84rem; }
+.payment-table td:nth-child(4) { font-variant-numeric: tabular-nums; }
+.payment-scroll { overflow-x: auto; }
+.payment-status[data-status="failed"] { color: var(--color-over); }
+.payment-status[data-status="done"] { color: var(--color-grid-ink); }
+.billing-note { padding: .8rem 1rem; color: var(--color-ink-soft); background: var(--color-desk); border-radius: .7rem; font-size: .88rem; line-height: 1.6; }
+/* 친구 초대 */
+.invite-mine { display: grid; gap: .85rem; padding: 1.05rem 1.25rem; }
+.invite-mine + .setting-row { border-top: 1px solid var(--color-rule); }
+.invite-mine .account-identity p { margin-top: .2rem; color: var(--color-ink-soft); font-size: .91rem; }
+.invite-code { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.invite-code code { padding: .4rem .85rem; color: var(--color-ink); background: var(--color-desk); border: 1px dashed var(--color-rule-strong); border-radius: .6rem; font: 600 1.15rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em; user-select: all; }
+.invite-stats { color: var(--color-ink-soft); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.invite-redeem-field { display: flex; gap: .5rem; }
+.invite-redeem-field input { width: 11rem; min-height: 2.85rem; padding: .5rem .75rem; color: var(--color-ink); background: #fbfcff; border: 1px solid #c7d1e0; border-radius: .55rem; font-size: 1rem; }
+.invite-redeem-field input[aria-invalid="true"] { border-color: var(--color-over); background: var(--color-over-wash); }
+.invite-redeem .invite-error { flex-basis: 100%; margin-top: 0; }
