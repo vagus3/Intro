@@ -8,7 +8,7 @@ from uuid import UUID
 
 from intro import textrules
 
-from .prompts import BASIS_LABEL, SYSTEM_DRAFT, SYSTEM_SHORTEN, esc
+from .prompts import BASIS_LABEL, BASIS_UNIT, SYSTEM_DRAFT, SYSTEM_SHORTEN, esc
 from .providers import LLMProvider, complete
 
 
@@ -72,6 +72,7 @@ def build_prompt(ctx: GenerationContext) -> PreparedPrompt:
     masked_user, tokens = textrules.mask_pii(user, known)
     system = SYSTEM_DRAFT.format(
         basis_label=BASIS_LABEL.get(ctx.limit_basis, "공백 포함"),
+        unit=BASIS_UNIT.get(ctx.limit_basis, "자"),
         target_min=int(limit * 0.85),
         target_max=int(limit * 0.97),
         limit=limit,
