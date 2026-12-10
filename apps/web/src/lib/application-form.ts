@@ -25,7 +25,9 @@ export function formatBirthDate(iso: string, format: DateFormat = "dot") {
 type Change = { key: string; before: string; after: string };
 export type Request = { op: "status" | "read" | "apply" | "open"; changes?: Change[]; connection?: string };
 type LaunchRequest = {op:"launch"; siteId:string; launchId:string};
-export type Reply = { targets?: ConnectedTarget[]; host: string; lang?: string; fields: Field[]; connection?: string; applied?: string[]; skipped?: string[]; error?: string };
+/** 연결 확장이 채용 사이트 탭에서 본 로그인 상태(job-site-accounts.ts의 AccountCheck와 같은 모양). */
+export type SessionCheck = { siteId: string; session: "" | "in" | "out"; checked: string };
+export type Reply = { targets?: ConnectedTarget[]; accounts?: SessionCheck[]; host: string; lang?: string; fields: Field[]; connection?: string; applied?: string[]; skipped?: string[]; error?: string };
 export type Proposal = Field & { after: string; selected: boolean };
 
 export function connect(request: Request | LaunchRequest, timeoutMessage: string, timeoutMs = 6000): Promise<Reply> {

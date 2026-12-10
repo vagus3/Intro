@@ -150,6 +150,17 @@ export const FAQ: readonly FaqEntry[] = [
     keywords: ["비밀번호", "로그인 정보", "보안", "password"],
   },
   {
+    id: "site-accounts",
+    category: "autofill",
+    q: ["채용 사이트 가입·로그인도 Intro가 대신 해 주나요?", "Can intro sign up or sign in to job sites for me?"],
+    a: [
+      "아니요. 가입과 로그인은 각 사이트에서 직접 해요. 채용 사이트 화면의 ‘가입·로그인’ 탭에서 사이트별 가입·로그인 페이지를 새 탭으로 열고, ‘가입했어요’로 표시해 두세요. 로그인한 사이트 탭에서 연결 확장 아이콘을 누르면 화면에 ‘로그아웃’ 버튼이 있는지만 보고 로그인 여부를 기록해요. 아이디·비밀번호·쿠키는 받지 않아요.",
+      "No. You sign up and sign in on each site yourself. In the Sign-ups tab of Job sites, open each site's sign-up or sign-in page in a new tab and mark it with “I joined”. If you click the extension icon on a job site tab, it only checks whether a “Sign out” button is on the page and records whether you're signed in. intro never takes your usernames, passwords or cookies.",
+    ],
+    keywords: ["회원가입", "가입", "로그인", "계정", "sign up", "sign in"],
+    links: [{ href: "/job-sites?view=accounts", label: ["가입·로그인 탭 열기", "Open the Sign-ups tab"] }],
+  },
+  {
     id: "char-count",
     category: "autofill",
     q: ["사이트마다 글자수가 다르게 나와요.", "Why do character counts differ between sites?"],
