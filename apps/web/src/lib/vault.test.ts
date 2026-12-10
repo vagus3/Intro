@@ -35,7 +35,7 @@ import {
   type VaultItem,
 } from "./vault-items.ts";
 import { boardSections, searchCards } from "./vault-board.ts";
-import { graphLinks, mapHeight, neighbors, seedNodes, stepGraph, type GraphNode } from "./vault-graph.ts";
+import { graphLinks, mapHeight, mapHeightFor, neighbors, nodeWidth, seedNodes, stepGraph, type GraphNode } from "./vault-graph.ts";
 import { fitOf, hitsByRef, matchPosting, parseRecommendation, postingTarget, rankPostings, recommendRequest, suggestRefs } from "./vault-match.ts";
 
 const now = "2026-12-06T00:00:00.000Z";
@@ -527,4 +527,38 @@ test("mapHeight: 노드 수에 따라 440~780px", () => {
   assert.equal(mapHeight(0), 440);
   assert.equal(mapHeight(20), 600);
   assert.equal(mapHeight(500), 780);
+});
+
+test("stepGraph: 노드가 많아도(30개) 겹치지 않게 자리를 잡고 멈춘다", () => {
+  const kinds = ["skill", "trait", "activity"] as const;
+  const crowd = Array.from({ length: 30 }, (_, i) =>
+    item({ id: `n${i}`, kind: kinds[i % 3], title: `${["교내 해커톤", "알고리즘 스터디", "React", "끝까지 파고드는 끈기"][i % 4]} ${i}`, tags: [["협업", "성장", "접근성"][i % 3]] }),
+  );
+  const cards = bankCards({ profile: {}, entries: [] }, crowd);
+  const width = 760;
+  const height = mapHeightFor(cards, width);
+  const nodes = seedNodes(cards, width, height);
+  const links = graphLinks(cards);
+  let energy = 0;
+  for (let i = 0; i < 600; i++) energy = stepGraph(nodes, links, { width, height, pointer: null, held: null, hovered: null });
+  assert.ok(energy < 0.01, `energy ${energy}`);
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i];
+      const b = nodes[j];
+      const apart = Math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 0.5 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2 - 0.5;
+      assert.ok(apart, `${a.ref} overlaps ${b.ref}`);
+    }
+  }
+});
+
+test("nodeWidth와 mapHeightFor: 제목 길이로 노드 너비를 정하고, 좁은 화면에 많으면 지도를 키운다", () => {
+  assert.equal(nodeWidth("Go"), 64);
+  assert.equal(nodeWidth("교내 해커톤 우수상"), 136); // 여백 26 + 한글 8자 × 12 + 띄어쓰기 2 × 7
+  assert.equal(nodeWidth("아주 긴 제목이 들어간 경험 카드 이름"), 140);
+  const many = Array.from({ length: 30 }, (_, i) => item({ id: `w${i}`, kind: "activity", title: `활동 이름 ${i}` }));
+  const cards = bankCards({ profile: {}, entries: [] }, many);
+  assert.equal(mapHeightFor(cards, 900), mapHeight(30));
+  assert.ok(mapHeightFor(cards, 340) > mapHeight(30));
+  assert.equal(mapHeightFor(cards, 100), 1400);
 });

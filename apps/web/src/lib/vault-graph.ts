@@ -52,6 +52,18 @@ export function anchorOf(section: SectionKey, width: number, height: number): { 
   return { x: ax * width, y: ay * height };
 }
 
+const WIDE = /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/;
+
+/**
+ * 노드 너비: 제목이 잘리지 않을 만큼(한글·한자·가나는 글자당 12px, 나머지는 7px, 좌우 여백 26px), 64~140px.
+ * 화면은 이 너비로 노드를 그리므로, 겹침 계산과 실제 크기가 같다.
+ */
+export function nodeWidth(title: string): number {
+  let width = 26;
+  for (const char of title.trim()) width += WIDE.test(char) ? 12 : 7;
+  return Math.round(Math.min(140, Math.max(64, width)));
+}
+
 function cardWords(card: BankCard): string {
   return normalizeSkill([card.title, card.subtitle, card.text, card.tags.join(" ")].join(" "));
 }
@@ -130,7 +142,7 @@ export function seedNodes(
     const index = counts.get(section) ?? 0;
     counts.set(section, index + 1);
     const old = previous.get(card.ref);
-    if (old) return { ...old, section };
+    if (old) return { ...old, section, w: nodeWidth(card.title) };
     const anchor = anchorOf(section, width, height);
     const angle = index * 2.39996;
     const radius = 26 * Math.sqrt(index + 0.5);
@@ -141,7 +153,7 @@ export function seedNodes(
       y: anchor.y + Math.sin(angle) * radius,
       vx: 0,
       vy: 0,
-      w: 96,
+      w: nodeWidth(card.title),
       h: 34,
     };
   });
@@ -151,11 +163,19 @@ function clamp(value: number, low: number, high: number): number {
   return low > high ? (low + high) / 2 : Math.min(high, Math.max(low, value));
 }
 
-/** 한 프레임 움직인다. 노드 좌표(가운데 기준)와 속도를 그 자리에서 바꾸고, 운동 에너지 합을 돌려준다. */
+/**
+ * 한 프레임 움직인다. 노드 좌표(가운데 기준)와 속도를 그 자리에서 바꾸고, 운동 에너지 합을 돌려준다.
+ *
+ * 힘으로 속도를 바꿔 움직인 뒤 겹침과 지도 경계는 좌표로 바로 고친다. 그다음 속도를 '이번 프레임에 실제로 움직인 거리'로
+ * 다시 정한다(위치 기반 동역학). 그러지 않으면 구역 중심으로 당기는 힘에 밀려 서로 맞붙은 노드가, 겹침 풀기로 제자리에 묶여
+ * 있는데도 속도만 계속 남아 지도가 멈추지 않는다.
+ */
 export function stepGraph(nodes: GraphNode[], links: GraphLink[], options: StepOptions): number {
   const { width, height, pointer, held, hovered } = options;
   const p = PHYSICS;
   const at = new Map(nodes.map(node => [node.ref, node]));
+  const startX = nodes.map(node => node.x);
+  const startY = nodes.map(node => node.y);
 
   for (const node of nodes) {
     const anchor = anchorOf(node.section, width, height);
@@ -217,7 +237,6 @@ export function stepGraph(nodes: GraphNode[], links: GraphLink[], options: StepO
     }
   }
 
-  let energy = 0;
   for (const node of nodes) {
     if (node.ref === held) {
       node.vx = 0;
@@ -233,11 +252,11 @@ export function stepGraph(nodes: GraphNode[], links: GraphLink[], options: StepO
     }
     node.x += node.vx;
     node.y += node.vy;
-    energy += node.vx * node.vx + node.vy * node.vy;
   }
 
   // 겹침 풀기: 덜 겹친 축으로 반씩 민다. 끌고 있는 노드는 움직이지 않는다.
-  for (let pass = 0; pass < 2; pass++) {
+  const passes = nodes.length > 24 ? 6 : 2;
+  for (let pass = 0; pass < passes; pass++) {
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const a = nodes[i];
@@ -262,18 +281,33 @@ export function stepGraph(nodes: GraphNode[], links: GraphLink[], options: StepO
     }
   }
 
-  for (const node of nodes) {
-    const x = clamp(node.x, node.w / 2 + p.pad, width - node.w / 2 - p.pad);
-    const y = clamp(node.y, node.h / 2 + p.pad, height - node.h / 2 - p.pad);
-    if (x !== node.x) node.vx *= -0.3;
-    if (y !== node.y) node.vy *= -0.3;
-    node.x = x;
-    node.y = y;
-  }
+  let energy = 0;
+  nodes.forEach((node, index) => {
+    node.x = clamp(node.x, node.w / 2 + p.pad, width - node.w / 2 - p.pad);
+    node.y = clamp(node.y, node.h / 2 + p.pad, height - node.h / 2 - p.pad);
+    if (node.ref === held) return;
+    // 겹침 풀기와 경계에 막힌 만큼은 속도에서도 빠진다. 크게 떼어 낸 한 번이 튕겨 나가지 않게 최고 속도로 자른다.
+    const vx = node.x - startX[index];
+    const vy = node.y - startY[index];
+    const speed = Math.hypot(vx, vy);
+    const scale = speed > p.maxSpeed ? p.maxSpeed / speed : 1;
+    node.vx = vx * scale;
+    node.vy = vy * scale;
+    energy += node.vx * node.vx + node.vy * node.vy;
+  });
   return energy;
 }
 
 /** 지도 높이: 노드가 많을수록 키운다(440~780px). */
 export function mapHeight(count: number): number {
   return Math.round(Math.min(780, Math.max(440, 320 + count * 14)));
+}
+
+/**
+ * 이 너비에서 쓸 지도 높이. 좁은 화면(휴대폰)에 노드가 많으면 mapHeight보다 키워(최대 1400px) 노드가 덜 겹치게 한다.
+ * 노드 하나가 차지하는 넓이(너비+16 × 50px)의 합에 여유 1.8배를 두고 너비로 나눈다.
+ */
+export function mapHeightFor(cards: BankCard[], width: number): number {
+  const area = cards.reduce((sum, card) => sum + (nodeWidth(card.title) + 16) * 50, 0) * 1.8;
+  return Math.round(Math.min(1400, Math.max(mapHeight(cards.length), area / Math.max(width, 1))));
 }
