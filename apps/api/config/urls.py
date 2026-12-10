@@ -3,8 +3,10 @@ from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
 
+from intro.ai.views import answer_feedback, recommend_items, translate_resume
 from intro.api import api
 from intro.applications.stream import generate_answer_stream
+from intro.billing.webhook import toss_webhook
 
 
 def healthz(_request):
@@ -22,6 +24,13 @@ urlpatterns = [
         generate_answer_stream,
         name="answer-generate",
     ),
+    # 이력서 번역(한국어 → 일본어). Ninja 경로보다 먼저 둔다.
+    path("api/v1/ai/translate", translate_resume, name="ai-translate"),
+    # 답변 피드백(한 문항). 같은 이유로 Ninja 경로보다 먼저 둔다.
+    path("api/v1/ai/feedback", answer_feedback, name="ai-feedback"),
+    path("api/v1/ai/recommend", recommend_items, name="ai-recommend"),
+    # 토스페이먼츠 웹훅(서버 간 호출, 세션·CSRF 없음). 본문을 믿지 않고 결제를 다시 조회한다.
+    path("api/v1/billing/webhook", toss_webhook, name="billing-webhook"),
     path("api/v1/", api.urls),
     path("healthz", healthz),
 ]
