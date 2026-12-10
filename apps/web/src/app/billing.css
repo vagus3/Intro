@@ -36,14 +36,13 @@
 .plan-features svg { flex-shrink: 0; margin-top: .2rem; color: var(--color-ink-soft); }
 .pricing-notes { max-width: 46rem; margin: 2rem auto 0; color: var(--color-ink-faint); font-size: .84rem; line-height: 1.8; text-align: center; }
 /* 밑줄 대신 작은 버튼 모양(문장 안에서도 눌리는 곳이 보이게) */
-.pricing-notes a, .pricing-business a { display: inline-flex; align-items: center; margin-block: .1rem; padding: .05rem .6rem; border: 1px solid var(--color-rule-strong); border-radius: 99px; background: var(--color-sheet); color: var(--color-ink-soft); line-height: 1.6; transition: border-color .16s, color .16s; }
-.pricing-notes a:is(:hover, :focus-visible), .pricing-business a:is(:hover, :focus-visible) { border-color: var(--color-accent); color: var(--color-accent); }
+.pricing-notes a { display: inline-flex; align-items: center; margin-block: .1rem; padding: .05rem .6rem; border: 1px solid var(--color-rule-strong); border-radius: 99px; background: var(--color-sheet); color: var(--color-ink-soft); line-height: 1.6; transition: border-color .16s, color .16s; }
+.pricing-notes a:is(:hover, :focus-visible) { border-color: var(--color-accent); color: var(--color-accent); }
 .pricing-faq { max-width: 46rem; margin: 2.75rem auto 0; }
 .pricing-faq h2 { margin-bottom: .4rem; color: var(--color-ink); font-size: 1.15rem; font-weight: 600; }
 .pricing-faq details { border-bottom: 1px solid var(--color-rule); }
 .pricing-faq summary { padding-block: .9rem; color: var(--color-ink); font-weight: 500; }
 .pricing-faq details p { padding-bottom: .9rem; color: var(--color-ink-soft); font-size: .92rem; line-height: 1.75; }
-.pricing-business { max-width: 60rem; margin: 2.75rem auto 0; padding-top: 1.5rem; color: var(--color-ink-faint); border-top: 1px solid var(--color-rule); font-size: .76rem; font-style: normal; line-height: 1.9; text-align: center; }
 
 /* --- 결제 /checkout ------------------------------------------------------ */
 .checkout { min-height: 100dvh; background: var(--color-desk); }

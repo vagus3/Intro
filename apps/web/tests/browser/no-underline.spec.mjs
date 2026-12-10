@@ -18,11 +18,8 @@ for (const path of pages) {
   });
 }
 
-test("요금제의 체험 링크·안내 링크, 첫 화면의 개인정보처리방침은 테두리 있는 버튼이다", async ({page}) => {
-  await page.goto("/");
-  const privacy = page.getByRole("link", {name:"개인정보처리방침 보기"});
-  await expect(privacy).toHaveCSS("border-top-style", "solid");
-  await expect(privacy).toHaveCSS("text-decoration-line", "none");
+// 첫 화면의 개인정보처리방침은 남색 보안 띠에서 푸터로 옮겼다(landing.spec.mjs). 밑줄 없음은 위 '/' 검사가 본다.
+test("요금제의 체험 링크·안내 링크는 테두리 있는 버튼이다", async ({page}) => {
   await page.goto("/pricing");
   const note = page.locator(".pricing-notes a").first();
   await expect(note).toHaveCSS("border-top-style", "solid");
