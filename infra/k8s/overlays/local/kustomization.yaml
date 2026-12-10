@@ -1,0 +1,28 @@
+# 로컬 학습용 클러스터(kind·k3d·OrbStack·Docker Desktop)에 올리는 묶음.
+#   1) cp secret.env.example secret.env 후 값 채우기(README 2단계)
+#   2) kubectl apply -k infra/k8s/overlays/local
+#   3) kubectl -n intro port-forward svc/web 3000:3000 → http://localhost:3000
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: intro
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+# 로컬에서 빌드해 클러스터에 넣은 이미지(kind load docker-image ...).
+# GHCR에 올라간 버전을 쓰려면: newName: ghcr.io/vagus3/intro-api, newTag: 0.1.0 처럼 바꿉니다.
+images:
+  - name: intro-api
+    newName: intro-api
+    newTag: local
+  - name: intro-web
+    newName: intro-web
+    newTag: local
+
+# 비밀값은 git에 올리지 않는 secret.env에서 만듭니다(.gitignore). 값을 바꾸면 이름 뒤 해시가 바뀌어 파드가 새로 뜹니다.
+secretGenerator:
+  - name: intro-secrets
+    envs:
+      - secret.env

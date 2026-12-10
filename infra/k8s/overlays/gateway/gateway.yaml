@@ -1,0 +1,16 @@
+# 클러스터의 입구(80번 포트). cloud-provider-kind가 이 Gateway에 주소를 붙이고 프록시를 띄웁니다.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: intro
+  labels:
+    app.kubernetes.io/name: intro-gateway
+spec:
+  gatewayClassName: cloud-provider-kind
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same
