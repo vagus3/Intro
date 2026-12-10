@@ -11,6 +11,7 @@ import {
   defaultOrder,
   mergeVariants,
   moveRef,
+  selectionOrder,
   materialize,
   pruneRefs,
   tailoredText,
@@ -33,7 +34,9 @@ import {
   type ResumeLike,
   type VaultItem,
 } from "./vault-items.ts";
-import { matchPosting, parseRecommendation, postingTarget, recommendRequest } from "./vault-match.ts";
+import { boardSections, searchCards } from "./vault-board.ts";
+import { graphLinks, mapHeight, neighbors, seedNodes, stepGraph, type GraphNode } from "./vault-graph.ts";
+import { fitOf, hitsByRef, matchPosting, parseRecommendation, postingTarget, rankPostings, recommendRequest, suggestRefs } from "./vault-match.ts";
 
 const now = "2026-12-06T00:00:00.000Z";
 const resume: ResumeLike = {
@@ -362,4 +365,166 @@ test("matchVariant: 지원서 제목에 회사명이 있으면 그 공고별 이
   assert.equal(matchVariant(variants, "누리소프트 백엔드"), variants[2].id);
   assert.equal(matchVariant(variants, "다른 회사"), "");
   assert.equal(matchVariant(variants, ""), "");
+});
+
+// --- 보드와 맞는 공고 -----------------------------------------------------------
+
+function posting(id: string, dday: number, stack: { required: string[]; preferred: string[] }, talent: string[] = []): Posting {
+  return { id, company: id, role: "개발자", talent, stack, questions: [], keywords: [], dday, deadline: "", status: "draft", source: "saramin" } as unknown as Posting;
+}
+
+const collab = item({ id: "t2", kind: "trait", title: "협업", detail: "팀과 기준을 맞췄어요", tags: ["협업"] });
+
+test("fitOf: 필수·인재상·우대 비중으로 점수를 내고, 필수가 빠지면 '잘 맞아요'로 올리지 않는다", () => {
+  const target = postingTarget(posting("a", 3, { required: ["React", "TypeScript"], preferred: ["Docker"] }, ["협업을 중시하는 사람"]));
+  const strong = fitOf(target, bankCards(resume, [react, collab]));
+  assert.equal(strong.level, "strong");
+  assert.equal(Math.round(strong.score * 100), 83); // (3 + 2 + 0) / 6
+  assert.deepEqual(strong.missing, ["Docker"]);
+
+  const weak = fitOf(target, bankCards({ profile: {}, entries: [] }, [collab]));
+  assert.equal(weak.level, "weak");
+  assert.deepEqual(weak.missing, ["React", "TypeScript", "Docker"]);
+
+  const gap = postingTarget(posting("b", 3, { required: ["React", "TypeScript", "Docker"], preferred: [] }, ["협업을 중시하는 사람"]));
+  const capped = fitOf(gap, bankCards(resume, [react, collab]));
+  assert.equal(Math.round(capped.score * 100), 80); // (3 × 2/3 + 2) / 5
+  assert.equal(capped.level, "some");
+
+  const empty = fitOf(postingTarget(posting("c", 1, { required: [], preferred: [] })), bankCards(resume, [react]));
+  assert.equal(empty.level, "none");
+  assert.equal(empty.score, 0);
+});
+
+test("rankPostings: 잘 맞는 순서, 같으면 마감이 가까운 순서", () => {
+  const cards = bankCards(resume, [react, collab]);
+  const list = [
+    posting("late-empty", 9, { required: [], preferred: [] }),
+    posting("weak", 2, { required: ["Python", "SQL"], preferred: [] }),
+    posting("strong", 5, { required: ["React"], preferred: [] }),
+    posting("soon-empty", 1, { required: [], preferred: [] }),
+  ];
+  assert.deepEqual(rankPostings(list, cards).map(row => row.posting.id), ["strong", "soon-empty", "weak", "late-empty"]);
+  assert.deepEqual(list.map(p => p.id), ["late-empty", "weak", "strong", "soon-empty"]); // 원본 그대로
+});
+
+test("hitsByRef: 카드마다 채우는 공고 용어를 모은다", () => {
+  const target = postingTarget(posting("a", 3, { required: ["React", "TypeScript"], preferred: [] }, ["협업을 중시하는 사람"]));
+  const hits = hitsByRef(matchPosting(target, bankCards(resume, [react, collab])));
+  assert.deepEqual(hits.get("item:r1"), [{ term: "React", group: "required" }]);
+  assert.deepEqual(hits.get("entry:career-main"), [{ term: "TypeScript", group: "required" }]);
+  assert.deepEqual(hits.get("item:t2"), [{ term: "협업을 중시하는 사람", group: "talent" }]);
+  assert.equal(hits.get("entry:project-2"), undefined);
+});
+
+test("suggestRefs: 공고 용어를 적은 카드로 채우고, 같은 이름의 기술 스택을 먼저 쓴다", () => {
+  const map = item({ id: "h2", kind: "activity", title: "교내 해커톤", detail: "팀원과 협업해 접근성 지도를 만들었어요" });
+  const cards = bankCards(resume, [react, map, teamwork]);
+  const target = postingTarget(posting("a", 3, { required: ["React", "TypeScript"], preferred: ["접근성", "Go"] }, ["동료와 협업하는 사람", "끝까지 파고드는 사람"]));
+  // 끈기(협업 태그)가 인재상 두 줄을 한 번에 채우고, TypeScript는 이력서 경력, 접근성은 해커톤이 채운다.
+  assert.deepEqual(suggestRefs(target, cards), ["entry:career-main", "item:h2", "item:t1", "item:r1"]);
+  assert.deepEqual(suggestRefs(postingTarget(posting("b", 1, { required: ["Rust"], preferred: [] })), cards), []);
+});
+
+test("boardSections: 네 칸을 늘 같은 순서로, 기술은 자신 있는 것부터", () => {
+  const learning = item({ id: "s2", kind: "skill", title: "Docker", level: "learning" });
+  const used = item({ id: "s3", kind: "skill", title: "SQL", level: "used" });
+  const sections = boardSections(bankCards(resume, [learning, teamwork, used, react, hackathon]));
+  assert.deepEqual(sections.map(s => s.key), ["experience", "activity", "skill", "trait"]);
+  assert.deepEqual(sections[0].cards.map(c => c.ref), ["entry:career-main", "entry:project-2"]);
+  assert.deepEqual(sections[2].cards.map(c => c.title), ["React", "SQL", "Docker"]);
+  assert.deepEqual(boardSections([]).map(s => s.cards.length), [0, 0, 0, 0]);
+});
+
+test("searchCards: 띄어쓴 낱말이 모두 있는 카드만, 대소문자 무시", () => {
+  const cards = bankCards(resume, [react, hackathon, teamwork]);
+  assert.deepEqual(searchCards(cards, "해커톤").map(c => c.ref), ["item:a1"]);
+  assert.deepEqual(searchCards(cards, "REACT 대시보드").map(c => c.ref), ["item:r1"]);
+  assert.deepEqual(searchCards(cards, "협업").map(c => c.ref), ["item:t1"]);
+  assert.equal(searchCards(cards, "   ").length, cards.length);
+});
+
+test("selectionOrder: 고른 조합으로 만들면 성격·강점도 넣는다", () => {
+  const order = selectionOrder(bankCards(resume, [react, teamwork, hackathon]));
+  assert.equal(order.at(-1), "item:t1");
+  assert.equal(order[0], "entry:career-main");
+});
+
+// --- 경험 지도 -----------------------------------------------------------------
+
+test("graphLinks: 기술 이름이 글에 나오거나 같은 태그면 잇고, 같은 쌍은 한 번만", () => {
+  const go = item({ id: "s9", kind: "skill", title: "Go" });
+  const mongo = item({ id: "a9", kind: "activity", title: "Mongo 스터디", tags: ["협업"] });
+  const cards = bankCards(resume, [react, collab, teamwork, go, mongo]);
+  const links = graphLinks(cards);
+  const pairs = links.map(l => `${l.source}>${l.target}:${l.via}`);
+  assert.ok(pairs.includes("item:r1>entry:project-2:React") === false); // 배차 대시보드 글에는 React가 없다
+  assert.ok(pairs.some(p => p.startsWith("item:t2>item:t1") && p.endsWith("#협업")));
+  assert.ok(pairs.some(p => p.includes("item:a9") && p.endsWith("#협업")));
+  assert.ok(!pairs.some(p => p.includes("item:s9"))); // 2자 이름 Go는 'Mongo' 글에 붙지 않는다
+  assert.equal(new Set(links.map(l => [l.source, l.target].sort().join("|"))).size, links.length);
+  assert.deepEqual(neighbors(links, "item:t1").map(n => n.ref).sort(), ["item:a9", "item:t2"]);
+
+  const crowd = Array.from({ length: 10 }, (_, i) => item({ id: `c${i}`, kind: "trait", title: `강점${i}`, tags: ["같은 태그"] }));
+  const capped = graphLinks(bankCards({ profile: {}, entries: [] }, crowd));
+  const degree = new Map<string, number>();
+  for (const l of capped) for (const r of [l.source, l.target]) degree.set(r, (degree.get(r) ?? 0) + 1);
+  assert.ok(Math.max(...degree.values()) <= 6);
+});
+
+const box = { width: 600, height: 480 };
+const still = { ...box, pointer: null, held: null, hovered: null };
+function settle(nodes: GraphNode[], frames = 400) {
+  let energy = 0;
+  for (let i = 0; i < frames; i++) energy = stepGraph(nodes, [], still);
+  return energy;
+}
+
+test("seedNodes: 난수 없이 같은 자리, 있던 노드는 자리를 지킨다", () => {
+  const cards = bankCards(resume, [react, collab]);
+  const first = seedNodes(cards, box.width, box.height);
+  assert.deepEqual(seedNodes(cards, box.width, box.height), first);
+  const moved = new Map(first.map(n => [n.ref, { ...n, x: 42, y: 43 }]));
+  assert.ok(seedNodes(cards, box.width, box.height, moved).every(n => n.x === 42 && n.y === 43));
+  assert.deepEqual([...new Set(first.map(n => n.section))], ["experience", "skill", "trait"]);
+});
+
+test("stepGraph: 겹친 노드를 떼어 놓고, 지도 밖으로 나가지 않으며, 가만두면 멈춘다", () => {
+  const nodes = seedNodes(bankCards(resume, [react, collab, teamwork, hackathon]), box.width, box.height);
+  for (const n of nodes) { n.x = 300; n.y = 240; }
+  const energy = settle(nodes);
+  assert.ok(energy < 0.01, `energy ${energy}`);
+  for (let i = 0; i < nodes.length; i++) {
+    const a = nodes[i];
+    assert.ok(a.x - a.w / 2 >= 0 && a.x + a.w / 2 <= box.width && a.y - a.h / 2 >= 0 && a.y + a.h / 2 <= box.height);
+    for (let j = i + 1; j < nodes.length; j++) {
+      const b = nodes[j];
+      const apart = Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2;
+      assert.ok(apart, `${a.ref} overlaps ${b.ref}`);
+    }
+  }
+});
+
+test("stepGraph: 마우스가 다가오면 비켜나고, 마우스가 올라간 노드와 끄는 노드는 그대로", () => {
+  const make = (): GraphNode[] => [{ ref: "a", section: "skill", x: 300, y: 240, vx: 0, vy: 0, w: 80, h: 30 }];
+  const pushed = make();
+  const pointer = { x: 250, y: 240, speed: 2 };
+  for (let i = 0; i < 5; i++) stepGraph(pushed, [], { ...still, pointer });
+  const calm = make();
+  for (let i = 0; i < 5; i++) stepGraph(calm, [], still);
+  assert.ok(pushed[0].x > calm[0].x + 5, `pushed ${pushed[0].x} vs ${calm[0].x}`);
+
+  const hovered = make();
+  for (let i = 0; i < 5; i++) stepGraph(hovered, [], { ...still, pointer: { x: 300, y: 240, speed: 2 }, hovered: "a" });
+  assert.equal(Math.round(hovered[0].x), Math.round(calm[0].x));
+
+  const held = make();
+  for (let i = 0; i < 5; i++) stepGraph(held, [], { ...still, pointer, held: "a" });
+  assert.deepEqual([held[0].x, held[0].y], [300, 240]);
+});
+
+test("mapHeight: 노드 수에 따라 440~780px", () => {
+  assert.equal(mapHeight(0), 440);
+  assert.equal(mapHeight(20), 600);
+  assert.equal(mapHeight(500), 780);
 });
