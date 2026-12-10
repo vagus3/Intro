@@ -9,6 +9,7 @@ from copy import deepcopy
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from intro.ai import draft
 from intro.ai.feedback import ITEM_CHARS as FEEDBACK_ITEM_CHARS
 from intro.ai.feedback import MAX_IMPROVEMENTS, MAX_STRENGTHS, QUOTE_CHARS, SUGGESTION_CHARS, SUMMARY_CHARS
 from intro.ai.recommend import FIT_CHARS, GAP_CHARS, HOW_CHARS, MAX_GAPS
@@ -419,6 +420,72 @@ GENERATE_DESCRIPTION = """답변 하나의 초안을 AI로 만들고, 결과를 
 | `error` | `{"detail": "..."}` | 생성 실패. 이 뒤에 스트림이 끝납니다. |
 """
 
+
+class AiDraftPosting(BaseModel):
+    company: str = Field(default="", max_length=draft.COMPANY_CHARS, description="회사명.")
+    role: str = Field(default="", max_length=draft.ROLE_CHARS, description="직무.")
+
+
+class AiDraftQuestion(BaseModel):
+    prompt: str = Field(min_length=1, max_length=draft.QUESTION_CHARS, description="문항(필수).")
+    limit_max: int | None = Field(
+        default=None, ge=1, le=draft.MAX_LIMIT, description="분량 제한. 없으면 null."
+    )
+    limit_basis: str = Field(default="with_spaces", description="with_spaces, without_spaces, bytes, words.")
+    rule: dict = Field(
+        default_factory=dict, description="글자 세는 규칙: unit(char·grapheme), newline(lf·crlf), encoding."
+    )
+
+
+class AiDraftItem(BaseModel):
+    id: str = Field(max_length=120, description="요청자가 정한 경험 ID. done의 cited_item_ids로 돌아옵니다.")
+    title: str = Field(default="", max_length=draft.TITLE_CHARS, description="경험 제목.")
+    situation: str = Field(default="", max_length=draft.FIELD_CHARS, description="상황.")
+    task: str = Field(default="", max_length=draft.FIELD_CHARS, description="과제.")
+    action: str = Field(default="", max_length=draft.FIELD_CHARS, description="행동(담당 업무).")
+    result: str = Field(default="", max_length=draft.FIELD_CHARS, description="결과(주요 성과).")
+
+
+class AiDraftRequest(BaseModel):
+    model_config = ConfigDict(title="AiDraftRequest")
+    posting: AiDraftPosting = Field(default_factory=AiDraftPosting, description="공고 정보.")
+    question: AiDraftQuestion
+    items: list[AiDraftItem] = Field(
+        min_length=1,
+        max_length=draft.MAX_ITEMS,
+        description=f"근거로 쓸 경험 1~{draft.MAX_ITEMS}개(내용이 하나는 있어야 함).",
+    )
+    tone: str = Field(default=TONE_DEFAULT, max_length=draft.TONE_CHARS, description="글의 어조.")
+    name: str | None = Field(
+        default=None, max_length=draft.NAME_CHARS, description="지원자 이름(가림 처리용)."
+    )
+
+
+class AiDraftDone(BaseModel):
+    text: str = Field(description="최종 초안 본문(저장하지 않음).")
+    counts: Counts = Field(description="최종 본문의 글자수.")
+    status: LimitStatus | None = Field(description="분량 제한 판정. 제한이 없으면 null.")
+    cited_item_ids: list[str] = Field(description="본문이 근거로 쓴 경험 ID(요청의 id).")
+    provider: str = Field(
+        description="요금제 단계 이름(basic·advanced·frontier). 모델 이름은 알리지 않습니다."
+    )
+
+
+DRAFT_DESCRIPTION = """작업실에서 고른 경험으로 문항 하나의 초안을 쓰고, Server-Sent Events로 흘려보냅니다.
+
+- 서버에 공고·답변·경험 카드를 만들지 않고 요청에 담긴 글로만 씁니다.
+- 결과도 저장하지 않습니다(적용은 화면에서 사용자가 고릅니다).
+- 이름·연락처 같은 개인정보는 보내기 전에 가리고 결과에서 되돌립니다. 감사 기록에는 개수와 글자 수만 남깁니다.
+- 연결이 끊기면 생성도 멈춥니다. 다른 AI 기능과 같은 한도를 나눠 쓰고, 넘으면 429와 `code`.
+
+| 이벤트 | data |
+| --- | --- |
+| `delta` | `{"text": "..."}` |
+| `done` | `{"text", "counts", "status", "cited_item_ids", "provider"}` |
+| `error` | `{"detail": "..."}` |
+"""
+
+
 GENERATE_EXAMPLE = (
     'event: delta\ndata: {"text": "팀 프로젝트에서 물류 대시보드를 맡았습니다."}\n\n'
     'event: done\ndata: {"version_id": "0f8c...", "text": "...", "counts": {...}, "status": null, '
@@ -528,6 +595,8 @@ def extra_paths() -> tuple[dict, dict]:
         AiGenerateDelta,
         AiGenerateDone,
         AiGenerateError,
+        AiDraftRequest,
+        AiDraftDone,
     ]
     for model in models:
         add(model)
@@ -584,6 +653,32 @@ def extra_paths() -> tuple[dict, dict]:
             ],
             "requestBody": _body(AiGenerateRequest),
             "responses": generate_responses,
+        }
+    }
+    paths["/api/v1/ai/draft"] = {
+        "post": {
+            "operationId": "draftAnswer",
+            "summary": "경험으로 답변 초안 쓰기(스트림, 저장 안 함)",
+            "description": DRAFT_DESCRIPTION,
+            "tags": [TAG_AI],
+            "security": [{"OwnerSessionAuth": []}],
+            "requestBody": _body(AiDraftRequest),
+            "responses": dict(
+                [
+                    (
+                        "200",
+                        {
+                            "description": "SSE 스트림(`text/event-stream`). delta → done 또는 error.",
+                            "content": {"text/event-stream": {"schema": {"type": "string"}}},
+                        },
+                    ),
+                    _json_error(400, '요청 형식·길이가 맞지 않음. 본문 `{"detail": "..."}`.'),
+                    _json_error(429, 'AI 한도를 넘음. 본문 `{"detail", "code", "plan"}`.'),
+                    _csrf_html(),
+                    _json_error(401, '로그인이 필요함. 본문 `{"detail": "로그인이 필요합니다."}`.'),
+                    _json_error(405, "POST가 아닌 메서드."),
+                ]
+            ),
         }
     }
     paths["/api/v1/ai/translate"] = {

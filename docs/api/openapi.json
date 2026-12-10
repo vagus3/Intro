@@ -1,6 +1,213 @@
 {
   "components": {
     "schemas": {
+      "AiDraftDone": {
+        "properties": {
+          "cited_item_ids": {
+            "description": "본문이 근거로 쓴 경험 ID(요청의 id).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Cited Item Ids",
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/Counts",
+            "description": "최종 본문의 글자수."
+          },
+          "provider": {
+            "description": "요금제 단계 이름(basic·advanced·frontier). 모델 이름은 알리지 않습니다.",
+            "title": "Provider",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LimitStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "분량 제한 판정. 제한이 없으면 null."
+          },
+          "text": {
+            "description": "최종 초안 본문(저장하지 않음).",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "counts",
+          "status",
+          "cited_item_ids",
+          "provider"
+        ],
+        "title": "AiDraftDone",
+        "type": "object"
+      },
+      "AiDraftItem": {
+        "properties": {
+          "action": {
+            "default": "",
+            "description": "행동(담당 업무).",
+            "maxLength": 1500,
+            "title": "Action",
+            "type": "string"
+          },
+          "id": {
+            "description": "요청자가 정한 경험 ID. done의 cited_item_ids로 돌아옵니다.",
+            "maxLength": 120,
+            "title": "Id",
+            "type": "string"
+          },
+          "result": {
+            "default": "",
+            "description": "결과(주요 성과).",
+            "maxLength": 1500,
+            "title": "Result",
+            "type": "string"
+          },
+          "situation": {
+            "default": "",
+            "description": "상황.",
+            "maxLength": 1500,
+            "title": "Situation",
+            "type": "string"
+          },
+          "task": {
+            "default": "",
+            "description": "과제.",
+            "maxLength": 1500,
+            "title": "Task",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "description": "경험 제목.",
+            "maxLength": 120,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "AiDraftItem",
+        "type": "object"
+      },
+      "AiDraftPosting": {
+        "properties": {
+          "company": {
+            "default": "",
+            "description": "회사명.",
+            "maxLength": 120,
+            "title": "Company",
+            "type": "string"
+          },
+          "role": {
+            "default": "",
+            "description": "직무.",
+            "maxLength": 120,
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "title": "AiDraftPosting",
+        "type": "object"
+      },
+      "AiDraftQuestion": {
+        "properties": {
+          "limit_basis": {
+            "default": "with_spaces",
+            "description": "with_spaces, without_spaces, bytes, words.",
+            "title": "Limit Basis",
+            "type": "string"
+          },
+          "limit_max": {
+            "anyOf": [
+              {
+                "maximum": 20000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "분량 제한. 없으면 null.",
+            "title": "Limit Max"
+          },
+          "prompt": {
+            "description": "문항(필수).",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "rule": {
+            "additionalProperties": true,
+            "description": "글자 세는 규칙: unit(char·grapheme), newline(lf·crlf), encoding.",
+            "title": "Rule",
+            "type": "object"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "title": "AiDraftQuestion",
+        "type": "object"
+      },
+      "AiDraftRequest": {
+        "properties": {
+          "items": {
+            "description": "근거로 쓸 경험 1~6개(내용이 하나는 있어야 함).",
+            "items": {
+              "$ref": "#/components/schemas/AiDraftItem"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "지원자 이름(가림 처리용).",
+            "title": "Name"
+          },
+          "posting": {
+            "$ref": "#/components/schemas/AiDraftPosting",
+            "description": "공고 정보."
+          },
+          "question": {
+            "$ref": "#/components/schemas/AiDraftQuestion"
+          },
+          "tone": {
+            "default": "담백하고 구체적으로, 과장 없이",
+            "description": "글의 어조.",
+            "maxLength": 60,
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "items"
+        ],
+        "title": "AiDraftRequest",
+        "type": "object"
+      },
       "AiFeedbackImprovement": {
         "properties": {
           "issue": {
@@ -3075,6 +3282,93 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/ai/draft": {
+      "post": {
+        "description": "작업실에서 고른 경험으로 문항 하나의 초안을 쓰고, Server-Sent Events로 흘려보냅니다.\n\n- 서버에 공고·답변·경험 카드를 만들지 않고 요청에 담긴 글로만 씁니다.\n- 결과도 저장하지 않습니다(적용은 화면에서 사용자가 고릅니다).\n- 이름·연락처 같은 개인정보는 보내기 전에 가리고 결과에서 되돌립니다. 감사 기록에는 개수와 글자 수만 남깁니다.\n- 연결이 끊기면 생성도 멈춥니다. 다른 AI 기능과 같은 한도를 나눠 쓰고, 넘으면 429와 `code`.\n\n| 이벤트 | data |\n| --- | --- |\n| `delta` | `{\"text\": \"...\"}` |\n| `done` | `{\"text\", \"counts\", \"status\", \"cited_item_ids\", \"provider\"}` |\n| `error` | `{\"detail\": \"...\"}` |\n",
+        "operationId": "draftAnswer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "SSE 스트림(`text/event-stream`). delta → done 또는 error."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "요청 형식·길이가 맞지 않음. 본문 `{\"detail\": \"...\"}`."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "로그인이 필요함. 본문 `{\"detail\": \"로그인이 필요합니다.\"}`."
+          },
+          "403": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Django CSRF 검사 실패. 이 뷰는 Ninja가 아니라서 HTML 페이지로 답합니다."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "POST가 아닌 메서드."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "AI 한도를 넘음. 본문 `{\"detail\", \"code\", \"plan\"}`."
+          }
+        },
+        "security": [
+          {
+            "OwnerSessionAuth": []
+          }
+        ],
+        "summary": "경험으로 답변 초안 쓰기(스트림, 저장 안 함)",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
     "/api/v1/ai/feedback": {
       "post": {
         "description": "답변 한 개에 대해 강점·개선점을 AI가 검토합니다. 답변과 피드백은 저장하지 않으며, 감사 기록에는 글자 수와 키워드 수만 남깁니다. 개선점의 인용(quote)은 답변에 실제로 있는 구절만 남깁니다.",
