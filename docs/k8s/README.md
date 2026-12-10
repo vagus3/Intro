@@ -82,7 +82,8 @@ kubectl -n intro get pods -w        # Ctrl+C로 그만 보기
 뜨는 순서(대략 1~2분):
 
 1. `postgres-0`: 디스크를 붙이고 DB를 만든 뒤 `intro_app` 계정을 만듭니다.
-2. `api-migrate-…`(Job): 캐시 테이블과 스키마를 만들고 `Completed`가 됩니다. DB가 아직이면 실패 후 다시 시도합니다.
+2. `api-migrate-…`(Job): 캐시 테이블과 스키마를 만들고 `Completed`가 됩니다. DB가 아직이면 실패 후 다시 시도하므로,
+   `Error` 상태인 `api-migrate-…` 파드가 1~2개 남는 것은 정상입니다(CI에서도 두 번 실패한 뒤 세 번째에 끝났습니다).
 3. `api-…`: `Init:0/1` 동안 마이그레이션이 끝나길 기다렸다가 뜹니다.
 4. `web-…`: 바로 뜹니다.
 
@@ -245,7 +246,8 @@ kind delete cluster --name intro
 
 ## 자동 확인(CI)
 
-`infra/k8s`를 바꾼 PR에서는 `.github/workflows/k8s.yml`이 돕니다.
+`infra/k8s`를 바꾼 PR에서는 `.github/workflows/k8s.yml`이 돕니다(Actions 화면에서 직접 실행도 가능).
 
-- kustomize로 펼친 YAML을 kubeconform으로 검사합니다.
-- 이미지를 빌드해 kind에 올리고, port-forward와 Gateway로 웹 → API까지 요청이 되는지 확인합니다.
+- kustomize로 펼친 YAML을 kubeconform으로 검사합니다(Gateway API는 CRD 스키마 목록으로 검사).
+- 이미지를 빌드해 kind(제어 노드 1 + 일하는 노드 1)에 올리고, port-forward와 Gateway로 웹 → API까지 요청이 되는지 확인합니다.
+  실패하면 파드 상태·이벤트·로그를 남깁니다.
