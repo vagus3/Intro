@@ -123,6 +123,15 @@
             "title": "Situation",
             "type": "string"
           },
+          "tags": {
+            "description": "태그(각 30자 이하). 경험 검색에만 쓰고 AI에는 보내지 않습니다.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Tags",
+            "type": "array"
+          },
           "task": {
             "default": "",
             "description": "과제.",

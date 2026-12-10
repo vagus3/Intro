@@ -491,6 +491,11 @@ class AiDraftItem(BaseModel):
     task: str = Field(default="", max_length=draft.FIELD_CHARS, description="과제.")
     action: str = Field(default="", max_length=draft.FIELD_CHARS, description="행동(담당 업무).")
     result: str = Field(default="", max_length=draft.FIELD_CHARS, description="결과(주요 성과).")
+    tags: list[str] = Field(
+        default_factory=list,
+        max_length=draft.TAG_ITEMS,
+        description=f"태그(각 {draft.TAG_CHARS}자 이하). 경험 검색에만 쓰고 AI에는 보내지 않습니다.",
+    )
 
 
 class AiDraftRequest(BaseModel):

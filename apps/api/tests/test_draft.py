@@ -100,6 +100,8 @@ def test_rejects_bad_requests(user, client_for):
     assert post(client, body(posting=many_talent)).status_code == 400
     assert post(client, body(posting={"company": "한빛", "required": "React"})).status_code == 400
     assert post(client, body(avoid_item_ids="entry:a1")).status_code == 400
+    tagged = [{"id": "t", "action": "행동", "tags": [f"태그{n}" for n in range(11)]}]
+    assert post(client, body(items=tagged)).status_code == 400
 
 
 def test_needs_login(db):
@@ -204,3 +206,12 @@ def test_semantic_search_uses_masked_text_when_configured(user, settings, monkey
     _, got = stream(user, payload)
     assert got[-1][1]["retrieval"] == "hybrid"
     assert seen and all("김지원" not in text and "010-1234-5678" not in text for text in seen)
+
+
+def test_tags_help_search_but_are_not_sent_to_the_model(user):
+    payload = teamwork()
+    payload["items"][0]["tags"] = ["조율왕"]  # 카페 아르바이트: 글에는 없고 태그에만 있는 낱말
+    payload["question"]["prompt"] = "조율왕이라고 불린 경험"
+    _, got = stream(user, payload)
+    assert got[-1][1]["used_item_ids"][0] == "c:cafe"
+    assert "조율왕" not in get_provider().requests[-1]["user"].split("<experiences>")[1]

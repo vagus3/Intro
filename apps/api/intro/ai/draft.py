@@ -3,7 +3,7 @@
 POST /api/v1/ai/draft
   body: {"posting": {"company", "role", "site", "talent": [...], "required": [...], "preferred": [...]},
          "question": {"prompt", "limit_max", "limit_basis", "rule": {"unit", "newline", "encoding"}},
-         "items": [{"id", "title", "situation", "task", "action", "result"}],   # 후보 1~30개
+         "items": [{"id", "title", "situation", "task", "action", "result", "tags"}],   # 후보 1~30개
          "avoid_item_ids": [...], "tone": "...", "name": "김지원"}
   응답 이벤트: delta {"text"} 여러 번
              → done {"text", "counts", "status", "cited_item_ids", "used_item_ids", "evidence",
@@ -61,6 +61,8 @@ MAX_ITEMS = 6  # 모델에 보내는 경험 수
 MAX_CANDIDATES = 30  # 받을 수 있는 후보 수(이 중에서 MAX_ITEMS개를 고른다)
 LIST_ITEMS = 12  # 인재상·기술 목록 하나의 최대 개수
 LIST_CHARS = 80  # 인재상 문구·기술 이름 하나의 최대 글자 수
+TAG_ITEMS = 10  # 경험 하나의 태그 수(검색에만 쓰고 프롬프트에는 넣지 않는다)
+TAG_CHARS = 30
 COMPANY_CHARS = ROLE_CHARS = 120
 QUESTION_CHARS = 1000
 TITLE_CHARS = 120
@@ -109,12 +111,14 @@ class DraftRequest:
     items: dict[str, tuple[str, dict]]  # 항목 id → (제목, 상황·과제·행동·결과)
     query: Query
     avoid: frozenset[str] = field(default_factory=frozenset)
+    tags: dict[str, list[str]] = field(default_factory=dict)  # 항목 id → 태그(검색에만 씀)
 
     def candidates(self) -> list[Candidate]:
-        return [
-            Candidate(item_id, title, "\n".join(value for value in star.values() if value))
-            for item_id, (title, star) in self.items.items()
-        ]
+        out: list[Candidate] = []
+        for item_id, (title, star) in self.items.items():
+            parts = [value for value in star.values() if value] + [" ".join(self.tags.get(item_id, []))]
+            out.append(Candidate(item_id, title, "\n".join(parts)))
+        return out
 
 
 def parse(body: bytes) -> DraftRequest:
@@ -150,6 +154,7 @@ def parse(body: bytes) -> DraftRequest:
     if not isinstance(items, list) or not 1 <= len(items) <= MAX_CANDIDATES:
         raise InvalidDraft(f"경험은 1~{MAX_CANDIDATES}개를 보내 주세요.")
     parsed: dict[str, tuple[str, dict]] = {}
+    tags: dict[str, list[str]] = {}
     for item in items:
         if not isinstance(item, dict):
             raise InvalidDraft("경험 형식이 올바르지 않아요.")
@@ -163,6 +168,10 @@ def parse(body: bytes) -> DraftRequest:
         if item_id in parsed:
             raise InvalidDraft("같은 경험 ID가 두 번 있어요.")
         parsed[item_id] = (_text(item.get("title"), limit=TITLE_CHARS, field="경험 제목"), star)
+        raw_tags = item.get("tags") or []
+        if not isinstance(raw_tags, list) or len(raw_tags) > TAG_ITEMS:
+            raise InvalidDraft(f"태그는 경험마다 {TAG_ITEMS}개 이하로 보내 주세요.")
+        tags[item_id] = [_text(tag, limit=TAG_CHARS, field="태그") for tag in raw_tags]
     avoid = payload.get("avoid_item_ids") or []
     if not isinstance(avoid, list) or len(avoid) > MAX_CANDIDATES:
         raise InvalidDraft("피할 경험 목록이 올바르지 않아요.")
@@ -199,7 +208,7 @@ def parse(body: bytes) -> DraftRequest:
         preferred=tuple(preferred),
         question_type=types[0].type_id if types else None,
     )
-    return DraftRequest(ctx, parsed, query, frozenset(str(x) for x in avoid if isinstance(x, str)))
+    return DraftRequest(ctx, parsed, query, frozenset(str(x) for x in avoid if isinstance(x, str)), tags)
 
 
 def select(req: DraftRequest, known: list[tuple[str, str]]) -> tuple[Retrieval, dict[str, str]]:
