@@ -45,6 +45,7 @@ test("로그인하면 내 이력서 경력으로 서버 AI 초안을 쓰고, 근
   expect(calls[0].items).toEqual([{id:"entry:e1", title:"물류 스타트업 인턴", situation:"", task:"", action:"가상 스크롤과 메모이제이션 적용", result:"첫 화면 4.2초 → 1.6초"}]);
   expect(calls[0].question).toMatchObject({prompt:expect.stringContaining("한빛테크"), limit_max:700, limit_basis:"with_spaces"});
   expect(calls[0].posting.company).toBe("한빛테크");
+  expect(calls[0].posting.site).toBe("saramin");  // 서버가 그 사이트의 양식 기준을 프롬프트에 넣는다
   await panel.getByRole("button", {name:"이 초안 적용"}).click();
 });
 

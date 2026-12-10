@@ -112,6 +112,19 @@
             "maxLength": 120,
             "title": "Role",
             "type": "string"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "채용 사이트 id(wanted·saramin·greenhouse 등, `GET /forms/sites`). 보내면 그 사이트의 양식 기준을 프롬프트에 함께 넣습니다. 모르는 값은 무시합니다.",
+            "title": "Site"
           }
         },
         "title": "AiDraftPosting",
@@ -1111,6 +1124,24 @@
         "title": "BankDocOut",
         "type": "object"
       },
+      "Bilingual": {
+        "properties": {
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "ko": {
+            "title": "Ko",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ko",
+          "en"
+        ],
+        "title": "Bilingual",
+        "type": "object"
+      },
       "CardOut": {
         "properties": {
           "company": {
@@ -1422,6 +1453,44 @@
           "detail"
         ],
         "title": "ErrorDetail",
+        "type": "object"
+      },
+      "EssayRule": {
+        "properties": {
+          "basis": {
+            "description": "분량 기준: with_spaces·without_spaces·bytes·words",
+            "title": "Basis",
+            "type": "string"
+          },
+          "encoding": {
+            "description": "바이트로 셀 때 인코딩: utf8·cp949·shift_jis",
+            "title": "Encoding",
+            "type": "string"
+          },
+          "newline": {
+            "description": "줄바꿈: lf(1자)·crlf(2자)",
+            "title": "Newline",
+            "type": "string"
+          },
+          "status": {
+            "description": "verified·assumed",
+            "title": "Status",
+            "type": "string"
+          },
+          "unit": {
+            "description": "글자 단위: grapheme·code_point·utf16",
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "basis",
+          "unit",
+          "newline",
+          "encoding",
+          "status"
+        ],
+        "title": "EssayRule",
         "type": "object"
       },
       "ExperienceIn": {
@@ -2097,6 +2166,29 @@
           "amount"
         ],
         "title": "NextPaymentOut",
+        "type": "object"
+      },
+      "Note": {
+        "properties": {
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "ko": {
+            "title": "Ko",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "ko",
+          "en"
+        ],
+        "title": "Note",
         "type": "object"
       },
       "OrderIn": {
@@ -2912,6 +3004,166 @@
           "totp"
         ],
         "title": "SecurityStatus",
+        "type": "object"
+      },
+      "SiteFormOut": {
+        "properties": {
+          "checked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "확인한 날(YYYY-MM-DD). 확인 전이면 null",
+            "title": "Checked"
+          },
+          "essay": {
+            "$ref": "#/components/schemas/EssayRule"
+          },
+          "fields": {
+            "description": "지원서 항목 키(이름표는 목록 응답의 fields)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "files": {
+            "description": "이력서 파일로 받는 확장자",
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "flow": {
+            "description": "board(사이트 이력서)·mixed(사이트 또는 회사 양식)·ats(회사별 양식)",
+            "title": "Flow",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "description": "ko·ja·en",
+            "title": "Language",
+            "type": "string"
+          },
+          "name": {
+            "description": "이름 칸: full·first_last·family_given",
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "required": {
+            "description": "출처에서 필수로 확인한 항목",
+            "items": {
+              "type": "string"
+            },
+            "title": "Required",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "status": {
+            "description": "verified(공식 문서로 확인)·assumed(확인 전 기본값)",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "verified_fields": {
+            "description": "출처로 확인한 항목",
+            "items": {
+              "type": "string"
+            },
+            "title": "Verified Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "flow",
+          "language",
+          "name",
+          "status",
+          "checked",
+          "fields",
+          "essay",
+          "notes",
+          "sources"
+        ],
+        "title": "SiteFormOut",
+        "type": "object"
+      },
+      "SiteFormsOut": {
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Bilingual"
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteFormOut"
+            },
+            "title": "Sites",
+            "type": "array"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "updated",
+          "fields",
+          "sites"
+        ],
+        "title": "SiteFormsOut",
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "url"
+        ],
+        "title": "Source",
         "type": "object"
       },
       "Star": {
@@ -4768,6 +5020,72 @@
         ]
       }
     },
+    "/api/v1/forms/sites": {
+      "get": {
+        "description": "채용 사이트마다 지원 방식, 이름 칸, 지원서 항목, 문항 분량을 세는 기본값과 메모. 값마다 status가 있어요(verified: 공식 문서로 확인, assumed: 확인 전 기본값). 화면·공고·문항에 적힌 기준이 있으면 그쪽이 우선이에요. 로그인 없이 볼 수 있어요.",
+        "operationId": "listSiteForms",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteFormsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "채용 사이트 양식 기준",
+        "tags": [
+          "사이트 양식 기준"
+        ]
+      }
+    },
+    "/api/v1/forms/sites/{site_id}": {
+      "get": {
+        "description": "사이트 id(wanted·saramin·greenhouse 등) 하나의 양식 기준. 로그인 없이 볼 수 있어요.",
+        "operationId": "getSiteForm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "site_id",
+            "required": true,
+            "schema": {
+              "title": "Site Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteFormOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "그런 사이트가 없음."
+          }
+        },
+        "summary": "채용 사이트 양식 기준 하나",
+        "tags": [
+          "사이트 양식 기준"
+        ]
+      }
+    },
     "/api/v1/me": {
       "delete": {
         "description": "최근 5분 안에 재인증해야 합니다. 사용자 암호화 키를 먼저 파기한 뒤 계정과 데이터를 삭제하고 로그아웃합니다. 성공하면 본문 없이 204를 돌려줍니다.",
@@ -6380,6 +6698,10 @@
     {
       "description": "요금제(Free·Lite·Frontier), 토스페이먼츠 결제·자동 갱신, 휴대폰 본인확인, 환불, 내 등급과 AI 사용량. 오류 본문에는 `detail`과 함께 `code`가 있습니다. 설계: docs/design/billing.md.",
       "name": "구독·결제"
+    },
+    {
+      "description": "채용 사이트마다 지원 방식·이름 칸·지원서 항목·분량 세는 기본값. AI 초안에도 같은 기준을 넣습니다. 설계: docs/design/site-forms.md.",
+      "name": "사이트 양식 기준"
     }
   ]
 }

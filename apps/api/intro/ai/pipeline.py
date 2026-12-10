@@ -32,6 +32,8 @@ class GenerationContext:
     user_name: str | None = None
     tone: str = "담백하고 구체적으로, 과장 없이"
     known_entities: list[tuple[str, str]] = field(default_factory=list)
+    # 사이트 양식 기준 + 문항 유형 안내(intro.formspec.context.knowledge_block). 시스템 프롬프트 맨 앞에 둔다.
+    knowledge: str = ""
 
     def ref_to_id(self) -> dict[int, UUID]:
         return {int(e.ref[1:]): e.id for e in self.experiences}
@@ -78,6 +80,10 @@ def build_prompt(ctx: GenerationContext) -> PreparedPrompt:
         limit=limit,
         tone=esc(ctx.tone),
     )
+    if ctx.knowledge:
+        # 지식 블록을 맨 앞에 둔다: 같은 사이트·문항 유형이면 앞부분이 늘 같아
+        # 모델 서버의 프롬프트 캐시를 탄다.
+        system = ctx.knowledge + "\n\n" + system
     return PreparedPrompt(system=system, user=masked_user, tokens=tokens)
 
 

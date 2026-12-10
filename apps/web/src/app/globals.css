@@ -581,3 +581,24 @@ html:has(.confirm-dialog[open]) { overflow: hidden; }
 .english-name > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-bottom: .35rem; border-bottom: 1px solid var(--color-rule); }
 .english-name dt { color: var(--color-ink-soft); font-size: .86rem; }
 .english-name dd { font-size: 1.05rem; font-weight: 600; }
+
+/* 채용 사이트 카드의 '양식 기준'(apps/web/src/lib/site-forms.json). 확인 전 기본값은 점선 배지 */
+.site-form { border-top: 1px solid var(--color-rule); padding-top: .75rem; font-size: .9rem; color: var(--color-ink-soft); }
+.site-form summary { display: flex; align-items: center; gap: .5rem; min-height: 2.5rem; list-style: none; color: var(--color-ink); font-weight: 600; cursor: pointer; }
+.site-form summary::-webkit-details-marker { display: none; }
+.site-form-chevron { margin-left: auto; color: var(--color-ink-faint); transition: transform .2s; }
+.site-form[open] .site-form-chevron { transform: rotate(180deg); }
+.site-form-status { display: inline-flex; align-items: center; padding: .05rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 650; white-space: nowrap; color: var(--color-grid-ink); background: var(--color-grid-wash); border: 1px solid transparent; }
+.site-form-status[data-status="assumed"] { color: var(--color-ink-soft); background: transparent; border: 1px dashed var(--color-rule-strong); }
+.site-form dl { display: grid; gap: .55rem; margin-top: .5rem; }
+.site-form dl > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .75rem; }
+.site-form dt { color: var(--color-ink-faint); font-size: .84rem; }
+.site-form dd { color: var(--color-ink); }
+.site-form-fields { display: flex; flex-wrap: wrap; gap: .3rem; }
+.site-form-fields li { padding: .1rem .5rem; border: 1px solid var(--color-rule); border-radius: .4rem; background: var(--color-desk); font-size: .8rem; }
+.site-form-fields li[data-verified] { border-color: color-mix(in srgb, var(--color-grid-ink) 45%, var(--color-rule)); }
+.site-form-required { color: var(--color-over); }
+.site-form-notes { display: grid; gap: .35rem; margin-top: .75rem; padding-left: 1rem; list-style: disc; }
+.site-form-source { margin-top: .75rem; font-size: .8rem; color: var(--color-ink-faint); }
+.site-form-source a { display: inline-flex; align-items: center; gap: .2rem; }
+@media (max-width: 30rem) { .site-form dl > div { grid-template-columns: minmax(0, 1fr); gap: .1rem; } }

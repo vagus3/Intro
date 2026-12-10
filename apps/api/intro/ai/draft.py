@@ -1,7 +1,7 @@
 """경험으로 답변 초안 쓰기(저장하지 않는 스트림, Server-Sent Events).
 
 POST /api/v1/ai/draft
-  body: {"posting": {"company", "role"},
+  body: {"posting": {"company", "role", "site"},
          "question": {"prompt", "limit_max", "limit_basis", "rule": {"unit", "newline", "encoding"}},
          "items": [{"id", "title", "situation", "task", "action", "result"}], "tone": "...", "name": "김지원"}
   응답 이벤트: delta {"text"} 여러 번
@@ -12,6 +12,8 @@ POST /api/v1/ai/draft
 - 이름·연락처 같은 개인정보는 보내기 전에 가리고(저장된 이력서의 인적 사항 + 요청의 name), 결과에서 되돌린다.
 - 사용량은 다른 AI 기능과 같은 한도를 쓴다(intro.billing.gate). 경로는 등급 단계로 고른다(intro.ai.routing).
 - 화면을 떠나면 생성도 멈춘다(저장할 곳이 없으므로). 서버 공고에 묶인 /answers/{id}/generate와 다르다.
+- posting.site(채용 사이트 id)를 보내면 그 사이트의 양식 기준과 문항 유형 안내를 시스템 프롬프트 앞에 붙인다
+  (intro.formspec). 사이트를 몰라도 문항 유형 안내는 붙는다.
 """
 
 from __future__ import annotations
@@ -28,6 +30,8 @@ from django.views.decorators.http import require_POST
 from intro import textrules
 from intro.audit.service import record
 from intro.billing.gate import admit, denied, settle
+from intro.formspec.context import knowledge_block
+from intro.formspec.registry import site as formspec_site
 from intro.security.rls import owner_scope
 from intro.vault.resume import known_pii
 
@@ -126,6 +130,8 @@ def parse(body: bytes) -> tuple[GenerationContext, dict[str, str], str | None]:
         snippets.append(ExperienceSnippet(ref=ref, id=item_id, title=title, star=star))  # type: ignore[arg-type]
     name = _text(payload.get("name"), limit=NAME_CHARS, field="이름") or None
     tone = _text(payload.get("tone"), limit=TONE_CHARS, field="말투") or DEFAULT_TONE
+    # 공고의 채용 사이트(원티드·사람인·Greenhouse …). 모르는 값(기업 홈페이지 등)은 사이트 기준 없이 쓴다.
+    site_id = posting.get("site") if isinstance(posting.get("site"), str) else None
     ctx = GenerationContext(
         question=prompt,
         limit_max=limit_max,
@@ -136,6 +142,7 @@ def parse(body: bytes) -> tuple[GenerationContext, dict[str, str], str | None]:
         experiences=snippets,
         user_name=name,
         tone=tone,
+        knowledge=knowledge_block(site_id if formspec_site(site_id) else None, prompt),
     )
     return ctx, refs, name
 

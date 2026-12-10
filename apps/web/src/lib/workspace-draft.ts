@@ -11,7 +11,8 @@ const TITLE = 120;
 export type DraftItem = { id: string; title: string; situation: string; task: string; action: string; result: string };
 
 export type DraftRequest = {
-  posting: { company: string; role: string };
+  /** site: 채용 사이트 id. 서버가 그 사이트의 양식 기준을 프롬프트에 함께 넣는다(모르는 값은 무시). */
+  posting: { company: string; role: string; site?: string };
   question: { prompt: string; limit_max: number | null; limit_basis: string; rule: { unit?: string; newline?: string; encoding?: string } };
   items: DraftItem[];
   tone?: string;

@@ -147,7 +147,7 @@ export function Workspace({ posting }: { posting: Posting }) {
     let text = "";
     setDraft({ status: "streaming", text: "", sources: draftItems.map(item => item.title) });
     await streamWorkspaceDraft({
-      posting: { company: posting.company, role: posting.role },
+      posting: { company: posting.company, role: posting.role, site: posting.source },
       question: { prompt: q.prompt, limit_max: q.limit.max, limit_basis: q.limit.basis, rule: q.rule },
       items: draftItems,
       name: record.profile.name || undefined,
