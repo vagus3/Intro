@@ -30,6 +30,9 @@ test("확장이 본 로그인 상태를 보여 주고, 가입 페이지 열기·
   const saramin = row(page, "사람인");
   await expect(saramin).toContainText("로그인 확인됨");
   await expect(saramin.getByRole("button", {name:"사람인 가입했어요"})).toHaveAttribute("aria-pressed", "true");
+  // 사이트 첫 화면에서 확인한 가입·로그인 주소를 바로 연다.
+  await expect(saramin.getByRole("link", {name:"사람인 회원가입 (새 탭)"})).toHaveAttribute("href", "https://www.saramin.co.kr/zf_user/member/registration/join");
+  await expect(saramin.getByRole("link", {name:"사람인 로그인 (새 탭)"})).toHaveAttribute("href", "https://www.saramin.co.kr/zf_user/auth");
   // 회사마다 계정이 다른 Workday는 기록하지 않고 안내만 한다.
   await expect(row(page, "Workday")).toContainText("회사마다");
   await expect(row(page, "Workday").getByRole("button")).toHaveCount(0);

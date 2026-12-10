@@ -22,8 +22,22 @@
 | `signup`, `login` | 확인한 가입·로그인 주소. 모르면 빈 값 |
 | `accountNote`, `accountNoteEn` | 짧은 안내(doda는 이메일이 회원 ID, Workday는 회사마다 계정 등) |
 
-2026-12-11에 확인한 주소: 잡코리아 개인회원 가입(`/Join/M_Regist`), マイナビ転職 회원 가입(`/registration-form/`), LinkedIn 가입·로그인(`/signup`, `/login`).
-나머지는 첫 화면을 연다. 사이트가 주소를 바꾸면 이 표만 고치면 된다(단위 시험이 주소가 그 사이트 도메인 안에 있는지 본다).
+2026-12-11에 각 사이트 첫 화면(또는 회원가입 첫 화면)의 링크에서 확인한 주소:
+
+| 사이트 | 회원가입 | 로그인 |
+|---|---|---|
+| 사람인 | `/zf_user/member/registration/join` | `/zf_user/auth` |
+| 잡코리아 | `/Join/M_Regist` | `/Login/Login_Tot.asp?rDBName=GG&re_url=/`(개인회원 GG, 기업회원은 GI) |
+| 마이나비2028 | `/28/pc/registtop/displayRegistTop/index`(My CareerID 등록부터) | `/28/pc/common/displayRelayScreen/displayForLogin` |
+| マイナビ転職 | `/registration-form/` | `/login/` |
+| doda | `/dcfront/member/memberRegist/?entry_id=26&carry_id=5000000509&carry_class=k` | `/dcfront/login/login/?url=/index.html` |
+| LinkedIn | `/signup`(외부 안내 글로 확인) | `/uas/login`(LinkedIn 도움말) |
+
+- 클릭 추적용 `usrclk` 값은 뺐다(그 사이트 안의 버튼 위치 이름이라 Intro에서 쓰면 틀린 값이 된다).
+- 원티드(첫 화면 오류, `id.wanted.jobs`는 robots 차단), 인크루트(robots 차단), 리쿠나비·KOREC(링크가 스크립트로만 열려 주소가 보이지 않음), MyGreenhouse(오류)는 확인하지 못해 첫 화면을 연다.
+- 마이나비는 해마다 주소가 바뀐다(`/2028/`, `/28/`). 졸업 연도가 바뀌면 이 표를 고친다.
+
+사이트가 주소를 바꾸면 이 표와 `job-sites.json`만 고치면 된다(단위 시험이 주소가 그 사이트 도메인 안에 있는지 본다).
 
 - 기록하는 곳(11): 원티드, 사람인, 잡코리아, 인크루트, 마이나비, KOREC, 리쿠나비, 마이나비 전직, doda, Greenhouse(MyGreenhouse, 선택), LinkedIn.
 - 안내만 하는 곳(2): Workday(회사마다 Candidate Home 계정), Lever(보통 계정 없이 공고 페이지에서 지원).

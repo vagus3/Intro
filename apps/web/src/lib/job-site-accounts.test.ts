@@ -31,9 +31,14 @@ test("가입·로그인 버튼: 확인한 주소만 바로 열고 나머지는 �
   assert.deepEqual(accountLinks(byId("linkedin")).map(link => link.kind), ["signup", "login"]);
   assert.deepEqual(accountLinks(byId("jobkorea")), [
     { kind: "signup", url: "https://www.jobkorea.co.kr/Join/M_Regist" },
-    { kind: "login", url: "https://www.jobkorea.co.kr/" },
+    { kind: "login", url: "https://www.jobkorea.co.kr/Login/Login_Tot.asp?rDBName=GG&re_url=/" },
   ]);
-  assert.deepEqual(accountLinks(byId("saramin")), [{ kind: "home", url: "https://www.saramin.co.kr/" }]);
+  // 가입 주소만 알고 로그인 주소를 모르면 로그인은 첫 화면을 연다.
+  assert.deepEqual(accountLinks({ home: "https://example.com/", signup: "https://example.com/join", login: "" }), [
+    { kind: "signup", url: "https://example.com/join" },
+    { kind: "login", url: "https://example.com/" },
+  ]);
+  assert.deepEqual(accountLinks(byId("incruit")), [{ kind: "home", url: "https://www.incruit.com/" }]);
   assert.deepEqual(accountLinks(byId("workday")), []);
 });
 
