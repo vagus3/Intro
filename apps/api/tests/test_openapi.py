@@ -31,6 +31,8 @@ EXPECTED_OPERATION_IDS = [
     "saveBankItems",
     "getBankVariants",
     "saveBankVariants",
+    "getBankAccounts",
+    "saveBankAccounts",
     "countText",
     "listPostings",
     "createPosting",
