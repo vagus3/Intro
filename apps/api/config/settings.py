@@ -286,6 +286,8 @@ INTRO_LLM_BASE_URL = env("INTRO_LLM_BASE_URL")
 INTRO_LLM_API_KEY = env("INTRO_LLM_API_KEY")
 INTRO_LLM_MODEL = env("INTRO_LLM_MODEL")
 # 등급과 상관없는 시간당 안전 한도(남용·비용 폭주 방지). 등급 한도(Lite·Frontier 시간당 60회)보다 커야 한다.
+# 단계별 경로(basic·advanced·frontier)와 예비 경로. JSON, 형식은 intro/ai/routing.py. 비우면 위 단일 제공자.
+INTRO_LLM_ROUTES = env("INTRO_LLM_ROUTES", "") or ""
 INTRO_AI_RATE_LIMIT_PER_HOUR = int(env("INTRO_AI_RATE_LIMIT_PER_HOUR", "120") or 120)
 
 # Web Push(VAPID). 두 키는 `python manage.py vapid`로 만든다. 개인키는 시크릿 매니저에 둔다.

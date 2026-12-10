@@ -203,4 +203,4 @@ API(Django Ninja) /api/v1/billing/*
 ## 12. 남은 일(코드)
 
 - 정기 작업이 탈퇴 1년 지난 체험 해시와 5년 지난 장부를 지우게 하기, UsageEvent 보관 기한(13개월) 정리 — RLS 때문에 회원별 `owner_scope` 또는 BYPASSRLS 유지보수 역할로 실행.
-- 0단계 라우팅(`INTRO_LLM_ROUTES`)이 들어오면 `Decision.tier`로 모델을 고르고, 예비 경로로 성공하면 `settle(fallback=True)`.
+- 0단계 라우팅: `docs/design/llm-routing.md`(`INTRO_LLM_ROUTES`, `Decision.tier`로 경로 선택, 예비 경로면 `settle(fallback=True)`).
