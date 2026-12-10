@@ -61,6 +61,13 @@ export const PRICING_FAQ: { q: Copy; a: Copy }[] = [
     ],
   },
   {
+    q: ["친구를 초대하면 무엇을 받나요?", "What do I get for inviting friends?"],
+    a: [
+      "본인확인을 마친 회원은 설정 › 구독·사용량에서 초대 링크를 받아요. 친구가 그 링크로 가입하고(가입 후 7일 안에 초대 코드 입력) 휴대폰 본인확인을 마치면 초대한 회원에게 7일이 더해져요. 체험이 끝났으면 Frontier를 다시 7일 쓰고, 체험 중이면 체험이, 유료 이용 중이면 지금 요금제 기간이 7일 늘어요. 처음 intro에 가입한 분만 초대로 셀 수 있고, 한 사람은 한 번만 세요.",
+      "Verified members get an invite link under Settings › Plan & usage. When a friend signs up with it (entering the code within 7 days of joining) and verifies their phone, you get 7 more days: 7 days of Frontier after your trial, a longer trial, or a longer paid period. Only people new to intro count, and each person counts once.",
+    ],
+  },
+  {
     q: ["왜 휴대폰 본인확인을 하나요?", "Why is phone verification required?"],
     a: [
       "처음 결제하거나 체험을 시작할 때 한 번만 해요. 한 사람이 체험을 여러 번 받지 않게 하고, 만 19세 미만 결제를 막기 위해서예요. 이름과 번호는 저장하지 않고 확인 시각·출생 연도와 식별값의 해시만 보관해요.",

@@ -62,6 +62,8 @@ EXPECTED_OPERATION_IDS = [
     "setAutoRenew",
     "getRefundQuote",
     "refund",
+    "getReferral",
+    "redeemReferral",
 ]
 
 EXPECTED_TAGS = [

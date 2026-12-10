@@ -64,6 +64,11 @@ def trial() -> dict:
     return catalog()["trial"]
 
 
+def referral() -> dict:
+    """친구 초대: 친구 한 명마다 더하는 일수(days), 가입하고 코드를 입력할 수 있는 날 수(redeem_days)."""
+    return catalog()["referral"]
+
+
 def refund_days() -> int:
     return catalog()["refund_days"]
 

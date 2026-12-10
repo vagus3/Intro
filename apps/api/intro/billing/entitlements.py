@@ -4,7 +4,7 @@
 | Free | 하루 5회(한국 시간 자정 기준, 모든 AI 작업 합산) | basic |
 | Lite | 시간당 60회, 하루 300회 | advanced |
 | Frontier | Lite와 같음. 초안·피드백은 남은 프론티어 작업이 있으면 frontier | frontier/advanced |
-| 체험 | 7일 동안 Frontier, 프론티어 작업 10회 | frontier/advanced |
+| 체험 | 7일 동안 Frontier, 프론티어 작업 10회(초대로 늘면 7일마다 10회 더) | frontier/advanced |
 
 사용 기록(UsageEvent)으로 센다. 실패(error)는 세지 않는다.
 """
@@ -92,7 +92,12 @@ def usage(owner_id, now: datetime | None = None, state: Standing | None = None) 
     frontier_limit = 0
     if state.plan == "frontier":
         if state.trial:
-            frontier_limit = plans.trial()["frontier"]
+            # 7일 = 프론티어 작업 10회. 친구 초대로 체험이 늘거나 다시 열리면 7일마다 10회씩 더한다.
+            trial = plans.trial()
+            weeks = 1
+            if state.period_start and state.period_end:
+                weeks = max(1, round((state.period_end - state.period_start).days / trial["days"]))
+            frontier_limit = trial["frontier"] * weeks
         else:
             # 월 100회: 3개월 결제나 이어 붙인 기간은 개월 수만큼 늘린다(30일 = 1개월).
             months = 1

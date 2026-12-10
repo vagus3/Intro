@@ -14,6 +14,7 @@ import {
   won, type PaidPlanId, type PeriodId,
 } from "@/lib/billing";
 import { useBillingConfig, usePlan } from "./plan-cards";
+import { useReferral } from "./referral";
 
 /** 주소의 쿼리(브라우저에서만). 정적 내보내기에서도 Suspense 없이 읽는다. */
 export function useQuery(): URLSearchParams | null {
@@ -63,6 +64,11 @@ export function Checkout() {
   const { me } = usePlan();
 
   const trial = query?.get("mode") === "trial";
+  // 체험 전에 친구 초대로 받은 날은 체험에 더해진다(최상위 작업도 7일마다 10회씩).
+  const { referral } = useReferral(trial && session.status === "authenticated" ? String(session.user.id) : null);
+  const bonusDays = trial ? referral?.bonus_days ?? 0 : 0;
+  const trialDays = CATALOG.trial.days + bonusDays;
+  const trialTasks = CATALOG.trial.frontier * Math.max(1, Math.round(trialDays / CATALOG.trial.days));
   const planId: PaidPlanId = trial ? "frontier" : isPaidPlan(query?.get("plan")) ? (query!.get("plan") as PaidPlanId) : "lite";
   const [periodChoice, setPeriodChoice] = useState<PeriodId | null>(null);
   const [modeChoice, setModeChoice] = useState<Mode | null>(null);
@@ -195,7 +201,7 @@ export function Checkout() {
     }));
   }
 
-  const heading = trial ? t(`${plan.name} ${CATALOG.trial.days}일 체험`, `${plan.name} ${CATALOG.trial.days}-day trial`) : t(`${plan.name} 결제`, `Checkout: ${plan.name}`);
+  const heading = trial ? t(`${plan.name} ${trialDays}일 체험`, `${plan.name} ${trialDays}-day trial`) : t(`${plan.name} 결제`, `Checkout: ${plan.name}`);
 
   if (session.status === "loading" || !query) return <main className="checkout-main"><p role="status">{t("불러오는 중…", "Loading…")}</p></main>;
   if (session.status !== "authenticated") {
@@ -279,7 +285,7 @@ export function Checkout() {
 
   const ready = !identityNeeded && !minor;
   const consent = trial
-    ? t(`${CATALOG.trial.days}일 뒤 Free로 돌아가고 자동으로 결제되지 않는다는 것을 확인했어요.`, `I understand the trial ends after ${CATALOG.trial.days} days and never charges me.`)
+    ? t(`${trialDays}일 뒤 Free로 돌아가고 자동으로 결제되지 않는다는 것을 확인했어요.`, `I understand the trial ends after ${trialDays} days and never charges me.`)
     : mode === "auto"
       ? t(`${period === "month" ? "매달" : "3개월마다"} ${won(amount)}이 등록한 카드로 자동 결제되는 데 동의해요. 결제 7일 전에 메일로 알려 주고, 설정 › 구독·사용량에서 언제든 끌 수 있어요.`,
         `I agree to be charged ${won(amount, true)} ${period === "month" ? "every month" : "every 3 months"} on my card. You'll email me 7 days before, and I can turn it off anytime.`)
@@ -289,8 +295,14 @@ export function Checkout() {
     <main className="checkout-main">
       <section className="checkout-panel" aria-labelledby="checkout-title">
         <h1 id="checkout-title">{heading}</h1>
-        <p>{trial ? t("카드 등록 없이 Frontier를 써 보세요. 최상위 작업 10회가 들어 있어요.", "Try Frontier without a card, with 10 top-tier tasks included.")
+        <p>{trial ? t(`카드 등록 없이 Frontier를 써 보세요. 최상위 작업 ${trialTasks}회가 들어 있어요.`, `Try Frontier without a card, with ${trialTasks} top-tier tasks included.`)
           : t("결제는 토스페이먼츠 결제창에서 해요. 카드 번호는 intro 서버로 오지 않아요.", "You'll pay in the Toss Payments window. Card numbers never reach intro's servers.")}</p>
+        {trial && bonusDays > 0 && (
+          <p className="billing-note" style={{ marginTop: ".9rem" }}>{t(`친구 초대로 받은 ${bonusDays}일이 더해져 ${trialDays}일 동안 써요.`, `The ${bonusDays} days you earned by inviting friends are added: ${trialDays} days in all.`)}</p>
+        )}
+        {trial && referral?.redeemed?.status === "pending" && (
+          <p className="billing-note" style={{ marginTop: ".9rem" }}>{t(`초대받아 가입했어요. 본인확인을 마치면 초대한 친구도 ${referral.reward_days}일을 받아요.`, `You joined with an invite. Once you verify, your friend gets ${referral.reward_days} days too.`)}</p>
+        )}
         {me && me.plan !== "free" && !trial && (
           <p className="billing-note" style={{ marginTop: ".9rem" }}>{t(`지금 ${me.plan_name}을(를) 이용 중이에요. 같은 등급이면 기간이 이어지고, 다른 등급은 지금 기간이 끝나거나 환불한 뒤 바꿀 수 있어요.`,
             `You're on ${me.plan_name}. Buying the same plan extends it; to switch plans, wait for the period to end or get a refund first.`)}</p>
@@ -340,7 +352,7 @@ export function Checkout() {
         <h2>{t("주문 요약", "Order summary")}</h2>
         <dl>
           <dt>{t("요금제", "Plan")}</dt><dd>{plan.name}</dd>
-          <dt>{t("기간", "Period")}</dt><dd>{trial ? t(`${CATALOG.trial.days}일`, `${CATALOG.trial.days} days`) : period === "month" ? t("1개월", "1 month") : t("3개월", "3 months")}</dd>
+          <dt>{t("기간", "Period")}</dt><dd>{trial ? t(`${trialDays}일`, `${trialDays} days`) : period === "month" ? t("1개월", "1 month") : t("3개월", "3 months")}</dd>
           <dt>{t("방식", "Type")}</dt><dd>{trial ? t("무료 체험", "Free trial") : mode === "auto" ? t("자동 갱신", "Auto-renew") : t("한 번 결제", "One-time")}</dd>
         </dl>
         <p className="checkout-total"><span>{t("결제 금액", "Total")}</span><strong>{won(trial ? 0 : amount, english)}</strong></p>

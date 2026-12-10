@@ -8,11 +8,12 @@ import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { useCopy } from "@/components/display-preferences";
 import { ApiError } from "@/lib/api";
 import {
-  CATALOG, billingApi, formatDay, planOf, refreshPlan, setPlan, won,
+  CATALOG, billingApi, formatDay, normalizeInvite, planOf, refreshPlan, setPlan, won,
   type PaymentRecord, type PlanStatus, type RefundQuote,
 } from "@/lib/billing";
 import { useBillingConfig, usePlan } from "./plan-cards";
 import { useQuery } from "./checkout";
+import { InviteSection, useReferral } from "./referral";
 
 type T = ReturnType<typeof useCopy>;
 
@@ -35,7 +36,7 @@ function Meter({ label, used, limit, note, t }: { label: string; used: number; l
   );
 }
 
-function statusLine(me: PlanStatus, t: T): string {
+function statusLine(me: PlanStatus, t: T, inviteOpen: boolean): string {
   if (me.status === "trial") return t(`체험 중이에요. ${formatDay(me.period_end)}에 끝나고 자동으로 결제되지 않아요.`,
     `On trial until ${formatDay(me.period_end, true)}. It won't turn into a charge.`);
   if (me.status === "past_due") return t("자동 결제에 실패해 다시 시도하고 있어요. 그동안은 지금 등급을 그대로 써요.",
@@ -44,6 +45,10 @@ function statusLine(me: PlanStatus, t: T): string {
     if (me.next_payment) return t(`${formatDay(me.next_payment.at)}에 ${won(me.next_payment.amount)}이 자동 결제돼요.`,
       `${won(me.next_payment.amount, true)} renews on ${formatDay(me.next_payment.at, true)}.`);
     return t(`${formatDay(me.period_end)}까지 이용하고 Free로 돌아가요.`, `Runs until ${formatDay(me.period_end, true)}, then returns to Free.`);
+  }
+  if (inviteOpen && me.trial_used) {
+    return t(`체험이 끝나 무료로 쓰는 중이에요. 친구를 초대하면 Frontier를 ${CATALOG.referral.days}일 더 쓸 수 있어요.`,
+      `Your trial has ended and you're on Free. Invite a friend to get ${CATALOG.referral.days} more days of Frontier.`);
   }
   return t("무료로 쓰는 중이에요. AI를 더 쓰려면 Lite나 Frontier로 바꾸세요.", "You're on Free. Upgrade to Lite or Frontier for more AI.");
 }
@@ -86,6 +91,8 @@ export function BillingSettings() {
     () => setPayments([]),
   ), []);
   const userId = authenticated ? String(session.user.id) : null;
+  const { referral, update: setReferral } = useReferral(userId);
+  const invitePrefill = normalizeInvite(query?.get("invite"));
   useEffect(() => {
     if (!userId) return;
     void refreshPlan(userId);
@@ -145,6 +152,7 @@ export function BillingSettings() {
   const plan = planOf(me.plan);
   const paid = me.status === "active" || me.status === "past_due";
   const trialOpen = Boolean(config?.trial_available) && me.plan === "free" && !me.trial_used;
+  const inviteOpen = Boolean(referral?.available);
   const usage = me.usage;
 
   return (
@@ -156,11 +164,14 @@ export function BillingSettings() {
         <div className="billing-plan">
           <div>
             <h3>{plan.name}<span className="plan-badge" data-plan={me.plan}>{t(...STATE_LABEL[me.status])}</span></h3>
-            <p>{statusLine(me, t)}</p>
+            <p>{statusLine(me, t, inviteOpen)}</p>
           </div>
           <div className="billing-plan-actions">
             <Link href="/pricing" className={me.plan === "free" ? "action-solid" : "auth-secondary"}>{me.plan === "free" ? t("요금제 보기", "See plans") : t("요금제 비교", "Compare plans")}</Link>
             {trialOpen && <Link href="/checkout?plan=frontier&mode=trial" className="auth-secondary">{t(`Frontier ${CATALOG.trial.days}일 체험`, `Try Frontier for ${CATALOG.trial.days} days`)}</Link>}
+            {inviteOpen && me.status === "free" && me.trial_used && (
+              <a href="#invite" className="auth-secondary">{t(`친구 초대하고 ${CATALOG.referral.days}일 더`, `Invite a friend for ${CATALOG.referral.days} more days`)}</a>
+            )}
           </div>
         </div>
         {paid && (
@@ -191,6 +202,8 @@ export function BillingSettings() {
           <div className="usage-meter"><small>{t("결제를 열기 전이라 지금은 등급 한도 없이 써요(시간당 안전 한도만 적용).", "Payments aren't open yet, so no plan limits apply for now (only an hourly safety cap).")}</small></div>
         )}
       </div></section>
+
+      {referral?.available && <InviteSection referral={referral} prefill={invitePrefill} trialOpen={trialOpen} onChange={setReferral} />}
 
       {(config?.identity_required || me.identity.verified) && (
         <section className="settings-group"><h2>{t("본인확인", "Verification")}</h2><div className="settings-list">

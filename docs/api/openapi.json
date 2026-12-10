@@ -2254,6 +2254,9 @@
             "title": "Plans",
             "type": "array"
           },
+          "referral": {
+            "$ref": "#/components/schemas/ReferralTermsOut"
+          },
           "refund_days": {
             "title": "Refund Days",
             "type": "integer"
@@ -2266,6 +2269,7 @@
           "currency",
           "plans",
           "trial",
+          "referral",
           "refund_days",
           "minimum_age"
         ],
@@ -2568,6 +2572,174 @@
           "answer"
         ],
         "title": "QuestionOut",
+        "type": "object"
+      },
+      "RedeemIn": {
+        "properties": {
+          "code": {
+            "description": "친구에게 받은 초대 코드. 하이픈·띄어쓰기는 무시.",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "RedeemIn",
+        "type": "object"
+      },
+      "RedeemedOut": {
+        "properties": {
+          "code": {
+            "description": "내가 입력한 초대 코드.",
+            "title": "Code",
+            "type": "string"
+          },
+          "redeemed_at": {
+            "format": "date-time",
+            "title": "Redeemed At",
+            "type": "string"
+          },
+          "status": {
+            "description": "pending: 내 본인확인을 기다림, rewarded: 초대한 친구가 보상을 받음, rejected: 보상 대상 아님.",
+            "enum": [
+              "pending",
+              "rewarded",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "redeemed_at"
+        ],
+        "title": "RedeemedOut",
+        "type": "object"
+      },
+      "ReferralOut": {
+        "properties": {
+          "available": {
+            "description": "친구 초대를 쓸 수 있는지(결제와 본인확인이 모두 켜짐).",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "bonus_days": {
+            "description": "체험 전에 받아 둔 일수. 체험을 시작하면 체험 기간에 더해져요.",
+            "title": "Bonus Days",
+            "type": "integer"
+          },
+          "can_redeem": {
+            "description": "지금 초대 코드를 입력할 수 있는지(가입 뒤 기간 안, 아직 입력 안 함).",
+            "title": "Can Redeem",
+            "type": "boolean"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "내 초대 코드(8자). 휴대폰 본인확인을 마친 회원만 받고, 그 전이거나 초대가 닫혀 있으면 null.",
+            "title": "Code"
+          },
+          "earned_days": {
+            "description": "지금까지 받은 보상 일수.",
+            "title": "Earned Days",
+            "type": "integer"
+          },
+          "invited": {
+            "description": "내 코드를 입력한 친구 수.",
+            "title": "Invited",
+            "type": "integer"
+          },
+          "pending": {
+            "description": "아직 본인확인을 하지 않은 친구 수.",
+            "title": "Pending",
+            "type": "integer"
+          },
+          "redeem_days": {
+            "description": "친구가 가입하고 코드를 입력할 수 있는 날 수.",
+            "title": "Redeem Days",
+            "type": "integer"
+          },
+          "redeem_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "초대 코드를 입력할 수 있는 마지막 시각.",
+            "title": "Redeem Until"
+          },
+          "redeemed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RedeemedOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "내가 입력한 초대 코드(없으면 null)."
+          },
+          "reward_days": {
+            "description": "친구 한 명마다 더 받는 일수.",
+            "title": "Reward Days",
+            "type": "integer"
+          },
+          "rewarded": {
+            "description": "본인확인을 마쳐 보상이 된 친구 수.",
+            "title": "Rewarded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "available",
+          "code",
+          "reward_days",
+          "redeem_days",
+          "invited",
+          "rewarded",
+          "pending",
+          "earned_days",
+          "bonus_days",
+          "redeemed",
+          "can_redeem",
+          "redeem_until"
+        ],
+        "title": "ReferralOut",
+        "type": "object"
+      },
+      "ReferralTermsOut": {
+        "properties": {
+          "days": {
+            "description": "친구 한 명이 가입을 마칠 때마다 초대한 회원이 더 받는 일수.",
+            "title": "Days",
+            "type": "integer"
+          },
+          "redeem_days": {
+            "description": "친구가 가입하고 초대 코드를 입력할 수 있는 날 수.",
+            "title": "Redeem Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "redeem_days"
+        ],
+        "title": "ReferralTermsOut",
         "type": "object"
       },
       "RefundOut": {
@@ -4295,6 +4467,152 @@
           }
         },
         "summary": "요금제 목록",
+        "tags": [
+          "구독·결제"
+        ]
+      }
+    },
+    "/api/v1/billing/referral": {
+      "get": {
+        "description": "내 초대 코드와 현황(가입한 친구·받은 일수), 내가 입력한 초대 코드. 초대 코드는 휴대폰 본인확인을 마친 회원에게 처음 열 때 만들어져요. 결제와 본인확인이 켜져 있을 때만 열려요(`available`).",
+        "operationId": "getReferral",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "로그인하지 않았거나 세션이 만료됨. 본문 `{\"detail\": \"Unauthorized\"}`."
+          }
+        },
+        "security": [
+          {
+            "OwnerSessionAuth": []
+          }
+        ],
+        "summary": "친구 초대",
+        "tags": [
+          "구독·결제"
+        ]
+      }
+    },
+    "/api/v1/billing/referral/redeem": {
+      "post": {
+        "description": "가입하고 7일 안에 친구의 초대 코드를 한 번 입력해요. 휴대폰 본인확인을 마친 처음 보는 사람이면 초대한 친구가 7일을 더 받아요(체험 중이면 체험 연장, 체험을 다 썼으면 Frontier 7일, 유료 이용 중이면 기간 연장, 체험 전이면 체험을 시작할 때 더함). 이미 본인확인을 했으면 바로 판정해요.",
+        "operationId": "redeemReferral",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferralOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "초대 코드 형식이 잘못됨."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "로그인하지 않았거나 세션이 만료됨. 본문 `{\"detail\": \"Unauthorized\"}`."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "상태를 바꾸는 요청에서 `X-CSRFToken` 헤더가 없거나 `csrftoken` 쿠키 값과 다름. 본문 `{\"detail\": \"CSRF check Failed\"}`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "없는 초대 코드(`referral_invalid`)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "이미 초대 코드를 입력함(`referral_used`), 내 코드(`referral_self`), 가입하고 입력 기간이 지남(`referral_expired`). 본문에 `code`가 있음."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "짧은 시간에 너무 여러 번 입력함(`referral_rate_limited`)."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "친구 초대가 닫혀 있음(결제·본인확인 꺼짐). 본문 `{\"detail\": ..., \"code\": \"referral_unavailable\"}`."
+          }
+        },
+        "security": [
+          {
+            "OwnerSessionAuth": []
+          }
+        ],
+        "summary": "초대 코드 입력",
         "tags": [
           "구독·결제"
         ]

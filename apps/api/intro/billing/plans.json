@@ -10,6 +10,7 @@
   ],
   "periods": {"month": {"months": 1, "days": 30}, "quarter": {"months": 3, "days": 91}},
   "trial": {"plan": "frontier", "days": 7, "frontier": 10},
+  "referral": {"days": 7, "redeem_days": 7},
   "refund_days": 7,
   "minimum_age": 19
 }
