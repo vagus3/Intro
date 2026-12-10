@@ -13,3 +13,5 @@ os.environ.setdefault("INTRO_LLM_PROVIDER", "fake")
 from .settings import *  # noqa: E402,F403
 
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]  # 테스트 속도용
+# pytest-django는 테스트 중 DEBUG를 끈다. 가짜 결제·본인확인은 이 표시로 테스트에서만 켠다.
+TESTING = True

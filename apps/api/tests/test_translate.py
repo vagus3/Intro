@@ -113,7 +113,7 @@ def test_long_resume_is_split_and_missing_items_are_reported(user, client_for, m
                 found = found[:-1]
             yield "".join(f'<item id="{ref}">訳{ref}</item>' for ref in found)
 
-    monkeypatch.setattr(views, "get_provider", lambda: Partial())
+    monkeypatch.setattr(views, "get_route", lambda tier: Partial())
     texts = ["가" * 1000, "나" * 700, "다" * 1000]  # 1,800자 기준: [t1 t2] [t3]
     res = post(client_for(user), {"target": "ja", "items": items(*texts)})
     data = res.json()

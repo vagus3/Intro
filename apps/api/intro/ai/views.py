@@ -21,7 +21,8 @@ POST /api/v1/ai/recommend
 
 - 로그인 필요(세션 + CSRF). Ninja가 아닌 일반 Django 비동기 뷰라서 CSRF 미들웨어가 그대로 검사하고,
   LLM 응답을 기다리는 동안 동기 스레드를 잡지 않는다.
-- 초안 생성과 같은 시간당 한도(INTRO_AI_RATE_LIMIT_PER_HOUR)를 쓴다.
+- 초안 생성과 같은 한도를 쓴다(intro.billing.gate: 등급 한도 + 시간당 안전 한도).
+  쓴 횟수는 UsageEvent로 남는다.
 - 답변과 피드백은 저장하지 않는다. 감사 기록에는 글자 수·키워드 수만 남긴다.
 """
 
@@ -37,13 +38,13 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
 from intro.audit.service import record
+from intro.billing.gate import admit, denied, settle
 from intro.security.rls import owner_scope
 from intro.vault.resume import known_pii
 
 from .feedback import FeedbackRequest, review_answer
-from .providers import get_provider
-from .quota import allow_ai
 from .recommend import InvalidRecommendation, RecommendationError, parse_request, recommend
+from .routing import get_route, route_info
 from .translate import TARGETS, TranslationItem, translate_items
 
 logger = logging.getLogger(__name__)
@@ -108,10 +109,11 @@ async def translate_resume(request):
         target, items, name, name_target = parse(request.body)
     except InvalidRequest as exc:
         return JsonResponse({"detail": str(exc)}, status=400)
-    if not await allow_ai(user.pk):
-        return JsonResponse({"detail": "AI 요청이 너무 많습니다. 잠시 후 다시 시도하세요."}, status=429)
+    ticket = await admit(user.pk, "translate", chars_in=sum(len(item.text) for item in items))
+    if not ticket.allowed:
+        return denied(ticket)
 
-    provider = get_provider()
+    provider = get_route(ticket.tier)
     # 본문은 남기지 않고 개수·분량만 기록한다.
     await sync_to_async(record)(
         "ai.translate",
@@ -131,7 +133,16 @@ async def translate_resume(request):
         )
     except Exception:
         logger.exception("이력서 번역 실패 user=%s", user.pk)
+        await settle(ticket, ok=False, route=route_info(provider)[0])
         return JsonResponse({"detail": "번역 중 오류가 발생했습니다. 다시 시도해 주세요."}, status=502)
+    route, fallback = route_info(provider)
+    await settle(
+        ticket,
+        ok=bool(translated),
+        route=route,
+        fallback=fallback,
+        chars_out=sum(len(t) for t in translated.values()),
+    )
     return JsonResponse(
         {
             "items": [
@@ -252,10 +263,11 @@ async def answer_feedback(request):
         req = read_feedback_request(request.body)
     except InvalidRequest as exc:
         return JsonResponse({"detail": str(exc)}, status=400)
-    if not await allow_ai(user.pk):
-        return JsonResponse({"detail": "AI 요청이 너무 많습니다. 잠시 후 다시 시도하세요."}, status=429)
+    ticket = await admit(user.pk, "feedback", chars_in=len(req.answer))
+    if not ticket.allowed:
+        return denied(ticket)
 
-    provider = get_provider()
+    provider = get_route(ticket.tier)
     # 답변·회사·문항은 남기지 않고 글자 수와 키워드 수만 기록한다.
     await sync_to_async(record)(
         "ai.feedback",
@@ -272,10 +284,20 @@ async def answer_feedback(request):
         feedback = await review_answer(req, provider, known=known)
     except Exception:
         logger.exception("답변 피드백 실패 user=%s", user.pk)
+        await settle(ticket, ok=False, route=route_info(provider)[0])
         return JsonResponse({"detail": "피드백을 만들지 못했습니다. 다시 시도해 주세요."}, status=502)
     if feedback is None:
         logger.warning("답변 피드백 출력을 쓸 수 없음 user=%s", user.pk)
+        await settle(ticket, ok=False, route=route_info(provider)[0])
         return JsonResponse({"detail": "피드백을 만들지 못했습니다. 다시 시도해 주세요."}, status=502)
+    route, fallback = route_info(provider)
+    await settle(
+        ticket,
+        ok=True,
+        route=route,
+        fallback=fallback,
+        chars_out=len(json.dumps(feedback, ensure_ascii=False)),
+    )
     return JsonResponse({**feedback, "provider": provider.name})
 
 
@@ -291,10 +313,11 @@ async def recommend_items(request):
         return JsonResponse({"detail": str(exc)}, status=400)
     except ValueError:
         return JsonResponse({"detail": "요청 형식이 올바르지 않습니다."}, status=400)
-    if not await allow_ai(user.pk):
-        return JsonResponse({"detail": "AI 요청이 너무 많습니다. 잠시 후 다시 시도하세요."}, status=429)
+    ticket = await admit(user.pk, "recommend", chars_in=inp.total_chars())
+    if not ticket.allowed:
+        return denied(ticket)
 
-    provider = get_provider()
+    provider = get_route(ticket.tier)
     # 회사명·문항·항목 글은 남기지 않고 개수와 분량만 기록한다.
     await sync_to_async(record)(
         "ai.recommend",
@@ -311,10 +334,16 @@ async def recommend_items(request):
     try:
         known = await sync_to_async(_known_for)(user)
         result = await recommend(inp, provider, known=known)
-    except Exception:
-        logger.exception("보관함 추천 실패 user=%s", user.pk)
-        return JsonResponse({"detail": "추천을 만들지 못했어요. 다시 시도해 주세요."}, status=502)
     except RecommendationError:
         logger.warning("보관함 추천 출력을 쓸 수 없음 user=%s", user.pk)
+        await settle(ticket, ok=False, route=route_info(provider)[0])
         return JsonResponse({"detail": "추천을 만들지 못했어요. 다시 시도해 주세요."}, status=502)
+    except Exception:
+        logger.exception("보관함 추천 실패 user=%s", user.pk)
+        await settle(ticket, ok=False, route=route_info(provider)[0])
+        return JsonResponse({"detail": "추천을 만들지 못했어요. 다시 시도해 주세요."}, status=502)
+    route, fallback = route_info(provider)
+    await settle(
+        ticket, ok=True, route=route, fallback=fallback, chars_out=len(json.dumps(result, ensure_ascii=False))
+    )
     return JsonResponse({**result, "provider": provider.name})

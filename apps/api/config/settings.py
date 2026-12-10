@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     "intro.applications",
     "intro.notify",
     "intro.support",
+    "intro.billing",
 ]
 
 MIDDLEWARE = [
@@ -284,7 +285,10 @@ INTRO_LLM_PROVIDER = env("INTRO_LLM_PROVIDER", "fake")
 INTRO_LLM_BASE_URL = env("INTRO_LLM_BASE_URL")
 INTRO_LLM_API_KEY = env("INTRO_LLM_API_KEY")
 INTRO_LLM_MODEL = env("INTRO_LLM_MODEL")
-INTRO_AI_RATE_LIMIT_PER_HOUR = int(env("INTRO_AI_RATE_LIMIT_PER_HOUR", "30") or 30)
+# 등급과 상관없는 시간당 안전 한도(남용·비용 폭주 방지). 등급 한도(Lite·Frontier 시간당 60회)보다 커야 한다.
+# 단계별 경로(basic·advanced·frontier)와 예비 경로. JSON, 형식은 intro/ai/routing.py. 비우면 위 단일 제공자.
+INTRO_LLM_ROUTES = env("INTRO_LLM_ROUTES", "") or ""
+INTRO_AI_RATE_LIMIT_PER_HOUR = int(env("INTRO_AI_RATE_LIMIT_PER_HOUR", "120") or 120)
 
 # Web Push(VAPID). 두 키는 `python manage.py vapid`로 만든다. 개인키는 시크릿 매니저에 둔다.
 # 키가 없으면 푸시는 꺼진 상태로 동작하고(설정 API 503), 나머지 기능에는 영향이 없다.
@@ -295,6 +299,25 @@ VAPID_SUBJECT = env("VAPID_SUBJECT", "mailto:no-reply@localhost")
 # 고객센터: 새 문의가 오면 이 주소로 알림 메일을 보낸다(문의 번호와 분류만 담음). 비우면 알림을 보내지 않는다.
 # 문의 내용은 행 수준 보안(운영자 정책)으로만 읽히므로, ATOMIC_REQUESTS를 끄면 운영자 범위가 바로 사라진다.
 INTRO_SUPPORT_EMAIL = env("INTRO_SUPPORT_EMAIL", "") or ""
+
+# 구독·결제(docs/design/billing.md)
+# - INTRO_BILLING_PROVIDER: off(기본, 결제 준비 중) | fake(개발·테스트 전용, 돈이 오가지 않음)
+#   | toss(토스페이먼츠)
+# - 시크릿 키는 서버에만 둔다. 클라이언트 키만 /api/v1/billing/config로 내려간다.
+# - 일반 결제와 자동결제(빌링)는 토스에서 키 세트가 따로 나온다. 빌링 키를 비우면 일반 키를 쓴다.
+# - 결제를 켜야(fake·toss) 등급 한도(Free 하루 5회 등)를 적용한다. 꺼져 있으면 시간당 안전 한도만 쓴다.
+INTRO_BILLING_PROVIDER = env("INTRO_BILLING_PROVIDER", "off") or "off"
+INTRO_TOSS_CLIENT_KEY = env("INTRO_TOSS_CLIENT_KEY", "") or ""
+INTRO_TOSS_SECRET_KEY = env("INTRO_TOSS_SECRET_KEY", "") or ""
+INTRO_TOSS_BILLING_CLIENT_KEY = env("INTRO_TOSS_BILLING_CLIENT_KEY", "") or ""
+INTRO_TOSS_BILLING_SECRET_KEY = env("INTRO_TOSS_BILLING_SECRET_KEY", "") or ""
+INTRO_TOSS_WEBHOOK_SECRET = env("INTRO_TOSS_WEBHOOK_SECRET", "") or ""
+# 휴대폰 본인확인: off(요구하지 않음, 체험도 닫힘) | fake(개발·테스트) | toss_cert(토스인증, 계약 필요)
+INTRO_IDENTITY_PROVIDER = env("INTRO_IDENTITY_PROVIDER", "off") or "off"
+INTRO_TOSS_CERT_CLIENT_ID = env("INTRO_TOSS_CERT_CLIENT_ID", "") or ""
+INTRO_TOSS_CERT_CLIENT_SECRET = env("INTRO_TOSS_CERT_CLIENT_SECRET", "") or ""
+# CI를 그대로 두지 않고 이 비밀값으로 HMAC한 값만 저장한다. 바꾸면 체험 중복 확인이 초기화된다.
+INTRO_IDENTITY_PEPPER = env("INTRO_IDENTITY_PEPPER", "") or ""
 
 # ---------------------------------------------------------------------------
 # 로깅 — 로그에 개인정보가 남지 않도록 마스킹 필터를 기본 적용

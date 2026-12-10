@@ -48,9 +48,35 @@ EXPECTED_OPERATION_IDS = [
     "listInquiries",
     "getInquiry",
     "deleteInquiry",
+    "listPlans",
+    "getBillingConfig",
+    "getMyPlan",
+    "listMyPayments",
+    "startIdentity",
+    "completeIdentity",
+    "startTrial",
+    "createOrder",
+    "confirmOrder",
+    "startAutoRenew",
+    "completeAutoRenew",
+    "setAutoRenew",
+    "getRefundQuote",
+    "refund",
+    "getReferral",
+    "redeemReferral",
 ]
 
-EXPECTED_TAGS = ["계정", "이력서", "경험 보관함", "경험 카드", "지원서·답변", "AI", "푸시 알림", "고객센터"]
+EXPECTED_TAGS = [
+    "계정",
+    "이력서",
+    "경험 보관함",
+    "경험 카드",
+    "지원서·답변",
+    "AI",
+    "푸시 알림",
+    "고객센터",
+    "구독·결제",
+]
 
 AI_PATHS = {
     "/api/v1/answers/{answer_id}/generate": "generateAnswer",

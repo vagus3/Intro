@@ -152,7 +152,18 @@ class FakeProvider:
             yield text[i : i + 12]
 
 
+class FirstTokenTimeout(TimeoutError):
+    """첫 글자가 정한 시간 안에 오지 않았다(모델이 멈췄거나 대기열이 길다)."""
+
+
 class OpenAICompatibleProvider:
+    """`/chat/completions` 스트리밍. 연결·첫 글자·전체 시간 제한을 따로 둔다.
+
+    - connect_timeout: 서버에 닿지 못하면 빨리 포기하고 예비 경로로 넘어가게 한다(맥 미니가 꺼졌을 때 등).
+    - first_token_timeout: 연결은 됐지만 첫 글자가 늦으면 포기한다. 첫 글자가 나온 뒤에는 적용하지 않는다.
+    - timeout: 그 밖의 읽기·쓰기 제한(글자 사이 간격).
+    """
+
     name = "openai_compatible"
 
     def __init__(
@@ -162,13 +173,34 @@ class OpenAICompatibleProvider:
         api_key: str | None,
         model: str,
         timeout: float = 60.0,
+        connect_timeout: float | None = None,
+        first_token_timeout: float | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
         self.timeout = timeout
+        self.connect_timeout = connect_timeout
+        self.first_token_timeout = first_token_timeout
         self._transport = transport
+
+    @staticmethod
+    async def _deltas(response: httpx.Response) -> AsyncIterator[str]:
+        async for line in response.aiter_lines():
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                chunk = json.loads(data)
+            except json.JSONDecodeError:
+                continue
+            choices = chunk.get("choices") or [{}]
+            delta = (choices[0].get("delta") or {}).get("content")
+            if delta:
+                yield delta
 
     async def stream(
         self, *, system: str, user: str, max_tokens: int = 1500, temperature: float = 0.7
@@ -186,27 +218,36 @@ class OpenAICompatibleProvider:
                 {"role": "user", "content": user},
             ],
         }
-        async with (
-            httpx.AsyncClient(timeout=self.timeout, transport=self._transport) as client,
-            client.stream(
+        timeout = httpx.Timeout(self.timeout, connect=self.connect_timeout or self.timeout)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.first_token_timeout if self.first_token_timeout else None
+
+        def remaining() -> float | None:
+            return None if deadline is None else max(0.001, deadline - loop.time())
+
+        async with httpx.AsyncClient(timeout=timeout, transport=self._transport) as client:
+            request = client.build_request(
                 "POST", f"{self.base_url}/chat/completions", json=payload, headers=headers
-            ) as response,
-        ):
-            response.raise_for_status()
-            async for line in response.aiter_lines():
-                if not line.startswith("data:"):
-                    continue
-                data = line[5:].strip()
-                if data == "[DONE]":
-                    break
+            )
+            try:
+                response = await asyncio.wait_for(client.send(request, stream=True), remaining())
+            except TimeoutError as exc:
+                raise FirstTokenTimeout("첫 응답이 늦어요.") from exc
+            try:
+                response.raise_for_status()
+                deltas = self._deltas(response)
                 try:
-                    chunk = json.loads(data)
-                except json.JSONDecodeError:
-                    continue
-                choices = chunk.get("choices") or [{}]
-                delta = (choices[0].get("delta") or {}).get("content")
-                if delta:
+                    # 첫 글자를 기다리는 동안만 시간 제한을 건다(내보내기 전에 받아 둔다).
+                    first = await asyncio.wait_for(anext(deltas, None), remaining())
+                except TimeoutError as exc:
+                    raise FirstTokenTimeout("첫 글자가 늦어요.") from exc
+                if first is None:
+                    return
+                yield first
+                async for delta in deltas:
                     yield delta
+            finally:
+                await response.aclose()
 
 
 @lru_cache(maxsize=1)

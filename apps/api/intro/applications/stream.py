@@ -32,9 +32,9 @@ from intro.ai.pipeline import (
     rule_kwargs,
 )
 from intro.ai.prompts import strip_citations
-from intro.ai.providers import get_provider
-from intro.ai.quota import allow_ai
+from intro.ai.routing import get_route, route_info
 from intro.audit.service import record
+from intro.billing.gate import Ticket, admit, denied, settle
 from intro.notify.push import notify_owner
 from intro.security.rls import owner_scope
 from intro.vault.models import Experience, Profile
@@ -109,9 +109,13 @@ GENERATION_FAILED = {
 }
 
 
-async def _run_generation(user, answer_id: UUID, ctx, prepared, provider, out: asyncio.Queue) -> None:
+async def _run_generation(
+    user, answer_id: UUID, ctx, prepared, provider, out: asyncio.Queue, ticket: Ticket | None = None
+) -> None:
     unmasker = StreamingUnmasker(prepared.tokens)
     parts: list[str] = []
+    ok = False
+    chars_out = 0
     try:
         async for chunk in provider.stream(system=prepared.system, user=prepared.user):
             parts.append(chunk)
@@ -146,12 +150,20 @@ async def _run_generation(user, answer_id: UUID, ctx, prepared, provider, out: a
                 },
             )
         )
+        ok = True
+        chars_out = len(text)
         await notify_owner(user.pk, GENERATION_DONE)
     except Exception:
         logger.exception("AI 생성 실패 answer=%s", answer_id)
         await out.put(sse("error", {"detail": "생성 중 오류가 발생했습니다. 다시 시도해 주세요."}))
         await notify_owner(user.pk, GENERATION_FAILED)
     finally:
+        if ticket is not None:
+            try:
+                route, fallback = route_info(provider)
+                await settle(ticket, ok=ok, route=route, fallback=fallback, chars_out=chars_out)
+            except Exception:
+                logger.exception("AI 사용 기록 정리 실패 answer=%s", answer_id)
         await out.put(None)
 
 
@@ -161,8 +173,6 @@ async def generate_answer_stream(request, answer_id: UUID):
     user = await request.auser()
     if not user.is_authenticated:
         return JsonResponse({"detail": "로그인이 필요합니다."}, status=401)
-    if not await allow_ai(user.pk):
-        return JsonResponse({"detail": "생성 요청이 너무 많습니다. 잠시 후 다시 시도하세요."}, status=429)
     try:
         body = json.loads(request.body or b"{}")
         experience_ids = [UUID(str(x)) for x in body.get("experience_ids", [])][:MAX_EXPERIENCES]
@@ -175,13 +185,18 @@ async def generate_answer_stream(request, answer_id: UUID):
     except Answer.DoesNotExist:
         return JsonResponse({"detail": "답변을 찾을 수 없습니다."}, status=404)
 
-    provider = get_provider()
+    # 요청 형식과 답변을 확인한 뒤에 센다(잘못된 요청은 횟수에서 빠짐).
+    ticket = await admit(user.pk, "draft")
+    if not ticket.allowed:
+        return denied(ticket)
+
+    provider = get_route(ticket.tier)
     prepared = build_prompt(ctx)
 
     # 생성은 요청(연결)과 분리된 백그라운드 작업으로 돌린다. 화면을 떠나도 끝까지 실행되어
     # 결과가 저장되고, 끝나면 푸시 알림을 보낸다. 연결이 살아 있으면 같은 이벤트를 스트림으로 전달한다.
     queue: asyncio.Queue[str | None] = asyncio.Queue()
-    task = asyncio.create_task(_run_generation(user, answer_id, ctx, prepared, provider, queue))
+    task = asyncio.create_task(_run_generation(user, answer_id, ctx, prepared, provider, queue, ticket))
     _background.add(task)
     task.add_done_callback(_background.discard)
 
