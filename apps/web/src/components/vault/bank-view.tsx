@@ -1,27 +1,24 @@
 "use client";
 
 import clsx from "clsx";
-import { LayoutGrid, Network, Search } from "lucide-react";
-import Link from "next/link";
+import { Network, PanelRightClose, PanelRightOpen, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { useCopy } from "@/components/display-preferences";
-import { LinkButton } from "@/components/ui";
+import { Button, LinkButton } from "@/components/ui";
 import { postings } from "@/lib/mock-data";
 import { pruneRefs } from "@/lib/resume-variants";
 import { searchCards } from "@/lib/vault-board";
 import type { BankCard, VaultItem } from "@/lib/vault-items";
 import { hitsByRef, matchPosting, postingTarget, suggestRefs, type CardHit } from "@/lib/vault-match";
+import { useStoredFlag } from "@/lib/use-stored-flag";
 import { itemStore, variantStore } from "@/lib/vault-store";
 
 import { BoardView } from "./board-view";
-import { ExperienceMap } from "./experience-map";
 import { ItemForm } from "./item-form";
 import { MatchingPostings } from "./matching-postings";
 import { RecommendPanel } from "./recommend-panel";
-
-export type BankLayout = "board" | "map";
 
 type Props = {
   items: VaultItem[];
@@ -31,16 +28,18 @@ type Props = {
   editId: string;
   editable: boolean;
   name: string;
-  layout: BankLayout;
   onQuery: (next: Record<string, string | null>) => void;
 };
 
 const NO_HITS: ReadonlyMap<string, CardHit[]> = new Map();
 const NO_REFS: ReadonlySet<string> = new Set();
 
-export function BankView({ items, cards, postingId, addKind, editId, editable, name, layout, onQuery }: Props) {
+export function BankView({ items, cards, postingId, addKind, editId, editable, name, onQuery }: Props) {
   const t = useCopy();
   const [query, setQuery] = useState("");
+  // 오른쪽 '공고와 맞춰 보기' 사이드바: 닫을 수 있고(이 브라우저에 기억), 공고를 검색할 수 있다
+  const [sidebarOpen, setSidebarOpen] = useStoredFlag("intro.vault.postings.open", true);
+  const [postingQuery, setPostingQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState<BankCard | null>(null);
 
@@ -69,13 +68,17 @@ export function BankView({ items, cards, postingId, addKind, editId, editable, n
     setPending(null);
   }
 
-  const layouts: Array<[BankLayout, string, string, typeof LayoutGrid]> = [
-    ["board", "보드", "Board", LayoutGrid],
-    ["map", "경험 지도", "Map", Network],
-  ];
+  function showPostings() {
+    setSidebarOpen(true);
+    requestAnimationFrame(() => {
+      const heading = document.getElementById("matching-heading");
+      heading?.scrollIntoView({ block: "start" });
+      heading?.focus();
+    });
+  }
 
   return (
-    <div className={clsx("grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]", selectedCards.length > 0 && "pb-20 lg:pb-0")}>
+    <div className={clsx("grid gap-6", sidebarOpen && "lg:grid-cols-[minmax(0,1fr)_360px]", selectedCards.length > 0 && "pb-20 lg:pb-0")}>
       <div className="flex min-w-0 flex-col gap-5">
         <div className="flex flex-wrap items-center gap-2">
           <LinkButton id="add-skill" href="/vault?add=skill" scroll={false} variant="secondary">
@@ -110,7 +113,7 @@ export function BankView({ items, cards, postingId, addKind, editId, editable, n
             </p>
             <p className="text-ink-faint">{t("예: React · 자신 있음 / 끝까지 파고드는 끈기 / 교내 해커톤 우수상 (2025.05)", "e.g. React · Confident / Persistence / Hackathon award (2025.05)")}</p>
             <div>
-              <Link href="/dashboard" className="underline underline-offset-4">{t("이력서 작성하기", "Write your résumé")}</Link>
+              <LinkButton href="/dashboard" size="sm">{t("이력서 작성하기", "Write your résumé")}</LinkButton>
             </div>
           </div>
         ) : (
@@ -130,23 +133,16 @@ export function BankView({ items, cards, postingId, addKind, editId, editable, n
                   className="h-10 w-full rounded-control border border-rule-strong bg-sheet pl-9 pr-3 text-sm text-ink placeholder:text-ink-faint focus:border-ink"
                 />
               </div>
-              <div role="group" aria-label={t("보기 방식", "Layout")} className="inline-flex rounded-control border border-rule-strong bg-sheet p-0.5">
-                {layouts.map(([key, ko, en, Icon]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={layout === key}
-                    onClick={() => onQuery({ layout: key === "map" ? "map" : null })}
-                    className={clsx(
-                      "inline-flex h-8 items-center gap-1.5 rounded-[6px] px-3 text-sm",
-                      layout === key ? "bg-ink font-medium text-white" : "text-ink-soft hover:text-ink",
-                    )}
-                  >
-                    <Icon size={15} aria-hidden="true" />
-                    {t(ko, en)}
-                  </button>
-                ))}
-              </div>
+              <LinkButton href="/vault/graph">
+                <Network size={16} aria-hidden="true" />
+                {t("그래프로 보기", "Open graph")}
+              </LinkButton>
+              {!sidebarOpen && (
+                <Button aria-expanded={false} aria-controls="posting-sidebar" onClick={() => setSidebarOpen(true)}>
+                  <PanelRightOpen size={16} aria-hidden="true" />
+                  {t("공고 패널 열기", "Show postings")}
+                </Button>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -155,34 +151,60 @@ export function BankView({ items, cards, postingId, addKind, editId, editable, n
                 {selectedCards.length ? t(` · ${selectedCards.length}개 고름`, ` · ${selectedCards.length} picked`) : ""}
                 {hiddenPicked ? t(`(검색에 가려진 ${hiddenPicked}개 포함)`, ` (${hiddenPicked} hidden by search)`) : ""}
               </p>
-              <button type="button" onClick={() => setSelected(current => [...new Set([...current, ...visible.map(c => c.ref)])])} className="underline underline-offset-4">
+              <Button size="sm" onClick={() => setSelected(current => [...new Set([...current, ...visible.map(c => c.ref)])])}>
                 {t("보이는 항목 모두 선택", "Select all shown")}
-              </button>
-              <button type="button" onClick={() => setSelected([])} className="underline underline-offset-4">
+              </Button>
+              <Button size="sm" variant="quiet" onClick={() => setSelected([])} disabled={selected.length === 0}>
                 {t("선택 해제", "Clear")}
-              </button>
+              </Button>
             </div>
 
-            {layout === "map" ? (
-              <ExperienceMap cards={visible} selected={selected} onToggle={toggle} hits={hits} />
-            ) : (
-              <BoardView
-                cards={visible}
-                items={items}
-                selected={selected}
-                onToggle={toggle}
-                onDelete={setPending}
-                hits={hits}
-                suggested={suggested}
-                searching={searching}
-              />
-            )}
+            <BoardView
+              cards={visible}
+              items={items}
+              selected={selected}
+              onToggle={toggle}
+              onDelete={setPending}
+              hits={hits}
+              suggested={suggested}
+              searching={searching}
+            />
           </>
         )}
       </div>
 
-      <aside aria-label={t("공고와 맞춰 보기", "Compare with postings")} className="flex min-w-0 flex-col gap-6 lg:self-start">
+      {sidebarOpen ? (
+      <aside
+        id="posting-sidebar"
+        aria-label={t("공고와 맞춰 보기", "Compare with postings")}
+        className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:self-start lg:overflow-y-auto lg:pb-2"
+      >
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
+            <label htmlFor="posting-search" className="sr-only">{t("공고 검색", "Search postings")}</label>
+            <input
+              id="posting-search"
+              type="search"
+              value={postingQuery}
+              onChange={event => setPostingQuery(event.target.value)}
+              placeholder={t("회사·직무·기술로 공고 찾기", "Find postings by company, role or skill")}
+              className="h-10 w-full rounded-control border border-rule-strong bg-sheet pl-9 pr-3 text-sm text-ink placeholder:text-ink-faint focus:border-ink"
+            />
+          </div>
+          <Button
+            variant="quiet"
+            size="icon"
+            aria-label={t("공고 패널 닫기", "Hide postings")}
+            aria-expanded
+            aria-controls="posting-sidebar"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <PanelRightClose size={18} aria-hidden="true" />
+          </Button>
+        </div>
         <MatchingPostings
+          query={postingQuery}
           cards={cards}
           selected={selectedCards}
           postingId={postingId}
@@ -200,15 +222,13 @@ export function BankView({ items, cards, postingId, addKind, editId, editable, n
           postingOptions={postings}
         />
       </aside>
+      ) : null}
 
       {selectedCards.length > 0 ? (
         <div className="fixed inset-x-0 bottom-0 z-10 border-t border-rule bg-sheet p-3 lg:hidden">
           <button
             type="button"
-            onClick={() => {
-              document.getElementById("matching-heading")?.scrollIntoView({ block: "start" });
-              document.getElementById("matching-heading")?.focus();
-            }}
+            onClick={showPostings}
             className="h-11 w-full rounded-full bg-ink text-sm font-semibold text-white"
           >
             {t(`${selectedCards.length}개 고름 · 맞는 공고 보기`, `${selectedCards.length} picked · See matching postings`)}

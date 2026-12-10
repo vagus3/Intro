@@ -65,72 +65,139 @@ test("보드: 네 칸과 검색, 맞는 공고를 고르면 카드에 공고 용
   await expect(page.getByRole("complementary").getByText("Python", { exact: true })).toHaveCount(0);
 });
 
-test("경험 지도: 노드를 누르면 미리 보기와 연결된 경험, 키보드로도 열고 고를 수 있다", async ({ page }) => {
+test("공고 사이드바: 검색으로 공고를 찾고, 닫으면 넓게 쓰며, 다시 열 때까지 기억한다", async ({ page }) => {
   await seed(page);
-  await page.goto("/vault?layout=map&posting=hanbit-frontend");
+  await page.goto("/vault");
   await page.waitForLoadState("networkidle");
+  const sidebar = page.getByRole("complementary", { name: "공고와 맞춰 보기" });
+  const ranking = sidebar.getByRole("list", { name: "맞는 순서" });
+  const all = await ranking.getByRole("listitem").count();
+  expect(all).toBeGreaterThan(1);
 
-  const map = page.getByRole("group", { name: "경험 지도" });
-  await expect(map).toBeVisible();
-  await expect(page.getByRole("button", { name: "경험 지도" })).toHaveAttribute("aria-pressed", "true");
-  for (const name of ["가온물류", "React", "교내 해커톤 우수상", "기준을 맞추는 협업"]) {
-    await expect(map.getByRole("button", { name: new RegExp(`^${name} ·`) })).toBeVisible();
-  }
+  await sidebar.getByRole("searchbox", { name: "공고 검색" }).fill("sakura");
+  await expect(sidebar.getByRole("status").filter({ hasText: `공고 ${all}개 중 1개` })).toBeVisible();
+  await expect(ranking.getByRole("listitem")).toHaveCount(1);
+  await sidebar.getByRole("searchbox", { name: "공고 검색" }).fill("접근성");  // 인재상·기술로도 찾는다
+  await expect(ranking.getByRole("button", { name: /한빛테크/ })).toBeVisible();
+  await sidebar.getByRole("searchbox", { name: "공고 검색" }).fill("없는 회사");
+  await expect(sidebar.getByText("검색과 맞는 공고가 없어요.")).toBeVisible();
 
-  // 노드가 지도 안에 있고 서로 겹치지 않는다(움직임이 멈출 때까지 기다린다).
-  await page.waitForTimeout(1500);
-  const frame = await map.boundingBox();
-  const boxes = await map.getByRole("button").evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
-  for (const [i, a] of boxes.entries()) {
-    expect(a.left).toBeGreaterThanOrEqual(frame.x - 1);
-    expect(a.right).toBeLessThanOrEqual(frame.x + frame.width + 1);
-    for (const b of boxes.slice(i + 1)) {
-      const apart = a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
-      expect(apart).toBe(true);
-    }
-  }
-
-  await map.getByRole("button", { name: /^교내 해커톤 우수상 ·/ }).click();
-  const preview = page.getByRole("region", { name: "교내 해커톤 우수상" });
-  await expect(preview).toBeVisible();
-  await expect(preview.getByText("연결된 경험")).toBeVisible();
-  await preview.getByRole("button", { name: /기준을 맞추는 협업/ }).click();
-  await expect(page.getByRole("region", { name: "기준을 맞추는 협업" })).toBeVisible();
-
-  const react = map.getByRole("button", { name: /^React ·/ });
-  await react.focus();
-  await page.keyboard.press("Enter");
-  const reactPreview = page.getByRole("region", { name: "React" });
-  await expect(reactPreview).toBeVisible();
-  await reactPreview.getByRole("button", { name: "이 항목 고르기" }).click();
-  await expect(reactPreview.getByRole("button", { name: "고름" })).toHaveAttribute("aria-pressed", "true");
-  await expect(map.getByRole("button", { name: /^React · 기술 스택 · 고름/ })).toBeVisible();
-  await expect(page.getByText("항목 7개 · 1개 고름")).toBeVisible();
+  await sidebar.getByRole("button", { name: "공고 패널 닫기" }).click();
+  await expect(page.getByRole("complementary", { name: "공고와 맞춰 보기" })).toHaveCount(0);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("complementary", { name: "공고와 맞춰 보기" })).toHaveCount(0);
+  await page.getByRole("button", { name: "공고 패널 열기" }).click();
+  await expect(page.getByRole("complementary", { name: "공고와 맞춰 보기" })).toBeVisible();
 });
 
-test("경험 지도: 마우스가 다가오면 노드가 비켜나고, '동작 줄이기'를 켜면 움직이지 않는다", async ({ page }) => {
+test("밑줄 링크 없이 버튼으로: 보관함 화면의 동작은 버튼 모양이다", async ({ page }) => {
   await seed(page);
-  await page.goto("/vault?layout=map");
+  await page.goto("/vault");
   await page.waitForLoadState("networkidle");
-  const map = page.getByRole("group", { name: "경험 지도" });
-  const node = map.getByRole("button", { name: /^Python ·/ });
-  await page.waitForTimeout(1500);
-  await node.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
-  const before = await node.boundingBox();
-  // 노드 왼쪽 가까이에서 마우스를 움직이면 오른쪽으로 밀려난다.
-  await page.mouse.move(before.x - 60, before.y + before.height / 2);
-  await page.mouse.move(before.x - 12, before.y + before.height / 2, { steps: 6 });
-  await expect.poll(async () => (await node.boundingBox()).x - before.x, { timeout: 3000 }).toBeGreaterThan(4);
+  const underlined = await page.evaluate(() =>
+    [...document.querySelectorAll("main a, main button")].filter(el => getComputedStyle(el).textDecorationLine.includes("underline")).map(el => el.textContent.trim()),
+  );
+  expect(underlined).toEqual([]);
+  await expect(page.getByRole("button", { name: "선택 해제" })).toBeDisabled();
+  await expect(page.getByRole("link", { name: "그래프로 보기" })).toHaveAttribute("href", "/vault/graph");
+});
 
+test("경험 그래프: 점과 선, 검색·설정·로컬 그래프, 키보드로 고르기", async ({ page }) => {
   await seed(page, { "intro.display.reduceMotion": "1" });
-  await page.goto("/vault?layout=map");
+  await page.goto("/vault");
+  await page.getByRole("link", { name: "그래프로 보기" }).click();
+  await expect(page).toHaveURL(/\/vault\/graph$/);
+  await expect(page.getByRole("heading", { level: 1, name: "경험 그래프" })).toBeVisible();
+
+  const graph = page.getByRole("group", { name: "경험 그래프" });
+  const nodes = graph.locator("[data-node]");
+  // 카드 7개(이력서 2 + 보관함 5) + 태그 2개(#협업, #접근성)
+  await expect(nodes).toHaveCount(9);
+  await expect(graph.getByRole("button", { name: /^#협업, 태그, 연결 2개$/ })).toBeVisible();
+  await expect(page.getByText(/점 9개 · 선 \d+개/)).toBeVisible();
+
+  // 많이 이어진 점이 더 크다
+  const radius = name => graph.getByRole("button", { name }).locator("circle").first().getAttribute("r");
+  expect(Number(await radius(/^React, 기술 스택/))).toBeGreaterThan(Number(await radius(/^Python, 기술 스택/)));
+
+  // 점을 누르면 내용과 이어진 항목
+  await graph.getByRole("button", { name: /^교내 해커톤 우수상,/ }).locator("circle").first().click();  // 이름 글자는 누름을 받지 않는다
+  const panel = page.getByRole("complementary", { name: "고른 점" });
+  await expect(panel.getByRole("heading", { name: "교내 해커톤 우수상" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: /이어진 항목 \d+개/ })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "보관함에서 수정" })).toHaveAttribute("href", "/vault?edit=a1");
+  await panel.getByRole("button", { name: /^#협업/ }).click();
+  await expect(panel.getByRole("heading", { name: "#협업" })).toBeVisible();
+
+  // 이 점 둘레만(로컬 그래프): #협업과 이어진 두 항목만 남는다
+  await panel.getByRole("checkbox", { name: "이 점 둘레만 보기" }).check();
+  await expect(nodes).toHaveCount(3);
+  await panel.getByRole("checkbox", { name: "이 점 둘레만 보기" }).uncheck();
+  await expect(nodes).toHaveCount(9);
+
+  // 검색은 그 글이 든 점만
+  await page.getByRole("searchbox", { name: "그래프 검색" }).fill("Script");
+  await expect(nodes).toHaveCount(2);  // TypeScript 기술과, 글에 TypeScript가 든 가온물류
+  await page.getByRole("searchbox", { name: "그래프 검색" }).fill("");
+
+  // 설정: 태그를 숨기면 같은 태그 카드끼리 바로 잇는다. 기본값으로 되돌리기
+  await page.getByRole("button", { name: "그래프 설정" }).click();
+  const settings = page.getByRole("region", { name: "그래프 설정" });
+  await settings.getByRole("checkbox", { name: "태그를 점으로 보이기" }).uncheck();
+  await expect(nodes).toHaveCount(7);
+  await page.reload();
+  await expect(page.getByRole("group", { name: "경험 그래프" }).locator("[data-node]")).toHaveCount(7);  // 설정을 기억한다
+  await page.getByRole("button", { name: "그래프 설정" }).click();
+  await page.getByRole("region", { name: "그래프 설정" }).getByRole("button", { name: "기본값으로 되돌리기" }).click();
+  await expect(page.getByRole("group", { name: "경험 그래프" }).locator("[data-node]")).toHaveCount(9);
+
+  // 키보드: 점에 초점을 두고 Enter로 고른다. 확대 버튼은 화면 변환을 바꾼다
+  const python = page.getByRole("group", { name: "경험 그래프" }).getByRole("button", { name: /^Python, 기술 스택/ });
+  await python.focus();
+  await page.keyboard.press("Enter");
+  await expect(python).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("complementary", { name: "고른 점" }).getByText("이어진 항목이 없어요.", { exact: false })).toBeVisible();
+  const viewport = page.locator("svg.graph-canvas > g");
+  const before = await viewport.getAttribute("transform");
+  await page.getByRole("button", { name: "확대" }).click();
+  expect(await viewport.getAttribute("transform")).not.toBe(before);
+});
+
+test("경험 그래프: 마우스를 올리면 이어진 점만 밝히고, 바탕을 끌면 움직이며, 동작 줄이기면 한 번에 자리를 잡는다", async ({ page }) => {
+  await seed(page, { "intro.display.reduceMotion": "1" });
+  await page.goto("/vault/graph");
+  const graph = page.getByRole("group", { name: "경험 그래프" });
+  const react = graph.getByRole("button", { name: /^React, 기술 스택/ });
+  await expect(graph.locator("[data-node]")).toHaveCount(9);  // 이력서와 보관함을 다 읽은 뒤
   await page.waitForLoadState("networkidle");
-  const still = page.getByRole("group", { name: "경험 지도" }).getByRole("button", { name: /^Python ·/ });
-  await still.scrollIntoViewIfNeeded();
-  const first = await still.boundingBox();
-  await page.mouse.move(first.x - 60, first.y + first.height / 2);
-  await page.mouse.move(first.x - 12, first.y + first.height / 2, { steps: 6 });
-  await page.waitForTimeout(500);
-  expect(await still.boundingBox()).toEqual(first);
+  const first = await react.getAttribute("transform");
+  await page.waitForTimeout(400);
+  expect(await react.getAttribute("transform")).toBe(first);  // 움직이지 않는다
+
+  await react.locator("circle").first().hover();
+  await expect(page.locator("svg.graph-canvas")).toHaveAttribute("data-focus", "");
+  await expect(graph.getByRole("button", { name: /^Python, 기술 스택/ })).not.toHaveAttribute("data-near", "");
+  await expect(graph.getByRole("button", { name: /^가온물류,/ })).toHaveAttribute("data-near", "");
+
+  const viewport = page.locator("svg.graph-canvas > g");
+  const before = await viewport.getAttribute("transform");
+  const box = await graph.boundingBox();
+  await page.mouse.move(box.x + 12, box.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 80, box.y + 60, { steps: 4 });
+  await page.mouse.up();
+  expect(await viewport.getAttribute("transform")).not.toBe(before);
+});
+
+test("경험 그래프: 움직이다가 가만두면 멈춘다(애니메이션)", async ({ page }) => {
+  await seed(page);
+  await page.goto("/vault/graph");
+  const react = page.getByRole("group", { name: "경험 그래프" }).getByRole("button", { name: /^React, 기술 스택/ });
+  await expect(react).toBeVisible();
+  await expect.poll(async () => {
+    const a = await react.getAttribute("transform");
+    await page.waitForTimeout(250);
+    return a === (await react.getAttribute("transform"));
+  }, { timeout: 15000, intervals: [100] }).toBe(true);
 });

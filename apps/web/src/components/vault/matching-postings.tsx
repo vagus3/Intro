@@ -13,6 +13,10 @@ import { LIMITS, type BankCard } from "@/lib/vault-items";
 import { postingTarget, rankPostings, suggestRefs, type FitLevel, type TermMatch } from "@/lib/vault-match";
 import { useVariantsSnapshot, variantStore } from "@/lib/vault-store";
 
+const fold = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+const postingText = (posting: Posting) =>
+  [posting.company, posting.role, ...(posting.talent ?? []), ...(posting.stack?.required ?? []), ...(posting.stack?.preferred ?? []), ...posting.keywords.map(k => k.label)].join(" ");
+
 const FIT_LABEL: Record<FitLevel, [string, string]> = {
   strong: ["잘 맞아요", "Strong fit"],
   some: ["보통", "Some fit"],
@@ -27,6 +31,8 @@ type Props = {
   selected: BankCard[];
   postingId: string;
   postingOptions: readonly Posting[];
+  /** 사이드바 검색어: 회사·직무·인재상·기술·키워드에 들어 있는 공고만 보인다(고른 공고는 늘 보인다). */
+  query?: string;
   editable: boolean;
   onPosting: (id: string) => void;
   onSelect: (refs: string[]) => void;
@@ -36,7 +42,7 @@ type Props = {
  * 오른쪽 '맞는 공고': 고른 조합(없으면 보관함 전체)이 공고를 얼마나 채우는지로 순위를 매긴다. AI를 쓰지 않는다.
  * 공고를 고르면 그 공고에 맞는 조합을 골라 주고, 고른 조합으로 공고별 이력서를 만든다.
  */
-export function MatchingPostings({ cards, selected, postingId, postingOptions, editable, onPosting, onSelect }: Props) {
+export function MatchingPostings({ cards, selected, postingId, postingOptions, editable, onPosting, onSelect, query = "" }: Props) {
   const t = useCopy();
   const router = useRouter();
   const variantSnap = useVariantsSnapshot();
@@ -45,6 +51,11 @@ export function MatchingPostings({ cards, selected, postingId, postingOptions, e
 
   const basis = selected.length ? selected : cards;
   const ranked = useMemo(() => rankPostings(postingOptions, basis), [postingOptions, basis]);
+  const shown = useMemo(() => {
+    const folded = fold(query);
+    if (!folded) return ranked;
+    return ranked.filter(({ posting: entry }) => entry.id === postingId || fold(postingText(entry)).includes(folded));
+  }, [ranked, query, postingId]);
   const posting = postingOptions.find(entry => entry.id === postingId);
   const target = useMemo(() => (posting ? postingTarget(posting) : null), [posting]);
   const suggestion = useMemo(() => (target ? suggestRefs(target, cards) : []), [target, cards]);
@@ -92,8 +103,13 @@ export function MatchingPostings({ cards, selected, postingId, postingOptions, e
         </p>
       </div>
 
+      {query.trim() ? (
+        <p role="status" className="text-sm text-ink-soft">
+          {shown.length ? t(`공고 ${ranked.length}개 중 ${shown.length}개`, `${shown.length} of ${ranked.length} postings`) : t("검색과 맞는 공고가 없어요.", "No postings match.")}
+        </p>
+      ) : null}
       <ol aria-label={t("맞는 순서", "Best fit first")} className="flex flex-col gap-2">
-        {ranked.map(({ posting: entry, fit }) => {
+        {shown.map(({ posting: entry, fit }) => {
           const current = entry.id === postingId;
           return (
             <li key={entry.id}>

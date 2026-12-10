@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import clsx from "clsx";
 import { Check } from "lucide-react";
 
 import { useCopy } from "@/components/display-preferences";
-import { Chip } from "@/components/ui";
+import { Button, Chip, LinkButton } from "@/components/ui";
 import { boardSections, SECTION_LABEL, type SectionKey } from "@/lib/vault-board";
 import { CARD_KIND_LABEL, completeness, LEVEL_LABEL, type BankCard, type VaultItem } from "@/lib/vault-items";
 import type { CardHit, TermGroup } from "@/lib/vault-match";
@@ -85,7 +84,7 @@ export function BoardView({ cards, items, selected, onToggle, onDelete, hits, su
                 ) : (
                   <>
                     {t("이력서에 적은 경력·프로젝트가 여기에 보여요.", "Career and projects from your résumé show up here.")}{" "}
-                    <Link href="/dashboard" className="underline underline-offset-4">{t("이력서 작성하기", "Write your résumé")}</Link>
+                    <LinkButton href="/dashboard" size="sm" className="mt-2">{t("이력서 작성하기", "Write your résumé")}</LinkButton>
                   </>
                 )}
               </p>
@@ -142,20 +141,20 @@ export function BoardView({ cards, items, selected, onToggle, onDelete, hits, su
                           ) : (
                             <span />
                           )}
-                          <div className="flex flex-wrap gap-3 text-sm">
+                          <div className="flex flex-wrap gap-2 text-sm">
                             {item ? (
                               <>
-                                <Link href={`/vault?edit=${item.id}`} scroll={false} id={`edit-${item.id}`} className="underline underline-offset-4">
+                                <LinkButton href={`/vault?edit=${item.id}`} scroll={false} id={`edit-${item.id}`} size="sm">
                                   {t("수정", "Edit")}
-                                </Link>
-                                <button type="button" id={`delete-${item.id}`} onClick={() => onDelete(card)} className="underline underline-offset-4">
+                                </LinkButton>
+                                <Button id={`delete-${item.id}`} onClick={() => onDelete(card)} variant="danger" size="sm">
                                   {t("삭제", "Delete")}
-                                </button>
+                                </Button>
                               </>
                             ) : (
-                              <Link href={`/dashboard#entry-${card.id}`} className="underline underline-offset-4">
+                              <LinkButton href={`/dashboard#entry-${card.id}`} size="sm">
                                 {t("이력서에서 수정", "Edit in résumé")}
-                              </Link>
+                              </LinkButton>
                             )}
                           </div>
                         </div>

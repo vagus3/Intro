@@ -35,7 +35,21 @@ import {
   type VaultItem,
 } from "./vault-items.ts";
 import { boardSections, searchCards } from "./vault-board.ts";
-import { graphLinks, mapHeight, mapHeightFor, neighbors, nodeWidth, seedNodes, stepGraph, type GraphNode } from "./vault-graph.ts";
+import {
+  ALPHA_MIN,
+  buildGraph,
+  createSimulation,
+  DEFAULT_GRAPH_SETTINGS,
+  filterGraph,
+  fitView,
+  localGraph,
+  neighborsOf,
+  radiusOf,
+  readGraphSettings,
+  serializeGraphSettings,
+  settleSimulation,
+  stepSimulation,
+} from "./vault-graph.ts";
 import { fitOf, hitsByRef, matchPosting, parseRecommendation, postingTarget, rankPostings, recommendRequest, suggestRefs } from "./vault-match.ts";
 
 const now = "2026-12-06T00:00:00.000Z";
@@ -450,115 +464,93 @@ test("selectionOrder: 고른 조합으로 만들면 성격·강점도 넣는다"
   assert.equal(order[0], "entry:career-main");
 });
 
-// --- 경험 지도 -----------------------------------------------------------------
+// --- 경험 그래프 ---------------------------------------------------------------
 
-test("graphLinks: 기술 이름이 글에 나오거나 같은 태그면 잇고, 같은 쌍은 한 번만", () => {
+test("buildGraph: 기술 이름이 글에 나오면 기술—카드, 태그는 점으로(숨기면 같은 태그 카드끼리), 같은 쌍은 한 번만", () => {
   const go = item({ id: "s9", kind: "skill", title: "Go" });
   const mongo = item({ id: "a9", kind: "activity", title: "Mongo 스터디", tags: ["협업"] });
   const cards = bankCards(resume, [react, collab, teamwork, go, mongo]);
-  const links = graphLinks(cards);
-  const pairs = links.map(l => `${l.source}>${l.target}:${l.via}`);
-  assert.ok(pairs.includes("item:r1>entry:project-2:React") === false); // 배차 대시보드 글에는 React가 없다
-  assert.ok(pairs.some(p => p.startsWith("item:t2>item:t1") && p.endsWith("#협업")));
-  assert.ok(pairs.some(p => p.includes("item:a9") && p.endsWith("#협업")));
-  assert.ok(!pairs.some(p => p.includes("item:s9"))); // 2자 이름 Go는 'Mongo' 글에 붙지 않는다
-  assert.equal(new Set(links.map(l => [l.source, l.target].sort().join("|"))).size, links.length);
-  assert.deepEqual(neighbors(links, "item:t1").map(n => n.ref).sort(), ["item:a9", "item:t2"]);
+  const withTags = buildGraph(cards, { tags: true });
+  const tag = withTags.nodes.find(node => node.id === "tag:협업");
+  assert.equal(tag?.label, "#협업");
+  assert.equal(tag?.kind, "tag");
+  assert.deepEqual([...neighborsOf(withTags, "tag:협업").keys()].sort(), ["item:a9", "item:t1", "item:t2"]);
+  assert.ok(!withTags.edges.some(edge => edge.source === "item:s9" || edge.target === "item:s9"), "2자 이름 Go는 'Mongo' 글에 붙지 않는다");
+  assert.equal(new Set(withTags.edges.map(edge => [edge.source, edge.target].sort().join("|"))).size, withTags.edges.length);
+  assert.equal(tag?.degree, 3, "점 크기는 연결 수로 정한다");
 
-  const crowd = Array.from({ length: 10 }, (_, i) => item({ id: `c${i}`, kind: "trait", title: `강점${i}`, tags: ["같은 태그"] }));
-  const capped = graphLinks(bankCards({ profile: {}, entries: [] }, crowd));
-  const degree = new Map<string, number>();
-  for (const l of capped) for (const r of [l.source, l.target]) degree.set(r, (degree.get(r) ?? 0) + 1);
-  assert.ok(Math.max(...degree.values()) <= 6);
+  const noTags = buildGraph(cards, { tags: false });
+  assert.ok(!noTags.nodes.some(node => node.kind === "tag"));
+  assert.deepEqual([...neighborsOf(noTags, "item:t1").keys()].sort(), ["item:a9", "item:t2"]);
+  assert.equal(neighborsOf(noTags, "item:t1").get("item:t2"), "#협업");
 });
 
-const box = { width: 600, height: 480 };
-const still = { ...box, pointer: null, held: null, hovered: null };
-function settle(nodes: GraphNode[], frames = 400) {
-  let energy = 0;
-  for (let i = 0; i < frames; i++) energy = stepGraph(nodes, [], still);
-  return energy;
-}
-
-test("seedNodes: 난수 없이 같은 자리, 있던 노드는 자리를 지킨다", () => {
-  const cards = bankCards(resume, [react, collab]);
-  const first = seedNodes(cards, box.width, box.height);
-  assert.deepEqual(seedNodes(cards, box.width, box.height), first);
-  const moved = new Map(first.map(n => [n.ref, { ...n, x: 42, y: 43 }]));
-  assert.ok(seedNodes(cards, box.width, box.height, moved).every(n => n.x === 42 && n.y === 43));
-  assert.deepEqual([...new Set(first.map(n => n.section))], ["experience", "skill", "trait"]);
+test("filterGraph와 localGraph: 검색어가 든 점만, 연결 없는 점 숨기기, 한 점 둘레 n걸음", () => {
+  const cards = bankCards(resume, [react, collab, teamwork, hackathon]);
+  const graph = buildGraph(cards, { tags: true });
+  const found = filterGraph(graph, { query: "해 커 톤", orphans: true });
+  assert.deepEqual(found.nodes.map(node => node.id), ["item:a1"]);
+  const linkedOnly = filterGraph(graph, { query: "", orphans: false });
+  assert.ok(linkedOnly.nodes.every(node => linkedOnly.edges.some(edge => edge.source === node.id || edge.target === node.id)));
+  const one = localGraph(graph, "tag:협업", 1);
+  assert.deepEqual(one.nodes.map(node => node.id).sort(), ["item:t1", "item:t2", "tag:협업"]);
+  assert.ok(localGraph(graph, "tag:협업", 2).nodes.length >= one.nodes.length);
+  assert.equal(localGraph(graph, "nope", 1), graph);
 });
 
-test("stepGraph: 겹친 노드를 떼어 놓고, 지도 밖으로 나가지 않으며, 가만두면 멈춘다", () => {
-  const nodes = seedNodes(bankCards(resume, [react, collab, teamwork, hackathon]), box.width, box.height);
-  for (const n of nodes) { n.x = 300; n.y = 240; }
-  const energy = settle(nodes);
-  assert.ok(energy < 0.01, `energy ${energy}`);
-  for (let i = 0; i < nodes.length; i++) {
-    const a = nodes[i];
-    assert.ok(a.x - a.w / 2 >= 0 && a.x + a.w / 2 <= box.width && a.y - a.h / 2 >= 0 && a.y + a.h / 2 <= box.height);
-    for (let j = i + 1; j < nodes.length; j++) {
-      const b = nodes[j];
-      const apart = Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2;
-      assert.ok(apart, `${a.ref} overlaps ${b.ref}`);
-    }
-  }
-});
-
-test("stepGraph: 마우스가 다가오면 비켜나고, 마우스가 올라간 노드와 끄는 노드는 그대로", () => {
-  const make = (): GraphNode[] => [{ ref: "a", section: "skill", x: 300, y: 240, vx: 0, vy: 0, w: 80, h: 30 }];
-  const pushed = make();
-  const pointer = { x: 250, y: 240, speed: 2 };
-  for (let i = 0; i < 5; i++) stepGraph(pushed, [], { ...still, pointer });
-  const calm = make();
-  for (let i = 0; i < 5; i++) stepGraph(calm, [], still);
-  assert.ok(pushed[0].x > calm[0].x + 5, `pushed ${pushed[0].x} vs ${calm[0].x}`);
-
-  const hovered = make();
-  for (let i = 0; i < 5; i++) stepGraph(hovered, [], { ...still, pointer: { x: 300, y: 240, speed: 2 }, hovered: "a" });
-  assert.equal(Math.round(hovered[0].x), Math.round(calm[0].x));
-
-  const held = make();
-  for (let i = 0; i < 5; i++) stepGraph(held, [], { ...still, pointer, held: "a" });
-  assert.deepEqual([held[0].x, held[0].y], [300, 240]);
-});
-
-test("mapHeight: 노드 수에 따라 440~780px", () => {
-  assert.equal(mapHeight(0), 440);
-  assert.equal(mapHeight(20), 600);
-  assert.equal(mapHeight(500), 780);
-});
-
-test("stepGraph: 노드가 많아도(30개) 겹치지 않게 자리를 잡고 멈춘다", () => {
+test("시뮬레이션: 난수 없이 같은 그림, 가만두면 멈추고, 점이 겹치지 않는다", () => {
   const kinds = ["skill", "trait", "activity"] as const;
-  const crowd = Array.from({ length: 30 }, (_, i) =>
-    item({ id: `n${i}`, kind: kinds[i % 3], title: `${["교내 해커톤", "알고리즘 스터디", "React", "끝까지 파고드는 끈기"][i % 4]} ${i}`, tags: [["협업", "성장", "접근성"][i % 3]] }),
+  const crowd = Array.from({ length: 40 }, (_, i) =>
+    item({ id: `n${i}`, kind: kinds[i % 3], title: `${["React", "끈기", "교내 해커톤", "TypeScript"][i % 4]} ${i}`, tags: [["협업", "성장", "접근성"][i % 3]] }),
   );
-  const cards = bankCards({ profile: {}, entries: [] }, crowd);
-  const width = 760;
-  const height = mapHeightFor(cards, width);
-  const nodes = seedNodes(cards, width, height);
-  const links = graphLinks(cards);
-  let energy = 0;
-  for (let i = 0; i < 600; i++) energy = stepGraph(nodes, links, { width, height, pointer: null, held: null, hovered: null });
-  assert.ok(energy < 0.01, `energy ${energy}`);
-  for (let i = 0; i < nodes.length; i++) {
-    for (let j = i + 1; j < nodes.length; j++) {
-      const a = nodes[i];
-      const b = nodes[j];
-      const apart = Math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 0.5 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2 - 0.5;
-      assert.ok(apart, `${a.ref} overlaps ${b.ref}`);
+  const graph = buildGraph(bankCards({ profile: {}, entries: [] }, crowd), { tags: true });
+  const first = createSimulation(graph, DEFAULT_GRAPH_SETTINGS);
+  const second = createSimulation(graph, DEFAULT_GRAPH_SETTINGS);
+  const steps = settleSimulation(first, DEFAULT_GRAPH_SETTINGS);
+  settleSimulation(second, DEFAULT_GRAPH_SETTINGS);
+  assert.ok(steps < 400 && first.alpha < ALPHA_MIN, `alpha ${first.alpha} after ${steps}`);
+  assert.deepEqual(first.nodes.map(n => [Math.round(n.x), Math.round(n.y)]), second.nodes.map(n => [Math.round(n.x), Math.round(n.y)]));
+  for (let i = 0; i < first.nodes.length; i++) {
+    for (let j = i + 1; j < first.nodes.length; j++) {
+      const a = first.nodes[i];
+      const b = first.nodes[j];
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r - 0.5, `${a.id} overlaps ${b.id}`);
     }
   }
+  const hub = first.nodes.find(n => n.id === "tag:협업")!;
+  const leaf = first.nodes.find(n => n.id === "item:n0")!;
+  assert.ok(hub.r > leaf.r, "많이 이어진 점이 더 크다");
+  assert.equal(radiusOf(0, 1), 4);
 });
 
-test("nodeWidth와 mapHeightFor: 제목 길이로 노드 너비를 정하고, 좁은 화면에 많으면 지도를 키운다", () => {
-  assert.equal(nodeWidth("Go"), 64);
-  assert.equal(nodeWidth("교내 해커톤 우수상"), 136); // 여백 26 + 한글 8자 × 12 + 띄어쓰기 2 × 7
-  assert.equal(nodeWidth("아주 긴 제목이 들어간 경험 카드 이름"), 140);
-  const many = Array.from({ length: 30 }, (_, i) => item({ id: `w${i}`, kind: "activity", title: `활동 이름 ${i}` }));
-  const cards = bankCards({ profile: {}, entries: [] }, many);
-  assert.equal(mapHeightFor(cards, 900), mapHeight(30));
-  assert.ok(mapHeightFor(cards, 340) > mapHeight(30));
-  assert.equal(mapHeightFor(cards, 100), 1400);
+test("시뮬레이션: 끌어서 고정한 점은 그 자리에, 이어진 점은 따라온다. 다시 만들면 있던 자리를 지킨다", () => {
+  const graph = buildGraph(bankCards(resume, [react, collab, teamwork]), { tags: true });
+  const sim = createSimulation(graph, DEFAULT_GRAPH_SETTINGS);
+  settleSimulation(sim, DEFAULT_GRAPH_SETTINGS);
+  const tag = sim.nodes.find(n => n.id === "tag:협업")!;
+  const member = sim.nodes.find(n => n.id === "item:t1")!;
+  const before = Math.hypot(member.x - 400, member.y - 400);
+  tag.fx = 400;
+  tag.fy = 400;
+  sim.alphaTarget = 0.3;
+  for (let i = 0; i < 120; i++) stepSimulation(sim, DEFAULT_GRAPH_SETTINGS);
+  assert.deepEqual([tag.x, tag.y], [400, 400]);
+  assert.ok(Math.hypot(member.x - 400, member.y - 400) < before / 2, "이어진 점이 끌려온다");
+
+  const next = createSimulation(graph, DEFAULT_GRAPH_SETTINGS, sim);
+  assert.equal(next.nodes.find(n => n.id === "item:t1")!.x, member.x);
+  assert.equal(next.alpha, 0.3, "그대로인 그래프는 살짝만 데운다");
+});
+
+test("fitView와 설정 저장: 모든 점이 들어오게 맞추고, 저장 값은 범위 안으로, 검색어는 저장하지 않는다", () => {
+  const view = fitView([{ id: "a", x: -100, y: 0, vx: 0, vy: 0, r: 10, fx: null, fy: null, degree: 0 }, { id: "b", x: 100, y: 50, vx: 0, vy: 0, r: 10, fx: null, fy: null, degree: 0 }], 800, 600);
+  assert.ok(view.k > 1 && view.k <= 2);
+  assert.ok(Math.abs(view.x + 0 * view.k - 400) < 1e-9 && Math.abs(view.y + 25 * view.k - 300) < 1e-9);
+  const saved = serializeGraphSettings({ ...DEFAULT_GRAPH_SETTINGS, query: "비밀", repel: 999, tags: false });
+  assert.ok(!saved.includes("비밀"));
+  const read = readGraphSettings(saved);
+  assert.equal(read.repel, 800);
+  assert.equal(read.tags, false);
+  assert.equal(read.query, "");
+  assert.deepEqual(readGraphSettings("{깨짐"), DEFAULT_GRAPH_SETTINGS);
 });
