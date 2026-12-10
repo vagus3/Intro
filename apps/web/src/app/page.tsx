@@ -1,8 +1,9 @@
-import { EyeOff, House, KeyRound, Layers, LockKeyhole, Mail, NotebookPen, Paperclip, Pencil, PanelsTopLeft, Ruler, Settings } from "lucide-react";
+import { EyeOff, House, KeyRound, Layers, LockKeyhole, NotebookPen, Paperclip, Pencil, PanelsTopLeft, Ruler } from "lucide-react";
 import Link from "next/link";
 
 import { FeatureIndex } from "@/components/landing/feature-index";
 import { FeatureVideo } from "@/components/landing/feature-video";
+import { LandingFooter } from "@/components/landing/footer";
 import { LanguageShowcase } from "@/components/landing/language-showcase";
 import { LandingHeader } from "@/components/landing/header";
 import { LandingHero } from "@/components/landing/hero";
@@ -10,8 +11,6 @@ import { MatchDemo } from "@/components/landing/match-demo";
 import { RuleDemo } from "@/components/landing/rule-demo";
 import { SiteList } from "@/components/landing/site-list";
 import { AiMark } from "@/components/ui";
-import { Wordmark } from "@/components/wordmark";
-import { SUPPORT_EMAIL } from "@/lib/help-mail";
 import "./landing.css";
 import "./landing-features.css";
 import "./landing-hero.css";
@@ -128,19 +127,6 @@ export default function LandingPage() {
           </section>
         </div>
 
-        <div className="privacy-band">
-          <section className="privacy wrap" id="privacy" aria-labelledby="privacy-title">
-            <h2 id="privacy-title">내 이력은 나만 열 수 있게</h2>
-            <ul>
-              <li><LockKeyhole size={22} strokeWidth={1.7} aria-hidden="true" /><h3>회원마다 다른 키로 암호화</h3><p>로그인하면 이력서와 보관함을 계정에 암호화해 저장하고, 운영자 화면에도 내용이 나오지 않아요.</p></li>
-              <li><KeyRound size={22} strokeWidth={1.7} aria-hidden="true" /><h3>채용 사이트 비밀번호는 받지 않아요</h3><p>자동 작성은 내가 로그인한 Chrome 탭에서만 하고, 제출은 직접 해요.</p></li>
-              <li><EyeOff size={22} strokeWidth={1.7} aria-hidden="true" /><h3>AI에는 가린 채로</h3><p>AI 기능을 쓸 때 이름·이메일·전화번호는 가린 채 보내고, 보낸 글은 서버 기록에 남기지 않아요.</p></li>
-              <li><Paperclip size={22} strokeWidth={1.7} aria-hidden="true" /><h3>첨부 파일은 이 브라우저에만</h3><p>경험에 붙인 파일은 로그인해도 서버로 보내지 않아요.</p></li>
-            </ul>
-            <Link href="/settings/privacy" className="privacy-link">개인정보처리방침 보기</Link>
-          </section>
-        </div>
-
         <section className="closing wrap" id="start" aria-labelledby="start-title">
           <div>
             <h2 id="start-title">이력서 한 장으로 시작해요</h2>
@@ -150,17 +136,17 @@ export default function LandingPage() {
             <Link href="/dashboard" className="primary-action"><Pencil size={17} aria-hidden="true" />내 이력서 작성하기</Link>
             <Link href="/guide" className="secondary-action">사용 방법 보기</Link>
           </div>
+          {/* 보호 방식은 시작 버튼 아래 한 줄로만. 자세한 내용은 푸터의 개인정보처리방침에 있다. */}
+          <ul className="closing-trust" aria-label="내 이력은 나만 열 수 있게">
+            <li><LockKeyhole size={16} strokeWidth={1.8} aria-hidden="true" />로그인하면 회원별 키로 암호화</li>
+            <li><KeyRound size={16} strokeWidth={1.8} aria-hidden="true" />채용 사이트 비밀번호는 받지 않아요</li>
+            <li><EyeOff size={16} strokeWidth={1.8} aria-hidden="true" />AI에는 이름·연락처를 가려서 보내요</li>
+            <li><Paperclip size={16} strokeWidth={1.8} aria-hidden="true" />첨부 파일은 이 브라우저에만</li>
+          </ul>
         </section>
       </main>
 
-      <footer className="landing-footer wrap">
-        <div><Link href="/" aria-label="intro 첫 화면"><Wordmark size={20} /></Link><p>이력서 · 자기소개서 작성 도구</p></div>
-        <nav aria-label="푸터 메뉴">
-          <Link href="/guide">사용 가이드</Link><a href="#rules">글자수 체험</a><Link href="/pricing">요금제</Link><Link href="/help">고객센터</Link>
-          <Link href="/settings/system"><Settings size={15} aria-hidden="true" />시스템 설정</Link>
-        </nav>
-        <address><small>서비스 문의 및 지원 양식 제안</small><a href={"mailto:" + SUPPORT_EMAIL}><Mail size={16} aria-hidden="true" />{SUPPORT_EMAIL}</a></address>
-      </footer>
+      <LandingFooter />
     </div>
   );
 }

@@ -318,25 +318,6 @@ export const recentResults = [
   { company: "리버랩스", role: "웹 개발자", result: "결과 대기" },
 ];
 
-export const securityState = {
-  passkeys: [{ name: "MacBook Air (Touch ID)", added: "2026.09.14", lastUsed: "오늘 09:12" }],
-  socials: [
-    { provider: "카카오", connected: true },
-    { provider: "Google", connected: false },
-    { provider: "네이버", connected: false },
-  ],
-  sessions: [
-    { device: "이 기기", detail: "macOS, Chrome", place: "서울", lastSeen: "지금 사용 중", current: true },
-    { device: "iPhone", detail: "홈 화면 앱(PWA)", place: "서울", lastSeen: "어제 22:40", current: false },
-  ],
-  accessLog: [
-    { when: "오늘 09:31", what: "AI 초안 생성", target: "한빛테크 문항 1", who: "본인" },
-    { when: "오늘 09:14", what: "경험 수정", target: "물류 스타트업 프론트엔드 인턴", who: "본인" },
-    { when: "어제 22:41", what: "로그인", target: "iPhone, 패스키", who: "본인" },
-    { when: "11월 20일", what: "전체 내보내기", target: "JSON 파일", who: "본인" },
-  ],
-};
-
 export function getPosting(id: string): Posting | undefined {
   return postings.find((p) => p.id === id);
 }
