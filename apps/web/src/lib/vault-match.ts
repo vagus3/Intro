@@ -94,6 +94,101 @@ export function matchPosting(target: PostingTarget, cards: BankCard[]): MatchRes
   return { required, preferred, talent, extraSkills };
 }
 
+// --- 공고 순위(오른쪽 '맞는 공고') ---------------------------------------------
+
+export type FitLevel = "strong" | "some" | "weak" | "none";
+export type PostingFit = {
+  match: MatchResult;
+  /** 0~1. 필수 3 · 인재상 2 · 우대 1 비중으로 채운 비율. */
+  score: number;
+  level: FitLevel;
+  /** 아직 없는 필수 기술, 그다음 우대 기술. */
+  missing: string[];
+};
+
+const WEIGHT = { required: 3, talent: 2, preferred: 1 } as const;
+
+/**
+ * 고른 카드로 공고를 얼마나 채우는지 본다. 비교할 정보가 없는 공고는 none이다.
+ * 필수 기술이 하나라도 빠지면 점수가 높아도 '잘 맞아요'(strong)로 올리지 않는다.
+ */
+export function fitOf(target: PostingTarget, cards: BankCard[]): PostingFit {
+  const match = matchPosting(target, cards);
+  let total = 0;
+  let got = 0;
+  for (const key of ["required", "talent", "preferred"] as const) {
+    const rows = match[key];
+    if (rows.length === 0) continue;
+    total += WEIGHT[key];
+    got += (WEIGHT[key] * rows.filter(row => row.matched).length) / rows.length;
+  }
+  const score = total ? got / total : 0;
+  const requiredGap = match.required.some(row => !row.matched);
+  const level: FitLevel =
+    total === 0 ? "none"
+    : score >= 0.7 && !requiredGap ? "strong"
+    : score >= 0.4 ? "some"
+    : "weak";
+  const missing = [...match.required, ...match.preferred].filter(row => !row.matched).map(row => row.term);
+  return { match, score, level, missing };
+}
+
+/** 잘 맞는 순서(점수 내림차순), 같으면 마감이 가까운 순서. 원본 배열은 바꾸지 않는다. */
+export function rankPostings<P extends Posting>(list: readonly P[], cards: BankCard[]): Array<{ posting: P; fit: PostingFit }> {
+  return list
+    .map(posting => ({ posting, fit: fitOf(postingTarget(posting), cards) }))
+    .sort((a, b) => b.fit.score - a.fit.score || a.posting.dday - b.posting.dday);
+}
+
+export type TermGroup = "required" | "preferred" | "talent";
+export type CardHit = { term: string; group: TermGroup };
+
+/** 카드 ref → 이 카드가 채우는 공고 용어. 보드에서 공고 키워드를 카드 위에 표시할 때 쓴다. */
+export function hitsByRef(match: MatchResult): Map<string, CardHit[]> {
+  const out = new Map<string, CardHit[]>();
+  for (const group of ["required", "preferred", "talent"] as const) {
+    for (const row of match[group]) {
+      for (const ref of row.via) out.set(ref, [...(out.get(ref) ?? []), { term: row.term, group }]);
+    }
+  }
+  return out;
+}
+
+/**
+ * 이 공고에 담으면 좋은 카드 ref. 공고 용어를 되도록 적은 카드로 모두 채운다.
+ * 1) 기술 용어는 같은 이름의 기술 스택 카드를 먼저 쓴다.
+ * 2) 남은 용어는 가장 많이(필수 3 · 인재상 2 · 우대 1) 채우는 경험부터 고른다. 같으면 앞에 있는 카드.
+ * 결과는 경험을 먼저, 기술 스택을 뒤에 두고 각각 보관함 순서를 따른다.
+ */
+export function suggestRefs(target: PostingTarget, cards: BankCard[]): string[] {
+  const match = matchPosting(target, cards);
+  const skills: string[] = [];
+  const open: Array<{ group: TermGroup; via: string[] }> = [];
+  for (const group of ["required", "preferred", "talent"] as const) {
+    for (const row of match[group]) {
+      if (!row.matched) continue;
+      const direct = group === "talent" ? undefined : row.via.find(ref => cards.find(card => card.ref === ref)?.kind === "skill");
+      if (direct) {
+        if (!skills.includes(direct)) skills.push(direct);
+      } else {
+        open.push({ group, via: row.via });
+      }
+    }
+  }
+  const picked: string[] = [];
+  const order = new Map(cards.map((card, index) => [card.ref, index]));
+  while (open.length) {
+    const gain = new Map<string, number>();
+    for (const term of open) for (const ref of term.via) gain.set(ref, (gain.get(ref) ?? 0) + WEIGHT[term.group]);
+    const [best] = [...gain.entries()].sort((a, b) => b[1] - a[1] || (order.get(a[0]) ?? 0) - (order.get(b[0]) ?? 0))[0];
+    picked.push(best);
+    for (let index = open.length - 1; index >= 0; index--) if (open[index].via.includes(best)) open.splice(index, 1);
+  }
+  const byOrder = (a: string, b: string) => (order.get(a) ?? 0) - (order.get(b) ?? 0);
+  const experiences = picked.filter(ref => !skills.includes(ref)).sort(byOrder);
+  return [...experiences, ...skills.sort(byOrder)];
+}
+
 // --- AI 추천 ----------------------------------------------------------------
 
 export type RecommendBody = {
