@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, useEffect, useId, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { BriefcaseBusiness, FileText, FolderOpen, GraduationCap, Plus, Trash2, UserRound } from "lucide-react";
+import { BriefcaseBusiness, FileDown, FileText, FolderOpen, GraduationCap, Plus, Trash2, UserRound } from "lucide-react";
 import { birthDateProblem, emailProblem, labels, koreanRegions, nameEnProblem, phoneProblem, postcodeProblem, profileLimits, type ProfileKey } from "@/lib/resume";
 import { blankEntry, maxEntries, type Entry, type EntryKind, type EntryText } from "@/lib/experiences";
 import { removeFiles } from "@/lib/resume-files";
@@ -11,6 +11,7 @@ import { ConnectedApplication, useApplicationTargets } from "./connected-applica
 import { EntryEvidence } from "./entry-evidence";
 import { useCopy } from "./display-preferences";
 import { ConfirmationDialog } from "./confirmation-dialog";
+import { LinkButton } from "./ui";
 import { TranslatedResume } from "./translated-resume";
 import { summarize, type Target } from "@/lib/translated";
 import type { ResumeRecord } from "@/lib/experiences";
@@ -179,6 +180,7 @@ export function ResumeEditor() {
     </div></div>;
   const heading=<header className="work-heading"><div><h1>{t("내 이력서","My résumé")}</h1>
       <p>{t("인적 사항과 학력·경력, 자기소개서를 한곳에 정리하고 지원서마다 골라 쓰세요.","Keep your personal details, education, experience and statement in one place, then use them in each application.")}</p></div>
+      <LinkButton href="/resume/print" className="shrink-0"><FileDown size={16} aria-hidden="true"/>{t("PDF로 저장","Save as PDF")}</LinkButton>
       </header>;
   if (loading) return <div lang={t("ko","en")} className="workspace-page resume-studio">{heading}
     <p role="status" className="resume-loading">{t("이력서를 불러오는 중…","Loading your résumé…")}</p></div>;
