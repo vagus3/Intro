@@ -135,6 +135,7 @@ def export_my_data(request):
         "resume_en": resume_en.data if resume_en else None,
         "bank_items": _bank_data(user, BankDocument.Kind.ITEMS),
         "resume_variants": _bank_data(user, BankDocument.Kind.VARIANTS),
+        "job_site_accounts": _bank_data(user, BankDocument.Kind.ACCOUNTS),
         "experiences": [
             {"kind": e.kind, "title": e.title, "star": e.star, "tags": e.tags}
             for e in Experience.objects.for_owner(user)

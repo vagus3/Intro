@@ -1,10 +1,11 @@
-"""경험 보관함 API 모양. 웹의 vault-items.ts·resume-variants.ts와 한도를 맞춘다.
+"""경험 보관함 API 모양. 웹의 vault-items.ts·resume-variants.ts·job-site-accounts.ts와 한도를 맞춘다.
 
 모든 입력 모델은 extra="forbid"라서 모르는 키가 있으면 422로 막힌다(resume.py와 같은 규칙).
 """
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Literal
 
@@ -115,8 +116,44 @@ class VariantsPut(_Strict):
     data: VariantsData
 
 
+SITE_ID = r"^[a-z0-9][a-z0-9-]{0,39}$"
+ISO_TIME = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$"
+
+
+class AccountIn(_Strict):
+    """채용 사이트 하나의 계정 표시. 아이디·비밀번호·쿠키는 받지 않는다(받을 칸이 없다)."""
+
+    site: str = Field(pattern=SITE_ID, description="채용 사이트 id(job-sites.json).")
+    state: Literal["opened", "joined"] = Field(description="opened: 가입 페이지를 열어 봄, joined: 가입함.")
+    session: Literal["", "in", "out"] = Field(
+        default="", description="연결 확장이 마지막으로 본 로그인 상태(in·out). 모르면 빈 값."
+    )
+    checked: str = Field(default="", max_length=40, description="확장이 로그인 상태를 본 시각(ISO 8601).")
+    updated: str = Field(max_length=40, pattern=ISO_TIME, description="사용자가 마지막으로 바꾼 시각.")
+
+    @field_validator("checked")
+    @classmethod
+    def _checked(cls, value: str) -> str:
+        if value and not re.match(ISO_TIME, value):
+            raise ValueError("checked")
+        return value
+
+
+class AccountsData(_Strict):
+    accounts: list[AccountIn] = Field(default_factory=list, max_length=50)
+
+
+class AccountsPut(_Strict):
+    version: int = Field(ge=0)
+    data: AccountsData
+
+
 class BankDocOut(Schema):
-    kind: str = Field(description="문서 종류: items(보관함 항목) 또는 variants(공고별 이력서).")
+    kind: str = Field(
+        description="문서 종류: items(보관함 항목), variants(공고별 이력서), accounts(채용 사이트 계정)."
+    )
     version: int = Field(description="현재 버전. 문서가 없으면 0. 저장할 때마다 1씩 오릅니다.")
-    data: dict | None = Field(description="문서 내용({items: [...]} 또는 {variants: [...]}). 없으면 null.")
+    data: dict | None = Field(
+        description="문서 내용({items: [...]}, {variants: [...]} 또는 {accounts: [...]}). 없으면 null."
+    )
     updated_at: datetime | None = Field(description="마지막 저장 시각. 문서가 없으면 null.")

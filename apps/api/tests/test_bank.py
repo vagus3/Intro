@@ -185,9 +185,12 @@ def test_export_includes_bank_documents(user, client_for, monkeypatch):
     c = client_for(user)
     put(c, ITEMS, 0, {"items": [item()]})
     put(c, VARIANTS, 0, {"variants": [variant()]})
+    joined = {"site": "doda", "state": "joined", "updated": "2026-12-11T04:40:00Z"}
+    put(c, "/api/v1/vault/bank/accounts", 0, {"accounts": [joined]})
     data = c.post("/api/v1/me/export").json()
     assert data["bank_items"]["items"][0]["title"] == "React"
     assert data["resume_variants"]["variants"][0]["posting"] == "hanbit-frontend"
+    assert data["job_site_accounts"]["accounts"][0]["site"] == "doda"
 
 
 def test_withdrawal_removes_bank_documents(user, client_for, monkeypatch):
@@ -199,3 +202,45 @@ def test_withdrawal_removes_bank_documents(user, client_for, monkeypatch):
     assert not User.objects.filter(pk=user_id).exists()
     with owner_scope(user_id):
         assert BankDocument.objects.filter(owner_id=user_id).count() == 0
+
+
+ACCOUNTS = "/api/v1/vault/bank/accounts"
+
+
+def account(**overrides):
+    base = {
+        "site": "saramin",
+        "state": "joined",
+        "session": "",
+        "checked": "",
+        "updated": "2026-12-11T04:40:00.000Z",
+    }
+    base.update(overrides)
+    return base
+
+
+def test_accounts_round_trip_keeps_only_status_not_credentials(user, client_for):
+    client = client_for(user)
+    assert client.get(ACCOUNTS).json() == {"kind": "accounts", "version": 0, "data": None, "updated_at": None}
+    linkedin = account(site="linkedin", session="in", checked="2026-12-11T04:41:00Z")
+    data = {"accounts": [account(), account(site="doda", state="opened"), linkedin]}
+    saved = put(client, ACCOUNTS, 0, data)
+    assert saved.status_code == 200 and saved.json()["version"] == 1
+    assert client.get(ACCOUNTS).json()["data"] == data
+    meta = AuditEvent.objects.get(action="vault.bank.accounts.save").meta
+    assert meta == {"count": 3, "joined": 2, "signed_in": 1}  # 사이트 이름은 남기지 않는다
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [account(password="secret")],  # 비밀번호·아이디 같은 칸은 받지 않는다
+        [account(site="Saramin!")],
+        [account(state="logged-in")],
+        [account(session="maybe")],
+        [account(checked="어제")],
+        [account(), account()],  # 같은 사이트 두 번
+    ],
+)
+def test_invalid_accounts_are_rejected(user, client_for, rows):
+    assert put(client_for(user), ACCOUNTS, 0, {"accounts": rows}).status_code == 422

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpRight, ChevronDown, Pencil } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 import { connect, type ConnectedTarget } from "@/lib/application-form";
 import { summarize } from "@/lib/translated";
 import { countries, englishTitle, languageOf, siteOf as findSite, sites, type Language, type Site } from "@/lib/job-sites";
@@ -15,18 +16,56 @@ import { matchVariant, tailoredRecord, type ResumeVariant } from "@/lib/resume-v
 import { AutofillConsent, destinationLabel } from "./autofill-consent";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { aiPending, ConversionMessage, targetNames, useLocalizedResume } from "./translation-conversion";
+import { AccountSites, useAccountSummary, useAccountSync } from "./job-site-accounts";
 
 type Journey = {siteId:string; id:string; stage:"portal" | "target"};
-const other: Site = {id:"other", name:"기타 지원서", en:"Other applications", local:"", domain:"", url:"", country:"", language:"ko", description:"", descriptionEn:""};
+const other: Site = {id:"other", name:"기타 지원서", en:"Other applications", local:"", domain:"", url:"", country:"", language:"ko", description:"", descriptionEn:"",
+  account:"none", accountName:"", accountNameEn:"", accountNote:"", accountNoteEn:"", home:"", signup:"", login:""};
+type View = "write" | "accounts";
 
 function siteOf(target: ConnectedTarget) {
   return findSite(target) ?? other;
 }
 
+/** 채용 사이트: 지원서 작성 탭과 가입·로그인 탭. ?view=accounts가 가입·로그인 탭이다. */
 export function JobSites() {
+  return <Suspense fallback={<JobSitesPage view="write"/>}><QueryJobSites/></Suspense>;
+}
+
+function QueryJobSites() {
+  return <JobSitesPage view={useSearchParams().get("view") === "accounts" ? "accounts" : "write"}/>;
+}
+
+function JobSitesPage({view}: {view: View}) {
+  const t = useCopy();
+  const router = useRouter();
+  const pathname = usePathname();
+  const connection = useApplicationTargets();
+  useAccountSync(connection.accounts);
+  const summary = useAccountSummary();
+  function show(next: View) {
+    if (next !== view) router.replace(next === "write" ? pathname : pathname + "?view=" + next, {scroll:false});
+  }
+  return <div className="workspace-page job-directory" lang={t("ko","en")}>
+    <header className="work-heading"><div><h1>{t("채용 사이트", "Job sites")}</h1>
+      <p>{view === "write" ? t("지원할 사이트를 고르세요. 작성 버튼을 누르면 저장한 이력서로 해당 지원서의 빈칸을 채웁니다.",
+        "Choose a job site. Select Write to fill the application’s empty fields with your saved résumé.") :
+        t("채용 사이트마다 미리 가입하고 로그인해 두면, 지원서를 열었을 때 바로 작성할 수 있어요.",
+          "Join and sign in to each job site ahead of time so applications are ready to fill when you open them.")}</p></div></header>
+    <div className="language-switch view-switch" role="group" aria-label={t("채용 사이트 화면", "Job site views")}>
+      <button type="button" aria-pressed={view === "write"} onClick={() => show("write")}>{t("지원서 작성", "Fill applications")}</button>
+      <button type="button" aria-pressed={view === "accounts"} onClick={() => show("accounts")}>{t("가입·로그인", "Sign-ups")}
+        <span className="switch-count" aria-label={t(summary.total + "곳 중 " + summary.joined + "곳 가입", summary.joined + " of " + summary.total + " joined")}>{summary.joined}/{summary.total}</span></button>
+    </div>
+    <ApplicationSites connection={connection} hidden={view !== "write"}/>
+    <AccountSites connection={connection} hidden={view !== "accounts"}/>
+  </div>;
+}
+
+function ApplicationSites({connection, hidden}: {connection: ReturnType<typeof useApplicationTargets>; hidden: boolean}) {
   const {record, status} = useResumeRecord();
   const t = useCopy();
-  const {paired, targets, refresh} = useApplicationTargets();
+  const {paired, targets, refresh} = connection;
   const [choices, setChoices] = useState<Record<string,string>>({});
   const [pending, setPending] = useState<Journey | null>(null);
   const journey = useRef<Journey | null>(null);
@@ -171,7 +210,7 @@ export function JobSites() {
         <strong>{selected.title || selected.host}</strong><small>{selected.host}{selected.path}</small></div> :
         <p className="job-description">{t(site.description,site.descriptionEn)}</p>}
       {waiting && <div className="job-waiting"><p role="status">{waiting.stage === "portal" ?
-        t("PC Chrome에 연결 확장 0.10.0을 설치한 뒤, 이 Intro 탭에서 확장 아이콘을 누르세요.", "Install extension 0.10.0 in desktop Chrome, then click its icon on this Intro tab.") :
+        t("PC Chrome에 연결 확장 0.11.0을 설치한 뒤, 이 Intro 탭에서 확장 아이콘을 누르세요.", "Install extension 0.11.0 in desktop Chrome, then click its icon on this Intro tab.") :
         t("지원서 화면에서 확장 아이콘을 누른 뒤 Intro로 돌아오세요. 공고를 확인하고 자동 작성에 동의할 수 있어요.", "Click the extension on the application form, then return to Intro to confirm the posting and allow autofill.")}</p>
         {waiting.stage === "portal" && extension}
         <button type="button" className="text-action" onClick={()=>setJourney(null)}>{t("대기 취소", "Cancel request")}</button>
@@ -187,10 +226,7 @@ export function JobSites() {
   }
   const suggested = consent?.target ? languageOf(consent.target) : "ko";
   const translatedTarget = suggested === "ko" ? null : suggested;
-  return <div className="workspace-page job-directory" lang={t("ko","en")}>
-    <header className="work-heading"><div><h1>{t("채용 사이트", "Job sites")}</h1>
-      <p>{t("지원할 사이트를 고르세요. 작성 버튼을 누르면 저장한 이력서로 해당 지원서의 빈칸을 채웁니다.",
-        "Choose a job site. Select Write to fill the application’s empty fields with your saved résumé.")}</p></div></header>
+  return <div className="job-view" hidden={hidden}>
     {status === "ready" && !hasResume && <p className="source-strip"><span>{t("지원서에 사용할 이력서를 먼저 작성하세요.", "Write a résumé to use in your applications.")}</span>
       <Link className="text-action" href="/dashboard">{t("내 이력서 작성", "Write my résumé")}</Link></p>}
     {groups.map(group => <section key={group.id} className="job-group" aria-labelledby={"group-"+group.id}>

@@ -22,6 +22,47 @@ function connectPortal() {
 const session = chrome.storage.session;
 const keyFor = token => "form:" + token;
 const launchKey = tabId => "launch:" + tabId;
+const accountKey = siteId => "account:" + siteId;
+
+let catalog = null;
+async function jobSites() {
+  catalog ??= fetch(chrome.runtime.getURL("job-sites.json")).then(reply => reply.json()).catch(error => { catalog = null; throw error; });
+  return catalog;
+}
+function siteFor(sites, host) {
+  const matches = domain => Boolean(domain) && (host === domain || host.endsWith("." + domain));
+  return sites.find(site => [site.domain, ...(site.aliases || [])].some(matches));
+}
+
+// Runs inside the job site's tab after the user clicks the extension icon there.
+// It returns only "in", "out" or "": never page text, names, IDs or cookies.
+function introSessionHint() {
+  const signedIn = /^(로그아웃|ログアウト|log ?out|sign ?out)$/i;
+  const signedOut = /^(로그인|ログイン|log ?in|sign ?in|회원가입\s*[/·]\s*로그인|로그인\s*[/·]\s*회원가입|会員登録\s*[/・]\s*ログイン|ログイン\s*[/・]\s*会員登録)$/i;
+  let loginVisible = false;
+  for (const node of document.querySelectorAll("a, button, [role='button'], [role='menuitem'], input[type='submit'], input[type='button']")) {
+    const text = node.getAttribute("aria-label") || (node instanceof HTMLInputElement ? node.value : node.textContent) || "";
+    const label = text.replace(/\s+/g, " ").trim();
+    if (!label || label.length > 24) continue;
+    if (signedIn.test(label)) return "in";
+    if (!loginVisible && signedOut.test(label)) {
+      const box = node.getBoundingClientRect();
+      loginVisible = box.width > 0 && box.height > 0;
+    }
+  }
+  return loginVisible ? "out" : "";
+}
+
+// Remember the sign-in state of a catalog site (one account per site). Companies' own Workday
+// portals and account-free boards are skipped.
+async function checkAccount(tab, url) {
+  const site = siteFor(await jobSites(), url.hostname);
+  if (!site || (site.account !== "site" && site.account !== "optional")) return false;
+  const [hint] = await chrome.scripting.executeScript({target:{tabId:tab.id}, func:introSessionHint});
+  if (hint?.result !== "in" && hint?.result !== "out") return false;
+  await session.set({[accountKey(site.id)]:{siteId:site.id, session:hint.result, checked:new Date().toISOString()}});
+  return true;
+}
 
 // A company's application may open in a child tab on its own hiring domain.
 async function findLaunch(tab, portal) {
@@ -58,9 +99,10 @@ chrome.action.onClicked.addListener(async tab => {
       return;
     }
     if (!["https:", "http:"].includes(url.protocol)) return;
+    const checked = await checkAccount(tab, url).catch(() => false);
     const {portal} = await session.get("portal");
     if (!portal || portal.id === tab.id) {
-      await chrome.action.setBadgeText({tabId:tab.id, text:"intro?"});
+      await chrome.action.setBadgeText({tabId:tab.id, text:checked ? "확인" : "intro?"});
       return;
     }
     await refreshPortal(portal);
@@ -115,11 +157,12 @@ chrome.runtime.onMessage.addListener((request, sender, respond) => {
     if (!isPortal(new URL(page.result))) throw new Error("Intro의 채용 사이트, 내 이력서 또는 채용 양식에 작성 화면을 여세요.");
     if (request.op === "status") {
       const targets = await availableTargets(portal);
+      const accounts = Object.entries(await session.get(null)).filter(([key]) => key.startsWith("account:")).map(([, item]) => item);
       return {targets:targets.map(item => ({connection:item.token, host:new URL(item.url).host, title:item.title, path:new URL(item.url).pathname,
-        siteId:item.siteId, launchId:item.launchId}))};
+        siteId:item.siteId, launchId:item.launchId})), accounts};
     }
     if (request.op === "launch") {
-      const sites = await (await fetch(chrome.runtime.getURL("job-sites.json"))).json();
+      const sites = await jobSites();
       const site = sites.find(item => item.id === request.siteId);
       if (!site || typeof request.launchId !== "string" || !/^[a-f0-9-]{36}$/i.test(request.launchId))
         throw new Error("공고 사이트를 다시 선택하세요.");

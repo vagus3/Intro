@@ -652,6 +652,7 @@ class BankDocument(OwnedModel):
   - 행이 없으면 `{"data":{"items":[]},"version":0,"updated_at":null}`
 - `PUT /api/v1/vault/bank/items`, body `{"data":{"items":[…]},"version":3}` → 같은 모양, version 4.
 - `GET/PUT /api/v1/vault/bank/variants`도 같습니다. data는 `{"variants":[…]}`입니다.
+- `GET/PUT /api/v1/vault/bank/accounts`(채용 사이트 가입·로그인 표시, kind `accounts`)도 같은 문서 모델을 씁니다. [job-site-accounts.md](job-site-accounts.md)를 보세요.
 
 **스키마**
 

@@ -61,7 +61,7 @@ class ResumeDocument(OwnedModel):
 
 
 class BankDocument(OwnedModel):
-    """경험 보관함 문서: 직접 추가한 항목(items)과 공고별 이력서(variants).
+    """경험 보관함 문서: 직접 추가한 항목(items), 공고별 이력서(variants), 채용 사이트 계정 표시(accounts).
 
     회원·종류마다 한 행이고, 내용은 통째로 봉인한다.
     """
@@ -71,10 +71,11 @@ class BankDocument(OwnedModel):
     class Kind(models.TextChoices):
         ITEMS = "items", "보관함 항목"
         VARIANTS = "variants", "공고별 이력서"
+        ACCOUNTS = "accounts", "채용 사이트 계정"
 
     kind = models.CharField(max_length=20, choices=Kind.choices)
     data_ct = models.BinaryField(editable=False)
-    data = SealedJSON("data_ct")  # items: {"items": [...]}, variants: {"variants": [...]}
+    data = SealedJSON("data_ct")  # {"items": [...]}, {"variants": [...]}, {"accounts": [...]}
     version = models.PositiveIntegerField(default=0)
 
     class Meta(OwnedModel.Meta):

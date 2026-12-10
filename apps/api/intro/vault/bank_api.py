@@ -3,6 +3,7 @@
 GET  /api/v1/vault/bank/items      → {"kind", "version", "data": {"items": [...]} | null, "updated_at"}
 PUT  /api/v1/vault/bank/items      body {"version": n, "data": {"items": [...]}}
 GET/PUT /api/v1/vault/bank/variants 도 같고 data는 {"variants": [...]}이다.
+GET/PUT /api/v1/vault/bank/accounts 도 같고 data는 {"accounts": [...]}이다(채용 사이트 가입·로그인 표시).
 
 - 행이 없으면 version 0, data null. version 0으로 처음 쓰면 행을 만들고 version 1이 된다.
 - 버전이 다르면 409 version_conflict. 다른 계정의 X-Intro-Owner면 401 owner_mismatch.
@@ -30,7 +31,7 @@ from intro.openapi import (
 )
 
 from .api import _check_owner
-from .bank_schemas import BankDocOut, ItemsPut, VariantsPut
+from .bank_schemas import AccountsPut, BankDocOut, ItemsPut, VariantsPut
 from .models import BankDocument
 
 router = Router()
@@ -182,3 +183,58 @@ def put_variants(request, payload: VariantsPut):
             raise HttpError(422, "넣을 항목 순서에 같은 항목이 두 번 있어요.")
     data = {"variants": [variant.model_dump() for variant in variants]}
     return _store(request, BankDocument.Kind.VARIANTS, data, payload.version, {"count": len(variants)})
+
+
+@router.get(
+    "/accounts",
+    response=BankDocOut,
+    operation_id="getBankAccounts",
+    summary="채용 사이트 계정 표시 불러오기",
+    description=(
+        "채용 사이트마다 가입 페이지를 열어 봤는지, 가입했는지, 연결 확장이 마지막으로 본 로그인 상태를 "
+        "돌려줍니다. 다른 사이트의 아이디·비밀번호·쿠키는 저장하지 않습니다. 문서가 없으면 version 0과 "
+        "data null입니다."
+    ),
+    tags=[TAG_BANK],
+    openapi_extra=docs(UNAUTHORIZED, OWNER_MISMATCH, parameters=[OWNER_HEADER]),
+)
+def get_accounts(request):
+    _check_owner(request)
+    return _envelope(request.user, BankDocument.Kind.ACCOUNTS)
+
+
+@router.put(
+    "/accounts",
+    response=BankDocOut,
+    operation_id="saveBankAccounts",
+    summary="채용 사이트 계정 표시 저장",
+    description=(
+        "채용 사이트 계정 표시 문서를 문서 전체로 저장합니다(최대 50개, 사이트마다 하나). "
+        "state는 opened(가입 페이지를 열어 봄)·joined(가입함), "
+        "session은 확장이 본 로그인 상태(in·out)입니다. 저장 규칙은 보관함 항목과 같습니다. "
+        "감사 기록에는 개수와 상태별 수만 남기고 사이트 이름은 남기지 않습니다."
+    ),
+    tags=[TAG_BANK],
+    openapi_extra=docs(
+        UNAUTHORIZED,
+        CSRF_FAILED,
+        OWNER_MISMATCH,
+        VERSION_CONFLICT,
+        BANK_TOO_LARGE,
+        RATE_LIMITED,
+        (422, "규칙 위반(같은 사이트 두 번, 알 수 없는 상태, 허용되지 않은 필드, 시각 형식 등)."),
+        parameters=[OWNER_HEADER],
+    ),
+)
+def put_accounts(request, payload: AccountsPut):
+    _check_owner(request)
+    accounts = payload.data.accounts
+    if len({account.site for account in accounts}) != len(accounts):
+        raise HttpError(422, "같은 사이트가 두 번 들어 있어요.")
+    data = {"accounts": [account.model_dump() for account in accounts]}
+    meta = {
+        "count": len(accounts),
+        "joined": sum(account.state == "joined" for account in accounts),
+        "signed_in": sum(account.session == "in" for account in accounts),
+    }
+    return _store(request, BankDocument.Kind.ACCOUNTS, data, payload.version, meta)
