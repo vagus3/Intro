@@ -15,6 +15,12 @@ import { getExperience, ruleChips, SOURCE_LABEL, type Posting, type Question } f
 import { count, enableWasm, evaluate, getEngine, type CountRule } from "@/lib/text-rules";
 import { overflowIndex } from "@/lib/text-rules/overflow";
 import { saveAnswerDraft, usePostingBodies } from "@/components/use-answer-drafts";
+import { useSession } from "@/components/auth/use-session";
+import { streamWorkspaceDraft } from "@/lib/api";
+import { useResumeRecord } from "@/lib/resume-store";
+import { useItemsSnapshot } from "@/lib/vault-store";
+import { bankCards } from "@/lib/vault-items";
+import { pickDraftItems, type DraftItem } from "@/lib/workspace-draft";
 
 const AI_DRAFTS: Record<string, string> = {
   q2: `인턴으로 일하던 물류 스타트업에서 가장 어려웠던 문제는 배차 관제 대시보드의 첫 화면이 4초 넘게 걸리던 일이었습니다. 아침 배차 시간에는 담당자 여러 명이 동시에 화면을 새로 고치면서 불만이 계속 쌓였습니다.
@@ -75,7 +81,15 @@ export function Workspace({ posting }: { posting: Posting }) {
   const [active, setActive] = useState(0);
   const bodies = usePostingBodies(posting);
   const setBody = (id: string, text: string) => { saveAnswerDraft(posting.id, id, text); };
-  const [draft, setDraft] = useState<{ status: "idle" | "streaming" | "ready"; text: string }>({ status: "idle", text: "" });
+  const [draft, setDraft] = useState<{ status: "idle" | "streaming" | "ready"; text: string; sources?: string[]; sample?: boolean }>({ status: "idle", text: "" });
+  const session = useSession();
+  const { record } = useResumeRecord();
+  const itemSnap = useItemsSnapshot();
+  const draftItems = useMemo<DraftItem[]>(
+    () => (itemSnap.status === "ready" ? pickDraftItems(bankCards(record, itemSnap.value)) : []),
+    [record, itemSnap.status, itemSnap.value],
+  );
+  const abort = useRef<AbortController | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [confirmation, setConfirmation] = useState<{
@@ -97,11 +111,13 @@ export function Workspace({ posting }: { posting: Posting }) {
     if (process.env.NEXT_PUBLIC_TEXTRULES_WASM === "1") enableWasm().then((e) => setEngine(e.name));
     return () => {
       if (timer.current) clearInterval(timer.current);
+      abort.current?.abort();
     };
   }, []);
 
   function selectQuestion(i: number) {
     if (timer.current) clearInterval(timer.current);
+    abort.current?.abort();
     setActive(i);
     setDraft({ status: "idle", text: "" });
     setNotice(null);
@@ -118,22 +134,62 @@ export function Workspace({ posting }: { posting: Posting }) {
 
   function discardDraft() {
     if (timer.current) clearInterval(timer.current);
+    abort.current?.abort();
     setDraft({ status: "idle", text: "" });
+  }
+
+  /** 로그인했고 쓸 경험이 있으면 서버 AI로 쓴다(저장하지 않음). 그 밖에는 예시 초안을 보여 준다. */
+  async function streamRealDraft() {
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    const titles = new Map(draftItems.map(item => [item.id, item.title]));
+    let text = "";
+    setDraft({ status: "streaming", text: "", sources: draftItems.map(item => item.title) });
+    await streamWorkspaceDraft({
+      posting: { company: posting.company, role: posting.role, site: posting.source },
+      question: { prompt: q.prompt, limit_max: q.limit.max, limit_basis: q.limit.basis, rule: q.rule },
+      items: draftItems,
+      name: record.profile.name || undefined,
+    }, {
+      delta: chunk => { text += chunk; setDraft(current => ({ ...current, status: "streaming", text })); },
+      done: data => {
+        const result = data as { text: string; cited_item_ids: string[] };
+        const cited = result.cited_item_ids.map(id => titles.get(id)).filter((title): title is string => Boolean(title));
+        setDraft({ status: "ready", text: result.text, sources: cited.length ? cited : draftItems.map(item => item.title) });
+      },
+      error: detail => {
+        setDraft({ status: "idle", text: "" });
+        setNotice(detail || "초안을 만들지 못했어요. 다시 시도해 주세요.");
+      },
+    }, controller.signal).catch(cause => {
+      if (controller.signal.aborted) return;
+      setDraft({ status: "idle", text: "" });
+      setNotice(cause instanceof Error && cause.message ? "서버에 연결하지 못해 초안을 만들지 못했어요." : "초안을 만들지 못했어요.");
+    });
   }
 
   function startDraft(kind: "draft" | "polish") {
     const full = AI_DRAFTS[q.id] ?? AI_DRAFTS.q1;
     setNotice(null);
     if (timer.current) clearInterval(timer.current);
+    if (kind === "draft" && session.status === "authenticated" && draftItems.length > 0) {
+      void streamRealDraft();
+      return;
+    }
+    if (kind === "draft" && session.status === "authenticated") {
+      setNotice("내 이력서의 경력·프로젝트나 경험 보관함에 내용을 먼저 적어 주세요. 지금은 예시 초안을 보여 드려요.");
+    }
+    const sources = DRAFT_SOURCES[q.id] ?? DRAFT_SOURCES.q1;
     if (reduceMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setDraft({ status: "ready", text: full });
+      setDraft({ status: "ready", text: full, sources, sample: true });
       return;
     }
     let i = 0;
-    setDraft({ status: "streaming", text: "" });
+    setDraft({ status: "streaming", text: "", sources, sample: true });
     timer.current = setInterval(() => {
       i = Math.min(full.length, i + (kind === "draft" ? 9 : 14));
-      setDraft({ status: i >= full.length ? "ready" : "streaming", text: full.slice(0, i) });
+      setDraft({ status: i >= full.length ? "ready" : "streaming", text: full.slice(0, i), sources, sample: true });
       if (i >= full.length && timer.current) clearInterval(timer.current);
     }, 30);
   }
@@ -306,8 +362,8 @@ export function Workspace({ posting }: { posting: Posting }) {
                 <span className="flex items-center gap-2 text-sm font-medium">
                   <AiMark />
                   {draft.status === "streaming"
-                    ? `경험 카드 ${(DRAFT_SOURCES[q.id] ?? DRAFT_SOURCES.q1).length}개로 초안을 쓰는 중`
-                    : "초안이 준비됐어요"}
+                    ? `경험 ${(draft.sources ?? []).length}개로 초안을 쓰는 중`
+                    : draft.sample ? "예시 초안이에요" : "초안이 준비됐어요"}
                 </span>
                 <span className="text-2xs text-ink-soft">
                   {count(draft.text, q.rule).chars_with_spaces.toLocaleString("ko-KR")}자
@@ -315,7 +371,10 @@ export function Workspace({ posting }: { posting: Posting }) {
               </div>
               <p className="prose-writing whitespace-pre-wrap px-6 py-5 text-ink-soft sm:px-8">{draft.text}</p>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule px-6 py-3 sm:px-8">
-                <p className="text-2xs text-ink-soft">근거: {(DRAFT_SOURCES[q.id] ?? DRAFT_SOURCES.q1).join(", ")}</p>
+                <p className="text-2xs text-ink-soft">
+                  근거: {(draft.sources ?? []).join(", ")}
+                  {draft.sample && session.status !== "authenticated" && " · 로그인하면 내 이력서 경험으로 써요"}
+                </p>
                 <div className="flex gap-2">
                   <Button variant="quiet" onClick={() => leaveDraft(discardDraft, "초안 버리기")}>
                     <X size={16} aria-hidden="true" />

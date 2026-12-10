@@ -1,0 +1,999 @@
+{
+  "version": 1,
+  "updated": "2026-12-10",
+  "statuses": {
+    "verified": {
+      "ko": "확인됨",
+      "en": "Verified"
+    },
+    "assumed": {
+      "ko": "확인 전 기본값",
+      "en": "Unverified default"
+    }
+  },
+  "flows": {
+    "board": {
+      "ko": "사이트 이력서로 지원",
+      "en": "Apply with the site's own résumé"
+    },
+    "mixed": {
+      "ko": "사이트 이력서로 바로 지원하거나 회사 홈페이지 양식으로 이동(공고마다 다름)",
+      "en": "Apply on the site or move to the company's own form (depends on the posting)"
+    },
+    "ats": {
+      "ko": "회사마다 만든 지원 양식(채용 관리 시스템)",
+      "en": "A form each company sets up in its applicant tracking system"
+    }
+  },
+  "names": {
+    "full": {
+      "ko": "이름 한 칸",
+      "en": "One full-name field"
+    },
+    "first_last": {
+      "ko": "이름(First)·성(Last) 두 칸",
+      "en": "First and last name"
+    },
+    "family_given": {
+      "ko": "성·이름(姓·名)과 이름 읽기(フリガナ)",
+      "en": "Family and given name with furigana"
+    }
+  },
+  "fields": {
+    "name": {
+      "ko": "이름",
+      "en": "Name"
+    },
+    "first_name": {
+      "ko": "이름(First name)",
+      "en": "First name"
+    },
+    "last_name": {
+      "ko": "성(Last name)",
+      "en": "Last name"
+    },
+    "family_given": {
+      "ko": "성·이름(姓·名)",
+      "en": "Family and given name"
+    },
+    "kana": {
+      "ko": "이름 읽기(フリガナ)",
+      "en": "Name reading (furigana)"
+    },
+    "birth_date": {
+      "ko": "생년월일",
+      "en": "Date of birth"
+    },
+    "email": {
+      "ko": "이메일",
+      "en": "Email"
+    },
+    "phone": {
+      "ko": "휴대폰",
+      "en": "Phone"
+    },
+    "address": {
+      "ko": "주소",
+      "en": "Address"
+    },
+    "location": {
+      "ko": "사는 곳",
+      "en": "Location"
+    },
+    "photo": {
+      "ko": "사진",
+      "en": "Photo"
+    },
+    "education": {
+      "ko": "학력",
+      "en": "Education"
+    },
+    "employment": {
+      "ko": "경력",
+      "en": "Work experience"
+    },
+    "activities": {
+      "ko": "인턴·대외활동",
+      "en": "Internships and activities"
+    },
+    "training": {
+      "ko": "교육 이수",
+      "en": "Training"
+    },
+    "certificates": {
+      "ko": "자격증",
+      "en": "Certifications"
+    },
+    "languages": {
+      "ko": "어학",
+      "en": "Languages"
+    },
+    "japanese_level": {
+      "ko": "일본어 능력",
+      "en": "Japanese proficiency"
+    },
+    "awards": {
+      "ko": "수상",
+      "en": "Awards"
+    },
+    "skills": {
+      "ko": "기술",
+      "en": "Skills"
+    },
+    "portfolio": {
+      "ko": "포트폴리오",
+      "en": "Portfolio"
+    },
+    "preferences": {
+      "ko": "병역·보훈·장애 등 우대 사항",
+      "en": "Military service and other preferences"
+    },
+    "desired": {
+      "ko": "희망 근무 조건",
+      "en": "Desired conditions"
+    },
+    "essay_questions": {
+      "ko": "자기소개서 문항",
+      "en": "Essay questions"
+    },
+    "self_pr": {
+      "ko": "자기 PR(自己PR)",
+      "en": "Self-PR"
+    },
+    "gakuchika": {
+      "ko": "학창 시절 힘쓴 일(ガクチカ)",
+      "en": "What you focused on as a student"
+    },
+    "motivation": {
+      "ko": "지원 동기(志望動機)",
+      "en": "Reason for applying"
+    },
+    "resume_file": {
+      "ko": "이력서 파일",
+      "en": "Résumé file"
+    },
+    "cover_letter": {
+      "ko": "커버레터",
+      "en": "Cover letter"
+    },
+    "current_company": {
+      "ko": "현재 회사",
+      "en": "Current company"
+    },
+    "urls": {
+      "ko": "링크(LinkedIn·GitHub 등)",
+      "en": "Links (LinkedIn, GitHub…)"
+    },
+    "additional_info": {
+      "ko": "추가 정보",
+      "en": "Additional information"
+    },
+    "custom_questions": {
+      "ko": "회사가 만든 질문",
+      "en": "Company questions"
+    },
+    "screening_questions": {
+      "ko": "사전 질문",
+      "en": "Screening questions"
+    },
+    "eeo": {
+      "ko": "미국 EEO 선택 질문",
+      "en": "U.S. EEO voluntary questions"
+    },
+    "privacy_consent": {
+      "ko": "개인정보 처리 동의",
+      "en": "Privacy consent"
+    }
+  },
+  "sites": [
+    {
+      "id": "wanted",
+      "title": "원티드",
+      "flow": "board",
+      "language": "ko",
+      "name": "full",
+      "status": "assumed",
+      "checked": null,
+      "fields": [
+        "name",
+        "email",
+        "phone",
+        "resume_file",
+        "employment",
+        "education",
+        "skills",
+        "portfolio",
+        "urls",
+        "custom_questions"
+      ],
+      "essay": {
+        "basis": "with_spaces",
+        "unit": "grapheme",
+        "newline": "lf",
+        "encoding": "utf8",
+        "status": "assumed"
+      },
+      "notes": [
+        {
+          "status": "assumed",
+          "ko": "원티드 이력서나 첨부 파일로 지원하고, 회사에 따라 질문을 더 받아요.",
+          "en": "You apply with a Wanted résumé or an attached file; some companies add questions."
+        }
+      ],
+      "sources": []
+    },
+    {
+      "id": "saramin",
+      "title": "사람인",
+      "flow": "mixed",
+      "language": "ko",
+      "name": "full",
+      "status": "assumed",
+      "checked": null,
+      "fields": [
+        "name",
+        "birth_date",
+        "email",
+        "phone",
+        "address",
+        "photo",
+        "education",
+        "employment",
+        "activities",
+        "training",
+        "certificates",
+        "languages",
+        "awards",
+        "portfolio",
+        "preferences",
+        "desired",
+        "essay_questions"
+      ],
+      "essay": {
+        "basis": "with_spaces",
+        "unit": "grapheme",
+        "newline": "lf",
+        "encoding": "utf8",
+        "status": "assumed"
+      },
+      "notes": [
+        {
+          "status": "assumed",
+          "ko": "회사 홈페이지 양식은 글자수를 바이트(한글 2바이트나 3바이트)로 세기도 해요.",
+          "en": "Company forms sometimes count bytes (2 or 3 bytes per Hangul syllable)."
+        }
+      ],
+      "sources": []
+    },
+    {
+      "id": "jobkorea",
+      "title": "잡코리아",
+      "flow": "mixed",
+      "language": "ko",
+      "name": "full",
+      "status": "assumed",
+      "checked": null,
+      "fields": [
+        "name",
+        "birth_date",
+        "email",
+        "phone",
+        "address",
+        "photo",
+        "education",
+        "employment",
+        "activities",
+        "training",
+        "certificates",
+        "languages",
+        "awards",
+        "portfolio",
+        "preferences",
+        "desired",
+        "essay_questions"
+      ],
+      "essay": {
+        "basis": "with_spaces",
+        "unit": "grapheme",
+        "newline": "lf",
+        "encoding": "utf8",
+        "status": "assumed"
+      },
+      "notes": [
+        {
+          "status": "assumed",
+          "ko": "회사 홈페이지 양식은 글자수를 바이트(한글 2바이트나 3바이트)로 세기도 해요.",
+          "en": "Company forms sometimes count bytes (2 or 3 bytes per Hangul syllable)."
+        }
+      ],
+      "sources": []
+    },
+    {
+      "id": "incruit",
+      "title": "인크루트",
+      "flow": "mixed",
+      "language": "ko",
+      "name": "full",
+      "status": "assumed",
+      "checked": null,
+      "fields": [
+        "name",
+        "birth_date",
+        "email",
+        "phone",
+        "address",
+        "photo",
+        "education",
+        "employment",
+        "activities",
+        "certificates",
+        "languages",
+        "awards",
+        "preferences",
+        "desired",
+        "essay_questions"
+      ],
+      "essay": {
+        "basis": "with_spaces",
+        "unit": "grapheme",
+        "newline": "lf",
+        "encoding": "utf8",
+        "status": "assumed"
+      },
+      "notes": [
+        {
+          "status": "assumed",
+          "ko": "회사 홈페이지 양식은 글자수를 바이트(한글 2바이트나 3바이트)로 세기도 해요.",
+          "en": "Company forms sometimes count bytes (2 or 3 bytes per Hangul syllable)."
+        }
+      ],
+      "sources": []
+    },
+    {
+      "id": "mynavi",
+      "title": "마이나비",
+      "flow": "mixed",
+      "language": "ja",
+      "name": "family_given",
+      "status": "assumed",
+      "checked": null,
+      "fields": [
+        "family_given",
+        "kana",
+        "birth_date",
+        "email",
+        "phone",
+        "address",
+        "photo",
+        "education",
+        "self_pr",
+        "gakuchika",
+        "motivation"
+      ],
+      "essay": {
+        "basis": "with_spaces",
+        "unit": "grapheme",
+        "newline": "lf",
+        "encoding": "utf8",
+        "status": "assumed"
+      },
+      "notes": [
+        {
+          "status": "assumed",
+          "ko": "사이트에서 엔트리한 뒤 회사별 마이페이지에서 エントリーシート를 내는 경우가 많아요.",
+          "en": "After entering on the site, you often submit the entry sheet on each company's own My Page."
+        },
+        {
+          "status": "assumed",
+          "ko": "ES 문항은 400자 안팎이 많지만 회사마다 달라요.",
+          "en": "Entry-sheet answers are often around 400 characters, but it varies by company."
+        }
+      ],
+      "sources": []
+    },
+    {
+      "id": "korec",
+      "title": "KOREC",
+      "flow": "board",
+      "language": "ja",
+      "name": "family_given",
+      "status": "assumed",
+      "checked": null,
+      "fields": [
+        "family_given",
+        "kana",
+        "email",
+        "phone",
+        "education",
+        "employment",
+        "japanese_level",
+        "self_pr",
+        "motivation"
+      ],
+      "essay": {
+        "basis": "with_spaces",
+        "unit": "grapheme",
+        "newline": "lf",
+        "encoding": "utf8",
+        "status": "assumed"
+      },
+      "notes": [
+        {
+          "status": "assumed",
+          "ko": "한국인 인재를 찾는 일본 기업 공고라 일본어로 써요.",
+          "en": "Japanese companies looking for Korean talent; write in Japanese."
+        }
+      ],
+      "sources": []
+    },
+    {
+      "id": "rikunabi",
+      "title": "리쿠나비",
+      "flow": "mixed",
+      "language": "ja",
+      "name": "family_given",
+      "status": "assumed",
+      "checked": null,
+      "fields": [
+        "family_given",
+        "kana",
+        "birth_date",
+        "email",
+        "phone",
+        "address",
+        "photo",
+        "education",
+        "self_pr",
+        "gakuchika",
+        "motivation"
+      ],
+      "essay": {
+        "basis": "with_spaces",
+        "unit": "grapheme",
+        "newline": "lf",
+        "encoding": "utf8",
+        "status": "assumed"
+      },
+      "notes": [
+        {
+          "status": "assumed",
+          "ko": "사이트에서 엔트리한 뒤 회사별 마이페이지에서 エントリーシート를 내는 경우가 많아요.",
+          "en": "After entering on the site, you often submit the entry sheet on each company's own My Page."
+        },
+        {
+          "status": "assumed",
+          "ko": "ES 문항은 400자 안팎이 많지만 회사마다 달라요.",
+          "en": "Entry-sheet answers are often around 400 characters, but it varies by company."
+        }
+      ],
+      "sources": []
+    },
+    {
+      "id": "mynavi-tenshoku",
+      "title": "마이나비 전직",
+      "flow": "board",
+      "language": "ja",
+      "name": "family_given",
+      "status": "assumed",
+      "checked": null,
+      "fields": [
+        "family_given",
+        "kana",
+        "birth_date",
+        "email",
+        "phone",
+        "address",
+        "education",
+        "employment",
+        "certificates",
+        "languages",
+        "self_pr"
+      ],
+      "essay": {
+        "basis": "with_spaces",
+        "unit": "grapheme",
+        "newline": "lf",
+        "encoding": "utf8",
+        "status": "assumed"
+      },
+      "notes": [
+        {
+          "status": "assumed",
+          "ko": "사이트에 웹 이력서와 직무경력서(職務経歴書)를 등록해 두고 지원해요.",
+          "en": "You register a web résumé and career history (職務経歴書) on the site and apply with them."
+        }
+      ],
+      "sources": []
+    },
+    {
+      "id": "doda",
+      "title": "doda",
+      "flow": "board",
+      "language": "ja",
+      "name": "family_given",
+      "status": "assumed",
+      "checked": null,
+      "fields": [
+        "family_given",
+        "kana",
+        "birth_date",
+        "email",
+        "phone",
+        "address",
+        "education",
+        "employment",
+        "certificates",
+        "languages",
+        "self_pr"
+      ],
+      "essay": {
+        "basis": "with_spaces",
+        "unit": "grapheme",
+        "newline": "lf",
+        "encoding": "utf8",
+        "status": "assumed"
+      },
+      "notes": [
+        {
+          "status": "assumed",
+          "ko": "사이트에 웹 이력서와 직무경력서(職務経歴書)를 등록해 두고 지원해요.",
+          "en": "You register a web résumé and career history (職務経歴書) on the site and apply with them."
+        }
+      ],
+      "sources": []
+    },
+    {
+      "id": "greenhouse",
+      "title": "Greenhouse",
+      "flow": "ats",
+      "language": "en",
+      "name": "first_last",
+      "status": "verified",
+      "checked": "2026-12-10",
+      "fields": [
+        "first_name",
+        "last_name",
+        "email",
+        "phone",
+        "location",
+        "resume_file",
+        "cover_letter",
+        "education",
+        "employment",
+        "custom_questions",
+        "eeo",
+        "privacy_consent"
+      ],
+      "verified_fields": [
+        "first_name",
+        "last_name",
+        "email",
+        "phone",
+        "location",
+        "resume_file",
+        "cover_letter",
+        "education",
+        "employment",
+        "custom_questions",
+        "eeo",
+        "privacy_consent"
+      ],
+      "required": [
+        "first_name",
+        "last_name",
+        "email"
+      ],
+      "files": [
+        "pdf",
+        "doc",
+        "docx",
+        "txt",
+        "rtf"
+      ],
+      "essay": {
+        "basis": "with_spaces",
+        "unit": "grapheme",
+        "newline": "lf",
+        "encoding": "utf8",
+        "status": "assumed"
+      },
+      "notes": [
+        {
+          "status": "verified",
+          "ko": "이력서와 커버레터는 파일로 올리거나 글로 붙여 넣을 수 있어요(pdf·doc·docx·txt·rtf).",
+          "en": "Résumé and cover letter can be a file (pdf, doc, docx, txt, rtf) or pasted text."
+        },
+        {
+          "status": "verified",
+          "ko": "LinkedIn 프로필은 기본 칸이 아니라 회사가 만든 질문으로 들어가요.",
+          "en": "LinkedIn profile is not a standard field; companies add it as a custom question."
+        },
+        {
+          "status": "verified",
+          "ko": "학력·경력 칸과 미국 EEO 선택 질문(성별·인종·보훈·장애)은 회사가 켠 경우에만 나와요. EEO 질문은 답하지 않아도 돼요.",
+          "en": "Education, employment and U.S. EEO voluntary questions (gender, race, veteran, disability) appear only when the company turns them on; EEO answers are optional."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Greenhouse Job Board API",
+          "url": "https://docs.greenhouse.io/job-board.html"
+        }
+      ]
+    },
+    {
+      "id": "lever",
+      "title": "Lever",
+      "flow": "ats",
+      "language": "en",
+      "name": "full",
+      "status": "verified",
+      "checked": "2026-12-10",
+      "fields": [
+        "name",
+        "email",
+        "phone",
+        "location",
+        "current_company",
+        "resume_file",
+        "urls",
+        "additional_info",
+        "custom_questions"
+      ],
+      "verified_fields": [
+        "name",
+        "email",
+        "phone",
+        "location",
+        "current_company"
+      ],
+      "required": [
+        "name"
+      ],
+      "essay": {
+        "basis": "with_spaces",
+        "unit": "grapheme",
+        "newline": "lf",
+        "encoding": "utf8",
+        "status": "assumed"
+      },
+      "notes": [
+        {
+          "status": "verified",
+          "ko": "기본 칸은 전체 이름(기본 필수)·이메일·전화·사는 곳·현재 회사예요.",
+          "en": "Default fields are full name (required by default), email, phone, current location and current company."
+        },
+        {
+          "status": "assumed",
+          "ko": "이력서 파일, 링크(LinkedIn·GitHub·포트폴리오), 추가 정보 칸을 함께 두는 경우가 많아요.",
+          "en": "Forms usually also ask for a résumé file, links (LinkedIn, GitHub, portfolio) and additional information."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Configuring your Lever Application Form",
+          "url": "https://help.lever.co/hc/en-us/articles/20087243347741"
+        }
+      ]
+    },
+    {
+      "id": "workday",
+      "title": "Workday",
+      "flow": "ats",
+      "language": "en",
+      "name": "first_last",
+      "status": "assumed",
+      "checked": null,
+      "fields": [
+        "first_name",
+        "last_name",
+        "email",
+        "phone",
+        "address",
+        "employment",
+        "education",
+        "skills",
+        "resume_file",
+        "urls",
+        "custom_questions",
+        "eeo"
+      ],
+      "essay": {
+        "basis": "with_spaces",
+        "unit": "grapheme",
+        "newline": "lf",
+        "encoding": "utf8",
+        "status": "assumed"
+      },
+      "notes": [
+        {
+          "status": "assumed",
+          "ko": "회사마다 Workday 계정을 만들고, 내 정보 → 경력 → 질문 → 자발적 공개 → 검토 순서로 화면이 바뀌어요.",
+          "en": "Each company needs its own Workday account; the form moves through My Information, My Experience, Questions, Voluntary Disclosures and Review."
+        }
+      ],
+      "sources": []
+    },
+    {
+      "id": "linkedin",
+      "title": "LinkedIn",
+      "flow": "board",
+      "language": "en",
+      "name": "first_last",
+      "status": "assumed",
+      "checked": null,
+      "fields": [
+        "email",
+        "phone",
+        "resume_file",
+        "screening_questions"
+      ],
+      "essay": {
+        "basis": "with_spaces",
+        "unit": "grapheme",
+        "newline": "lf",
+        "encoding": "utf8",
+        "status": "assumed"
+      },
+      "notes": [
+        {
+          "status": "assumed",
+          "ko": "간편 지원(Easy Apply)은 연락처 확인 → 이력서 → 사전 질문 → 검토 순서예요.",
+          "en": "Easy Apply goes through contact info, résumé, screening questions and review."
+        }
+      ],
+      "sources": []
+    }
+  ],
+  "question_types": [
+    {
+      "id": "motivation",
+      "label": {
+        "ko": "지원 동기",
+        "ja": "志望動機",
+        "en": "Why this company"
+      },
+      "aliases": [
+        "지원동기",
+        "지원 동기",
+        "지원한 이유",
+        "지원 이유",
+        "지원하게 된",
+        "志望動機",
+        "志望理由",
+        "why do you want",
+        "why are you interested",
+        "why us",
+        "why this company",
+        "why join"
+      ],
+      "guide": {
+        "ko": "회사와 직무를 고른 이유 → 그 이유를 뒷받침하는 내 경험 → 입사 후 하고 싶은 일 순서로 쓴다. 회사 칭찬만 늘어놓지 않고 공고의 직무와 내 경험을 잇는다.",
+        "ja": "企業・職種を選んだ理由 → それを裏付ける自分の経験 → 入社後にやりたいことの順で書く。企業を褒めるだけにせず、募集職種と自分の経験をつなげる。",
+        "en": "Why this company and role, the experience that backs it up, then what you want to do once you join. Connect the role to your experience instead of praising the company."
+      }
+    },
+    {
+      "id": "growth",
+      "label": {
+        "ko": "성장 과정",
+        "ja": "生い立ち",
+        "en": "About you"
+      },
+      "aliases": [
+        "성장과정",
+        "성장 과정",
+        "살아온 과정",
+        "가치관",
+        "生い立ち",
+        "価値観",
+        "tell us about yourself",
+        "about yourself",
+        "your background"
+      ],
+      "guide": {
+        "ko": "가치관을 만든 사건 한두 개와 그것이 지금 일하는 방식에 준 영향을 쓴다. 어린 시절부터 차례로 나열하지 않는다.",
+        "ja": "価値観をつくった出来事を一つか二つ挙げ、それが今の働き方にどう影響したかを書く。幼少期から順に並べない。",
+        "en": "One or two events that shaped your values and how they show up in the way you work. Don't walk through your life chronologically."
+      }
+    },
+    {
+      "id": "strengths",
+      "label": {
+        "ko": "성격의 장단점",
+        "ja": "長所・短所",
+        "en": "Strengths and weaknesses"
+      },
+      "aliases": [
+        "장단점",
+        "장점",
+        "단점",
+        "성격",
+        "長所",
+        "短所",
+        "強み",
+        "弱み",
+        "strength",
+        "weakness"
+      ],
+      "guide": {
+        "ko": "장점은 근거가 되는 경험으로 보여 주고, 단점은 고치려고 하는 행동까지 쓴다.",
+        "ja": "長所は裏付けとなる経験で示し、短所は改善のために取っている行動まで書く。",
+        "en": "Show the strength through an experience, and pair the weakness with what you are doing to improve it."
+      }
+    },
+    {
+      "id": "goals",
+      "label": {
+        "ko": "입사 후 포부",
+        "ja": "入社後の目標",
+        "en": "Career goals"
+      },
+      "aliases": [
+        "입사 후 포부",
+        "입사후 포부",
+        "포부",
+        "입사 후 목표",
+        "향후 계획",
+        "入社後",
+        "キャリアプラン",
+        "将来",
+        "career goals",
+        "where do you see yourself",
+        "five years"
+      ],
+      "guide": {
+        "ko": "입사 후 1~3년 안에 맡고 싶은 일과 그걸 위해 쓸 역량을 구체적으로 쓰고, 회사 사업과 잇는다.",
+        "ja": "入社後1〜3年で担いたい仕事と、そのために活かす力を具体的に書き、事業とつなげる。",
+        "en": "Name the work you want to own in your first one to three years and the skills you'll bring, tied to the company's business."
+      }
+    },
+    {
+      "id": "competency",
+      "label": {
+        "ko": "직무 역량",
+        "ja": "経験・スキル",
+        "en": "Relevant experience"
+      },
+      "aliases": [
+        "직무 역량",
+        "직무역량",
+        "직무 관련",
+        "전문성",
+        "역량",
+        "スキル",
+        "relevant experience",
+        "skills",
+        "qualifications",
+        "専門性"
+      ],
+      "guide": {
+        "ko": "공고의 필수·우대 요건 하나를 골라, 그 역량을 쓴 경험을 상황·행동·결과로 쓴다. 수치가 있으면 넣는다.",
+        "ja": "募集要項の必須・歓迎要件を一つ選び、その力を使った経験を状況・行動・結果で書く。数字があれば入れる。",
+        "en": "Pick one required or preferred qualification and show it through a situation, action and result. Include numbers when you have them."
+      }
+    },
+    {
+      "id": "challenge",
+      "label": {
+        "ko": "어려움 극복",
+        "ja": "困難を乗り越えた経験",
+        "en": "Overcoming a challenge"
+      },
+      "aliases": [
+        "어려움",
+        "극복",
+        "실패",
+        "문제 해결",
+        "도전",
+        "어려웠던",
+        "困難",
+        "挫折",
+        "失敗",
+        "challenge",
+        "obstacle",
+        "failure",
+        "problem you solved",
+        "difficult"
+      ],
+      "guide": {
+        "ko": "무엇이 어려웠는지 → 내가 한 판단과 행동 → 결과와 배운 점 순서로 쓴다. 남이나 환경 탓은 줄인다.",
+        "ja": "何が難しかったか → 自分の判断と行動 → 結果と学びの順で書く。他人や環境のせいにしない。",
+        "en": "What made it hard, the call you made and what you did, then the result and what you learned. Keep blame out of it."
+      }
+    },
+    {
+      "id": "teamwork",
+      "label": {
+        "ko": "협업·갈등",
+        "ja": "チームでの経験",
+        "en": "Teamwork"
+      },
+      "aliases": [
+        "협업",
+        "팀워크",
+        "갈등",
+        "소통",
+        "チーム",
+        "協力",
+        "協調",
+        "teamwork",
+        "collaborat",
+        "conflict",
+        "disagree"
+      ],
+      "guide": {
+        "ko": "팀의 목표와 내 역할, 의견이 갈린 지점, 내가 맞춘 방법과 결과를 쓴다.",
+        "ja": "チームの目標と自分の役割、意見が分かれた点、自分が取った調整と結果を書く。",
+        "en": "The team's goal and your role, where opinions split, how you brought them together and the outcome."
+      }
+    },
+    {
+      "id": "self_pr",
+      "label": {
+        "ko": "자기 PR",
+        "ja": "自己PR",
+        "en": "Self-PR"
+      },
+      "aliases": [
+        "自己PR",
+        "自己ＰＲ",
+        "自己紹介",
+        "자기 pr",
+        "자기pr",
+        "자기소개",
+        "self pr",
+        "self-pr"
+      ],
+      "guide": {
+        "ko": "강점을 한마디로 먼저 밝히고, 그것을 보여 주는 경험, 입사 후 어떻게 살릴지 순서로 쓴다.",
+        "ja": "強みを一言で示し、それを裏付けるエピソード、入社後の活かし方の順で書く。",
+        "en": "Lead with your strength in a phrase, back it with an episode, then say how you'll use it at the company."
+      }
+    },
+    {
+      "id": "gakuchika",
+      "label": {
+        "ko": "학창 시절 힘쓴 일",
+        "ja": "学生時代に力を入れたこと",
+        "en": "What you focused on as a student"
+      },
+      "aliases": [
+        "学生時代に力を入れたこと",
+        "学生時代",
+        "力を入れたこと",
+        "ガクチカ",
+        "打ち込んだこと",
+        "학창 시절",
+        "대학 생활",
+        "학업 외"
+      ],
+      "guide": {
+        "ko": "목표나 과제 → 내가 한 행동 → 결과 → 배운 점 순서로 쓰고, 수치가 있으면 넣는다.",
+        "ja": "目標・課題 → 自分の行動 → 結果 → 学びの順で書き、数字があれば入れる。",
+        "en": "Goal or problem, what you did, the result and what you learned. Include numbers when you have them."
+      }
+    },
+    {
+      "id": "cover_letter",
+      "label": {
+        "ko": "커버레터",
+        "ja": "カバーレター",
+        "en": "Cover letter"
+      },
+      "aliases": [
+        "cover letter",
+        "coverletter",
+        "motivation letter",
+        "커버레터",
+        "커버 레터",
+        "カバーレター"
+      ],
+      "guide": {
+        "ko": "짧은 문단 서너 개: 이 직무를 원하는 이유, 가장 관련 있는 성과 한두 개(수치 포함), 어떻게 기여할지, 짧은 맺음말.",
+        "ja": "短い段落を三つか四つ:この職種を志望する理由、関連する成果を一つか二つ(数字付き)、どう貢献するか、短い結び。",
+        "en": "Three or four short paragraphs: why this role, one or two relevant achievements with numbers, how you'd contribute, and a brief close."
+      }
+    }
+  ]
+}

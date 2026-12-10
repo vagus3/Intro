@@ -35,6 +35,7 @@ from intro.ai.prompts import strip_citations
 from intro.ai.routing import get_route, route_info
 from intro.audit.service import record
 from intro.billing.gate import Ticket, admit, denied, settle
+from intro.formspec.context import knowledge_block
 from intro.notify.push import notify_owner
 from intro.security.rls import owner_scope
 from intro.vault.models import Experience, Profile
@@ -80,6 +81,8 @@ def _load_context(user, answer_id: UUID, experience_ids: list[UUID], tone: str) 
             user_name=((profile.data or {}).get("name") if profile else None),
             tone=tone,
             known_entities=known_pii(user),
+            # 공고의 사이트(source)와 문항으로 양식 기준·문항 유형 안내를 붙인다(intro.formspec)
+            knowledge=knowledge_block(posting.source, question.prompt),
         )
 
 
