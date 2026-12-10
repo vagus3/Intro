@@ -76,7 +76,8 @@
 .privacy li svg { color: #aebdff; }
 .privacy h3 { font-size: 1.02rem; font-weight: 600; }
 .privacy li p { color: rgb(255 255 255 / .78); font-size: .92rem; line-height: 1.7; }
-.privacy-link { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: 1.6rem; color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: .28em; }
+.privacy-link { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: 1.6rem; padding: 0 1.15rem; border: 1px solid rgb(255 255 255 / .5); border-radius: 999px; background: rgb(255 255 255 / .06); color: #fff; font-weight: 600; transition: background-color .16s, border-color .16s; }
+.privacy-link:is(:hover, :focus-visible) { border-color: #fff; background: rgb(255 255 255 / .14); }
 .landing .privacy-band a:focus-visible { outline-color: #c7cdff; }
 
 .closing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem 2.5rem; padding-block: clamp(3.5rem,7vw,6rem); }
