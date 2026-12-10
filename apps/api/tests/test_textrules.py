@@ -80,3 +80,11 @@ def test_python_fallback_matches_rust_on_random_inputs():
         for rule in rules:
             assert fallback.count(text, **rule) == intro_textrules.count(text, **rule), (text, rule)
         assert fallback.scan_pii(text) == intro_textrules.scan_pii(text)
+
+
+def test_word_limit_counts_whitespace_separated_words():
+    from intro import textrules
+
+    status = textrules.check_limit("Reduced load time\nfrom 4.2s to 1.6s.", 5, basis="words")
+    assert status["used"] == 7 and status["over"] is True
+    assert textrules.count("  ")["words"] == 0

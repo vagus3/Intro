@@ -39,7 +39,7 @@ export function markUnavailable() {
   emit({ status: "unavailable" });
 }
 
-function subscribe(listener: () => void) {
+export function subscribeSession(listener: () => void) {
   listeners.add(listener);
   if (!started) {
     started = true;
@@ -48,6 +48,11 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
+/** 지금의 세션 상태(화면 밖의 저장소 엔진이 읽는다). */
+export function getSessionState(): SessionState {
+  return state;
+}
+
 export function useSession(): SessionState {
-  return useSyncExternalStore(subscribe, () => state, () => LOADING);
+  return useSyncExternalStore(subscribeSession, getSessionState, () => LOADING);
 }

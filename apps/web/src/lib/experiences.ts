@@ -1,10 +1,12 @@
-import { empty, parseProfile, type Profile } from "./resume";
+import { empty, parseProfile, type Profile } from "./resume.ts";
 
 export type EntryKind = "career" | "project";
 export type EntryLink = {id:string; url:string};
 export type EntryText = "title" | "role" | "period" | "action" | "result";
 export type Entry = Record<EntryText,string> & {id:string; kind:EntryKind; links:EntryLink[]};
 export type ResumeRecord = {profile:Profile; entries:Entry[]};
+export const maxEntries = 100;
+export const maxLinks = 20;
 export function blankEntry(kind:EntryKind, id:string):Entry {
   return {id,kind,title:"",role:"",period:"",action:"",result:"",links:[]};
 }
@@ -17,7 +19,7 @@ export function hasEntry(entry:Entry) {
 }
 export function readRecord(raw:string|null):ResumeRecord {
   const profile=parseProfile(raw);
-  let entries:Entry[]=[];
+  const entries:Entry[]=[];
   try {
     const list=JSON.parse(raw || "{}")?.entries;
     if (Array.isArray(list)) {
@@ -25,7 +27,10 @@ export function readRecord(raw:string|null):ResumeRecord {
         if (!item || typeof item.id!=="string" || !["career","project"].includes(item.kind) || entries.some(entry=>entry.id===item.id)) continue;
         const entry=blankEntry(item.kind,item.id);
         for (const key of ["title","role","period","action","result"] as const) if(typeof item[key]==="string") entry[key]=item[key];
-        if(Array.isArray(item.links)) entry.links=item.links.filter((link:EntryLink)=>link && typeof link.id==="string" && typeof link.url==="string");
+        // Keep only the known link fields so the stored shape stays {id,url}.
+        if(Array.isArray(item.links)) entry.links=item.links
+          .filter((link:EntryLink)=>link && typeof link.id==="string" && typeof link.url==="string")
+          .map((link:EntryLink)=>({id:link.id,url:link.url}));
         entries.push(entry);
       }
     }

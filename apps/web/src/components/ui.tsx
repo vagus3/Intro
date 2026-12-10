@@ -30,7 +30,7 @@ export function LinkButton({
   return <Link className={clsx(BASE, VARIANT[variant], className)} {...props} />;
 }
 
-export function Chip({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "grid" | "over" | "mark" }) {
+export function Chip({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "grid" | "over" | "mark" | "accent" }) {
   return (
     <span
       className={clsx(
@@ -39,6 +39,7 @@ export function Chip({ children, tone = "plain" }: { children: ReactNode; tone?:
         tone === "grid" && "border-grid bg-grid-wash text-grid-ink",
         tone === "over" && "border-over/30 bg-over-wash text-over",
         tone === "mark" && "border-transparent bg-mark/70 text-ink",
+        tone === "accent" && "border-transparent bg-accent-wash text-accent",
       )}
     >
       {children}

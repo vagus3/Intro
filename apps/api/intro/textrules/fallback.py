@@ -27,7 +27,20 @@ _LEGACY_CODECS = {"cp949": "cp949", "shift_jis": "cp932"}
 _UNITS = {"grapheme", "code_point", "utf16"}
 _NEWLINES = {"lf", "crlf"}
 _ENCODINGS = {"utf8", *_LEGACY_CODECS}
-_BASES = {"with_spaces", "without_spaces", "bytes"}
+_BASES = {"with_spaces", "without_spaces", "bytes", "words"}
+
+
+def _split_whitespace(text: str) -> list[str]:
+    """Rust str::split(is_whitespace)와 같은 규칙: 공백류 한 글자마다 나눈다(빈 조각 포함)."""
+    parts, current = [], []
+    for ch in text:
+        if ch in _WHITESPACE:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(ch)
+    parts.append("".join(current))
+    return parts
 
 
 def _unify_newlines(text: str) -> str:
@@ -99,6 +112,7 @@ def count(
         "bytes": nbytes + extra,
         "lines": 0 if not t else newlines + 1,
         "unencodable": unencodable,
+        "words": len([part for part in _split_whitespace(t) if part]),
     }
 
 
@@ -116,9 +130,11 @@ def check_limit(
     if basis not in _BASES:
         raise ValueError(f"unknown basis: {basis}")
     c = count(text, unit=unit, newline=newline, encoding=encoding, normalize=normalize)
-    used = {"with_spaces": c["chars_with_spaces"], "without_spaces": c["chars_without_spaces"]}.get(
-        basis, c["bytes"]
-    )
+    used = {
+        "with_spaces": c["chars_with_spaces"],
+        "without_spaces": c["chars_without_spaces"],
+        "words": c["words"],
+    }.get(basis, c["bytes"])
     return {
         "used": used,
         "max": max,
