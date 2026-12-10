@@ -50,30 +50,80 @@ function accessIntroForm(request) {
     if (/yyyy\s*\.\s*mm|\d{4}\.\s*\d{1,2}\.\s*\d{1,2}/.test(hint)) return "dot";
     return /[぀-ヿ]|生年月日|誕生日/.test(label) ? "slash" : "dot";
   }
-  function labelOf(node) {
-    const described = (node.getAttribute("aria-labelledby") || "").split(/\s+/).map(id => document.getElementById(id)?.textContent || "").join(" ").trim();
+  const FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+  // Rich-text editors (ProseMirror, Quill, Draft …) are contenteditable boxes, not inputs.
+  const isEditor = node => !(node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement);
+  const valueOf = node => isEditor(node) ? (node.innerText || "").replace(/\n+$/, "") : node.value;
+  const squash = text => (text || "").replace(/\s+/g, " ").trim();
+  // Text right before the field (or before the box that wraps only this field): many forms use a <div> or <p>
+  // as the field's caption instead of a <label>. Stop at another field so its caption is never borrowed.
+  function nearbyText(node) {
+    let current = node;
+    for (let depth = 0; depth < 4 && current?.parentElement; depth += 1) {
+      let sibling = current.previousElementSibling;
+      for (let hops = 0; sibling && hops < 3; hops += 1, sibling = sibling.previousElementSibling) {
+        if (sibling.matches(FIELD) || sibling.querySelector(FIELD)) return "";
+        const text = squash(sibling.innerText);
+        if (text) return text.length <= 120 ? text : "";
+      }
+      const parent = current.parentElement;
+      if (parent.matches("form, fieldset, body") || parent.querySelectorAll(FIELD).length > 1) break;
+      current = parent;
+    }
+    return "";
+  }
+  // name="user_email", id="applicantPhone" … as a last resort, turned into words the rules know.
+  const tokenWords = [[/\b(?:first|given)\s*name\b/, "first name"], [/\b(?:last|family|sur)\s*name\b/, "last name"],
+    [/\be ?mail\b/, "email"], [/\b(?:phone|mobile|tel|cell ?phone|hp)\b/, "phone"], [/\b(?:birth|dob)\b/, "date of birth"],
+    [/\b(?:zip|post(?:al)? ?code)\b/, "postal code"], [/\baddress\b/, "address"], [/\blinkedin\b/, "linkedin"], [/\bgithub\b/, "github"],
+    [/\b(?:portfolio|website|homepage)\b/, "portfolio"], [/\b(?:school|university|college)\b/, "school"], [/\bmajor\b/, "major"],
+    [/\b(?:company|employer)\b/, "company"], [/\b(?:full ?)?name\b/, "name"]];
+  function tokenLabel(value) {
+    const words = (value || "").replace(/\d+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.\[\]]+/g, " ").toLowerCase();
+    return tokenWords.find(([pattern]) => pattern.test(words))?.[1] || "";
+  }
+  function candidatesOf(node) {
+    const root = node.getRootNode();
+    const byId = id => (root.getElementById ? root.getElementById(id) : null) || document.getElementById(id);
+    const described = (node.getAttribute("aria-labelledby") || "").split(/\s+/).map(id => byId(id)?.textContent || "").join(" ");
     // Many hiring sites lay out forms as tables or definition lists without <label> elements.
     const header = node.closest("tr")?.querySelector("th")?.innerText;
     const term = node.closest("dd")?.previousElementSibling;
     // Workday names its inputs with data-automation-id such as "legalNameSection_firstName".
     const automation = (node.getAttribute("data-automation-id") || "").split("_").pop().replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
-    return node.getAttribute("aria-label") || described || node.labels?.[0]?.innerText ||
-      header || (term?.tagName === "DT" ? term.innerText : "") || node.placeholder || automation || "";
+    const placeholder = node.placeholder || node.getAttribute("aria-placeholder") || node.getAttribute("data-placeholder");
+    return [node.getAttribute("aria-label"), described, node.labels?.[0]?.innerText, header, term?.tagName === "DT" ? term.innerText : "",
+      nearbyText(node), placeholder, node.title, automation, tokenLabel(node.getAttribute("name")), tokenLabel(node.id)]
+      .map(text => squash(text).slice(0, 160)).filter(Boolean);
   }
   const fields = [];
-  const nodes = document.querySelectorAll('textarea, input:not([type]), input[type="text"], input[type="url"], input[type="email"], input[type="tel"], input[type="date"]');
+  const selector = 'textarea, input:not([type]), input[type="text"], input[type="url"], input[type="email"], input[type="tel"], input[type="date"], ' +
+    '[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]';
+  // Some application forms are built from web components; read their open shadow roots too.
+  function collect(root, found) {
+    for (const node of root.querySelectorAll(selector)) {
+      if (isEditor(node) && node.parentElement?.closest('[contenteditable]:not([contenteditable="false"])')) continue;
+      found.push(node);
+    }
+    for (const host of root.querySelectorAll("*")) if (host.shadowRoot) collect(host.shadowRoot, found);
+    return found;
+  }
+  const nodes = collect(document, []);
   for (const node of nodes) {
     if (node.matches(":disabled, [readonly]") || node.closest('[hidden], [inert], [aria-hidden="true"]') || !node.getClientRects().length || getComputedStyle(node).visibility !== "visible") continue;
     if (node.form?.querySelector('input[type="password"]') || /(?:password|one-time-code|cc-)/i.test(node.autocomplete || "")) continue;
-    const label = labelOf(node).replace(/\s+/g, " ").trim().slice(0, 160);
+    const strip = text => text.replace(limitPattern, " ").replace(englishLimit, " ").replace(englishMinimum, " ").replace(required, " ").replace(/\s+/g, " ").replace(/[:：]\s*$/, "").trim();
+    const candidates = candidatesOf(node);
+    const named = candidates.find(text => rules.some(([, pattern]) => pattern.test(strip(text))));
+    const label = named || candidates[0] || "";
     const limits = [...label.matchAll(limitPattern)].map(match => digits(match[1])).filter(value => value > 0);
     const english = [...label.matchAll(englishLimit)];
     limits.push(...english.filter(match => /^c/i.test(match[2])).map(match => digits(match[1])).filter(value => value > 0));
     const wordLimits = english.filter(match => /^w/i.test(match[2])).map(match => digits(match[1])).filter(value => value > 0);
-    const clean = label.replace(limitPattern, " ").replace(englishLimit, " ").replace(englishMinimum, " ").replace(required, " ").replace(/\s+/g, " ").replace(/[:：]\s*$/, "").trim();
+    const clean = strip(label);
     const identified = rules.find(([, pattern]) => pattern.test(clean))?.[0];
     // Open-ended application questions need the applicant to choose a relevant résumé entry.
-    const essayQuestion = node instanceof HTMLTextAreaElement &&
+    const essayQuestion = (node instanceof HTMLTextAreaElement || isEditor(node)) &&
       /직무|협업|협력|리더십|도전|기여|역량|갈등|경험|실패|자기\s*소개|describe a (?:time|project|situation)|tell us about|share an example|cover letter|teamwork|collaborat|leadership|conflict|経験|挑戦|困難|苦労|チーム|協力|協働|リーダー|強み|弱み|貢献|失敗|乗り越え|学んだ|工夫|エピソード|取り組/i.test(clean);
     const kind = identified || (essayQuestion ? "choose" : null);
     if (!kind) continue;
@@ -99,7 +149,7 @@ function accessIntroForm(request) {
       /[A-Za-z]{3}/.test(words) ? "en" : declared.startsWith("ja") ? "ja" : declared.startsWith("ko") ? "ko" : declared.startsWith("en") ? "en" : "";
     return {
       host: location.host, lang,
-      fields: unique.map(({node, kind, key, label, max, maxWords, format}) => ({kind, key, label, max, value:node.value,
+      fields: unique.map(({node, kind, key, label, max, maxWords, format}) => ({kind, key, label, max, value:valueOf(node),
         ...(maxWords ? {maxWords} : {}), ...(format ? {format} : {})})),
     };
   }
@@ -108,13 +158,19 @@ function accessIntroForm(request) {
   for (const change of request.changes) {
     const field = unique.find(f => f.key === change.key);
     const words = change.after?.trim() ? change.after.trim().split(/\s+/u).length : 0;
-    if (!field || field.node.value !== change.before || !change.after?.trim() || (field.max >= 0 && change.after.length > field.max) ||
+    if (!field || valueOf(field.node) !== change.before || !change.after?.trim() || (field.max >= 0 && change.after.length > field.max) ||
         (field.maxWords && words > field.maxWords)) {
       skipped.push(change.key);
       continue;
     }
     const node = field.node;
     if (!node.isConnected || node.matches(":disabled, [readonly]")) { skipped.push(change.key); continue; }
+    if (isEditor(node)) {
+      writeEditor(node, change.after);
+      const same = text => text.replace(/\s*\n\s*/g, "\n").trim();
+      (same(valueOf(node)) === same(change.after) ? applied : skipped).push(change.key);
+      continue;
+    }
     const prototype = node instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(prototype, "value").set.call(node, change.after);
     node.dispatchEvent(new Event("input", {bubbles:true}));
@@ -122,4 +178,25 @@ function accessIntroForm(request) {
     (node.value === change.after ? applied : skipped).push(change.key);
   }
   return {applied, skipped};
+
+  // Editors keep their own document model, so type the text in the way a person would (insertText per line,
+  // insertParagraph between lines). If the editor ignores that, fall back to setting the text directly.
+  function writeEditor(node, text) {
+    const doc = node.ownerDocument;
+    node.focus();
+    const range = doc.createRange();
+    range.selectNodeContents(node);
+    const selection = (node.getRootNode().getSelection?.() || doc.getSelection());
+    selection.removeAllRanges();
+    selection.addRange(range);
+    let typed = true;
+    text.split("\n").forEach((line, index) => {
+      if (index) typed = doc.execCommand("insertParagraph") && typed;
+      if (line) typed = doc.execCommand("insertText", false, line) && typed;
+    });
+    if (!typed || !valueOf(node).trim()) {
+      node.innerText = text;
+      node.dispatchEvent(new InputEvent("input", {bubbles:true, inputType:"insertText", data:text}));
+    }
+  }
 }

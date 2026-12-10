@@ -14,7 +14,7 @@ export function SiteList() {
           </div>
         ))}
       </dl>
-      <p className="site-list-note">사이트 전용 편집기와 파일 첨부는 직접 입력해요.</p>
+      <p className="site-list-note">목록에 없는 사이트도 지원서 탭에서 확장 아이콘을 누르면 연결돼요. 파일 첨부와 선택 상자는 직접 입력해요.</p>
     </div>
   );
 }
