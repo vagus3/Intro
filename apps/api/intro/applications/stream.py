@@ -3,6 +3,9 @@
 POST /api/v1/answers/{answer_id}/generate  body: {"experience_ids": [...], "tone": "..."}
 응답 이벤트: delta(조각) → done(최종 텍스트·분량 상태·근거) | error
 
+- experience_ids를 보내면 그 경험(최대 6개)을 쓴다. 보내지 않으면 내 경험 카드(최근 200개) 가운데
+  문항에 맞는 것을 검색해 6개까지 고른다(intro.ai.retrieval). 예전처럼 '앞에서 6개'를 쓰지 않는다.
+
 - Django 비동기 뷰 + ASGI 서버(granian/uvicorn)에서 동작.
   Ninja가 아닌 일반 Django 뷰라서 CSRF 미들웨어가 그대로 검사한다.
 - DB 접근은 owner_scope(RLS 컨텍스트) 안에서 sync_to_async로 처리하고, 스트리밍 중에는 DB를 잡지 않는다.
@@ -14,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from dataclasses import dataclass, field
 from uuid import UUID
 
 from asgiref.sync import sync_to_async
@@ -32,9 +36,12 @@ from intro.ai.pipeline import (
     rule_kwargs,
 )
 from intro.ai.prompts import strip_citations
+from intro.ai.retrieval import Candidate, Query, get_embedder, retrieve
 from intro.ai.routing import get_route, route_info
 from intro.audit.service import record
 from intro.billing.gate import Ticket, admit, denied, settle
+from intro.formspec.context import knowledge_block
+from intro.formspec.retrieve import match_question
 from intro.notify.push import notify_owner
 from intro.security.rls import owner_scope
 from intro.vault.models import Experience, Profile
@@ -44,32 +51,38 @@ from .models import Answer, AnswerVersion
 
 logger = logging.getLogger(__name__)
 MAX_EXPERIENCES = 6
+MAX_CANDIDATES = 200  # 경험을 고르지 않았을 때 검색할 후보 수(최근에 고친 순)
 
 
 def sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
-def _load_context(user, answer_id: UUID, experience_ids: list[UUID], tone: str) -> GenerationContext:
+@dataclass
+class Loaded:
+    ctx: GenerationContext
+    answer: Answer
+    # 경험을 고르지 않았으면 검색할 후보(id → 제목·STAR). 골랐으면 비어 있고 ctx.experiences가 이미 차 있다.
+    pool: dict[UUID, tuple[str, dict, list[str]]] = field(default_factory=dict)
+    query: Query | None = None
+
+
+def _load_context(user, answer_id: UUID, experience_ids: list[UUID], tone: str) -> Loaded:
     with owner_scope(user.pk):
         answer = Answer.objects.for_owner(user).select_related("question__posting").get(pk=answer_id)
         question, posting = answer.question, answer.question.posting
         experiences = Experience.objects.for_owner(user)
-        if experience_ids:
-            experiences = experiences.filter(pk__in=experience_ids)
         profile = Profile.objects.for_owner(user).first()
-        snippets = [
-            ExperienceSnippet(ref=f"E{i + 1}", id=e.id, title=e.title, star=e.star)
-            for i, e in enumerate(experiences[:MAX_EXPERIENCES])
-        ]
-        record(
-            "ai.generate",
-            actor=user,
-            subject_id=user.pk,
-            target=answer,
-            meta={"experiences": len(snippets), "provider": settings.INTRO_LLM_PROVIDER},
-        )
-        return GenerationContext(
+        snippets: list[ExperienceSnippet] = []
+        pool: dict[UUID, tuple[str, dict, list[str]]] = {}
+        if experience_ids:
+            for i, e in enumerate(experiences.filter(pk__in=experience_ids)[:MAX_EXPERIENCES]):
+                snippets.append(ExperienceSnippet(ref=f"E{i + 1}", id=e.id, title=e.title, star=e.star))
+        else:
+            for e in experiences.order_by("-updated_at")[:MAX_CANDIDATES]:
+                pool[e.id] = (e.title, e.star or {}, list(e.tags or []))
+        types = match_question(question.prompt, limit=1)
+        ctx = GenerationContext(
             question=question.prompt,
             limit_max=question.limit_max,
             limit_basis=question.limit_basis,
@@ -80,6 +93,54 @@ def _load_context(user, answer_id: UUID, experience_ids: list[UUID], tone: str) 
             user_name=((profile.data or {}).get("name") if profile else None),
             tone=tone,
             known_entities=known_pii(user),
+            # 공고의 사이트(source)와 문항으로 양식 기준·문항 유형 안내를 붙인다(intro.formspec)
+            knowledge=knowledge_block(posting.source, question.prompt),
+        )
+        query = Query(
+            question=question.prompt, role=posting.role, question_type=types[0].type_id if types else None
+        )
+        return Loaded(ctx, answer, pool, query)
+
+
+def _select(loaded: Loaded) -> str:
+    """경험을 고르지 않았으면 문항에 맞는 경험을 검색해 ctx.experiences를 채운다. 검색 방식을 돌려준다."""
+    if not loaded.pool or loaded.query is None:
+        return "chosen" if loaded.ctx.experiences else "none"
+    ctx = loaded.ctx
+    entities = list(ctx.known_entities) + ([("NAME", ctx.user_name)] if ctx.user_name else [])
+    candidates = [
+        Candidate(str(eid), title, "\n".join([*(v for v in star.values() if v), " ".join(tags)]))
+        for eid, (title, star, tags) in loaded.pool.items()
+    ]
+    found = retrieve(
+        loaded.query,
+        candidates,
+        limit=MAX_EXPERIENCES,
+        embedder=get_embedder(),
+        mask=lambda text: textrules.mask_pii(text, entities)[0],
+    )
+    by_id = {str(eid): eid for eid in loaded.pool}
+    ctx.experiences = []
+    for index, hit_id in enumerate(found.ids, 1):
+        eid = by_id[hit_id]
+        title, star, _ = loaded.pool[eid]
+        ctx.experiences.append(ExperienceSnippet(ref=f"E{index}", id=eid, title=title, star=star))
+    return found.mode
+
+
+def _record(user, loaded: Loaded, mode: str) -> None:
+    with owner_scope(user.pk):
+        record(
+            "ai.generate",
+            actor=user,
+            subject_id=user.pk,
+            target=loaded.answer,
+            meta={
+                "experiences": len(loaded.ctx.experiences),
+                "candidates": len(loaded.pool),
+                "retrieval": mode,
+                "provider": settings.INTRO_LLM_PROVIDER,
+            },
         )
 
 
@@ -181,7 +242,7 @@ async def generate_answer_stream(request, answer_id: UUID):
         return JsonResponse({"detail": "요청 형식이 올바르지 않습니다."}, status=400)
 
     try:
-        ctx = await sync_to_async(_load_context)(user, answer_id, experience_ids, tone)
+        loaded = await sync_to_async(_load_context)(user, answer_id, experience_ids, tone)
     except Answer.DoesNotExist:
         return JsonResponse({"detail": "답변을 찾을 수 없습니다."}, status=404)
 
@@ -189,6 +250,11 @@ async def generate_answer_stream(request, answer_id: UUID):
     ticket = await admit(user.pk, "draft")
     if not ticket.allowed:
         return denied(ticket)
+
+    # 검색(의미 검색을 켜면 임베딩 서버를 부름)은 한도를 확인한 뒤에 한다.
+    mode = await sync_to_async(_select)(loaded)
+    await sync_to_async(_record)(user, loaded, mode)
+    ctx = loaded.ctx
 
     provider = get_route(ticket.tier)
     prepared = build_prompt(ctx)

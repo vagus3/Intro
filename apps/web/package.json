@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test src/lib/text-rules/count.test.ts src/lib/japanese.test.ts src/lib/resume.test.ts src/lib/doc-sync.test.ts src/lib/posting-list.test.ts src/lib/posting-gaps.test.ts src/lib/answer-drafts.test.ts src/lib/vault.test.ts src/lib/help.test.ts src/lib/landing-demo.test.ts src/lib/romanize.test.ts",
+    "test": "node --test src/lib/text-rules/count.test.ts src/lib/japanese.test.ts src/lib/resume.test.ts src/lib/doc-sync.test.ts src/lib/posting-list.test.ts src/lib/posting-gaps.test.ts src/lib/answer-drafts.test.ts src/lib/vault.test.ts src/lib/help.test.ts src/lib/landing-demo.test.ts src/lib/romanize.test.ts src/lib/site-forms.test.ts src/lib/workspace-draft.test.ts",
     "media:landing": "node scripts/record-landing-media.mjs",
     "icons": "node scripts/make-icons.mjs src/app/icon.svg public && mv public/apple-touch-icon.png src/app/apple-icon.png",
     "test:e2e": "playwright test",

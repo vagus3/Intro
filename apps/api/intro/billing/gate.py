@@ -76,7 +76,9 @@ async def admit(owner_id, task: str, *, chars_in: int = 0) -> Ticket:
     return await sync_to_async(_admit)(owner_id, task, chars_in)
 
 
-def _settle(ticket: Ticket, ok: bool, route: str, chars_out: int, fallback: bool) -> None:
+def _settle(
+    ticket: Ticket, ok: bool, route: str, chars_out: int, fallback: bool, chars_in: int | None = None
+) -> None:
     if ticket.event_id is None:
         return
     status = (
@@ -91,14 +93,22 @@ def _settle(ticket: Ticket, ok: bool, route: str, chars_out: int, fallback: bool
             route=route[:40],
             latency_ms=max(0, latency),
             chars_out=max(0, chars_out),
+            # 들어간 글자 수를 요청 뒤에야 알 때(검색으로 경험을 고르는 초안) 실제 값으로 고친다
+            **({"chars_in": max(0, chars_in)} if chars_in is not None else {}),
             **({"est_cost_krw": 0} if not ok else {}),
         )
 
 
 async def settle(
-    ticket: Ticket, *, ok: bool, route: str = "", chars_out: int = 0, fallback: bool = False
+    ticket: Ticket,
+    *,
+    ok: bool,
+    route: str = "",
+    chars_out: int = 0,
+    fallback: bool = False,
+    chars_in: int | None = None,
 ) -> None:
-    await sync_to_async(_settle)(ticket, ok, route, chars_out, fallback)
+    await sync_to_async(_settle)(ticket, ok, route, chars_out, fallback, chars_in)
 
 
 def denied(ticket: Ticket) -> JsonResponse:

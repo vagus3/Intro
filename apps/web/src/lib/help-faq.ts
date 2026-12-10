@@ -200,8 +200,8 @@ export const FAQ: readonly FaqEntry[] = [
     category: "ai",
     q: ["AI 기능은 로그인해야 쓸 수 있나요?", "Do AI features require signing in?"],
     a: [
-      "네. AI 일본어·영어 변환, 지원 현황의 AI 피드백, 경험 보관함의 AI 추천은 로그인한 계정에서 시간당 정해진 횟수까지 쓸 수 있어요. 덜 쓴 부분 점검과 공고별 바로 비교는 AI 없이 동작해서 로그인하지 않아도 돼요.",
-      "Yes. AI translation into Japanese or English, AI feedback in Overview and AI recommendations in the experience library are available to signed-in accounts, up to a set number of requests per hour. Checking for unfinished parts and comparing against a posting don't use AI, so they work without signing in.",
+      "네. 작업실의 AI 초안, AI 일본어·영어 변환, 지원 현황의 AI 피드백, 경험 보관함의 AI 추천은 로그인한 계정에서 시간당 정해진 횟수까지 쓸 수 있어요. 로그인하지 않으면 작업실에서 예시 초안만 보여 줘요. 덜 쓴 부분 점검과 공고별 바로 비교는 AI 없이 동작해서 로그인하지 않아도 돼요.",
+      "Yes. AI drafts in the workspace, AI translation into Japanese or English, AI feedback in Overview and AI recommendations in the experience library are available to signed-in accounts, up to a set number of requests per hour. Without signing in, the workspace shows a sample draft only. Checking for unfinished parts and comparing against a posting don't use AI, so they work without signing in.",
     ],
     keywords: ["AI", "횟수", "한도", "피드백", "추천"],
   },
@@ -215,6 +215,17 @@ export const FAQ: readonly FaqEntry[] = [
     ],
     keywords: ["개인정보", "마스킹", "학습", "privacy"],
     links: [{ href: "/settings/privacy", label: ["개인정보처리방침", "Privacy policy"] }],
+  },
+  {
+    id: "company-draft",
+    category: "ai",
+    q: ["회사마다 다른 자기소개서는 어떻게 쓰나요?", "How do I write a different cover letter for each company?"],
+    a: [
+      "공고 가져오기로 회사의 인재상·필수/우대 기술·문항을 읽어 두면, 작업실의 ‘경험으로 초안 쓰기’와 ‘모든 문항 초안 쓰기’가 문항과 그 회사의 인재상·기술에 맞는 경험을 내 이력서와 경험 보관함에서 골라 초안을 써요. 앞 문항에 쓴 경험은 다음 문항에서 되도록 피하고, 고른 경험과 이유는 ‘이 답변의 근거’에 보여요. 초안은 직접 적용하기 전까지 답변에 들어가지 않아요.",
+      "Import the posting first so intro reads the company's ideal candidate, required and preferred skills and questions. Then “Draft from my experiences” and “Draft every question” in the workspace pick the experiences from your résumé and experience library that fit each question and that company, and write drafts. Experiences used for one question are avoided for the next where possible, and the picks and reasons appear under “Evidence for this answer”. A draft never goes into your answer until you apply it.",
+    ],
+    keywords: ["자기소개서", "자소서", "인재상", "회사별", "문항", "초안", "모든 문항"],
+    links: [{ href: "/postings/new", label: ["공고 가져오기", "Import a posting"] }],
   },
   // 경험 보관함
   {

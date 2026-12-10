@@ -44,6 +44,7 @@ EXPECTED_OPERATION_IDS = [
     "translateResume",
     "reviewAnswer",
     "recommendItems",
+    "draftAnswer",
     "createInquiry",
     "listInquiries",
     "getInquiry",
@@ -64,6 +65,8 @@ EXPECTED_OPERATION_IDS = [
     "refund",
     "getReferral",
     "redeemReferral",
+    "listSiteForms",
+    "getSiteForm",
 ]
 
 EXPECTED_TAGS = [
@@ -76,6 +79,7 @@ EXPECTED_TAGS = [
     "푸시 알림",
     "고객센터",
     "구독·결제",
+    "사이트 양식 기준",
 ]
 
 AI_PATHS = {
@@ -83,6 +87,7 @@ AI_PATHS = {
     "/api/v1/ai/translate": "translateResume",
     "/api/v1/ai/feedback": "reviewAnswer",
     "/api/v1/ai/recommend": "recommendItems",
+    "/api/v1/ai/draft": "draftAnswer",
 }
 
 

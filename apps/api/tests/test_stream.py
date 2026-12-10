@@ -97,3 +97,24 @@ def test_generation_masks_saved_english_name_and_birth_date(user, answer):
     sent = get_provider().requests[0]["user"]
     assert "Kim Jiwon" not in sent and "1999.03.02" not in sent
     assert "{{NAME_EN_1}}" in sent and "{{BIRTH_1}}" in sent
+
+
+def test_generation_without_chosen_experiences_searches_for_ones_that_fit(user, answer):
+    from intro.applications.models import Question
+    from intro.audit.models import AuditEvent
+    from intro.vault.models import Experience
+
+    with owner_scope(user.pk):
+        Question.objects.filter(pk=answer.question_id).update(prompt="협업 과정에서 갈등을 조율한 경험")
+        for n in range(8):
+            Experience(owner=user, title=f"자격증 {n}", star={"result": "취득"}).save()
+        Experience(
+            owner=user, title="교내 해커톤", star={"action": "갈등을 회의로 조율"}, tags=["협업"]
+        ).save()
+    _, events = _stream_generation(user, answer)
+    sent = get_provider().requests[0]["user"]
+    experiences = sent.split("<experiences>")[1]
+    assert '<experience id="E1" title="교내 해커톤">' in experiences  # 맞는 경험이 맨 앞
+    assert experiences.count("<experience ") == 3  # 상관없는 경험은 3개까지만 채운다
+    meta = AuditEvent.objects.get(action="ai.generate").meta
+    assert meta["retrieval"] == "keyword" and meta["candidates"] == 10 and meta["experiences"] == 3

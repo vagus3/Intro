@@ -14,6 +14,7 @@ import { useVariantsSnapshot } from "@/lib/vault-store";
 import { matchVariant, tailoredRecord, type ResumeVariant } from "@/lib/resume-variants";
 import { AutofillConsent, destinationLabel } from "./autofill-consent";
 import { ConfirmationDialog } from "./confirmation-dialog";
+import { SiteFormStandard } from "./site-form-standard";
 import { aiPending, ConversionMessage, targetNames, useLocalizedResume } from "./translation-conversion";
 
 type Journey = {siteId:string; id:string; stage:"portal" | "target"};
@@ -178,6 +179,7 @@ export function JobSites() {
       </div>}
       {notice.siteId === site.id && notice.text && <p role="status" className="job-result">{notice.text}</p>}
       {notice.siteId === site.id && notice.conversion && <ConversionMessage problem={localized.conversions[notice.conversion].problem} target={notice.conversion}/>}
+      <SiteFormStandard siteId={site.id}/>
       <button type="button" className="action-solid job-write" aria-label={t(site.name+" 지원서 작성", "Write "+site.en+" application")}
         disabled={!hasResume || Boolean(pending || busy) || (matches.length > 1 && !selected)} onClick={()=>ask(site, selected)}>
         <Pencil size={16} aria-hidden="true"/>{busy === site.id ? (localized.conversions.ja.busy || localized.conversions.en.busy ? t("변환 중…","Translating…") : t("작성 중…","Filling…")) :

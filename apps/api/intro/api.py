@@ -10,6 +10,7 @@ from intro.accounts.api import router as accounts_router
 from intro.applications.api import router as applications_router
 from intro.billing.api import router as billing_router
 from intro.billing.service import BillingError
+from intro.formspec.api import router as formspec_router
 from intro.notify.api import router as notify_router
 from intro.openapi import API_DESCRIPTION, API_TAGS, SHARED_SCHEMAS, extra_paths
 from intro.security.rls import set_current_owner
@@ -76,6 +77,7 @@ api.add_router("/", applications_router)
 api.add_router("/push", notify_router)
 api.add_router("/support", support_router)
 api.add_router("/billing", billing_router)
+api.add_router("/forms", formspec_router)
 
 
 @api.exception_handler(BillingError)
