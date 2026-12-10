@@ -5,7 +5,7 @@ from uuid import UUID
 from ninja import Schema
 from pydantic import Field
 
-Basis = Literal["with_spaces", "without_spaces", "bytes"]
+Basis = Literal["with_spaces", "without_spaces", "bytes", "words"]
 
 
 class CountRule(Schema):
@@ -49,12 +49,12 @@ class LimitStatus(Schema):
 
 
 class AnswerOut(Schema):
-    id: UUID
-    body: str
-    counts: Counts
-    status: LimitStatus | None
-    cited_experience_ids: list[UUID]
-    updated_at: datetime
+    id: UUID = Field(description="답변 ID.")
+    body: str = Field(description="답변 본문.")
+    counts: Counts = Field(description="서버 기준 글자수(공백 포함·제외, 바이트, 줄 수).")
+    status: LimitStatus | None = Field(description="분량 제한이 있는 문항의 판정 결과. 제한이 없으면 null.")
+    cited_experience_ids: list[UUID] = Field(description="AI 초안이 근거로 쓴 경험 카드 ID 목록.")
+    updated_at: datetime = Field(description="마지막 저장 시각.")
 
 
 class QuestionOut(Schema):
@@ -79,8 +79,8 @@ class PostingSummary(Schema):
 
 
 class PostingDetail(PostingSummary):
-    url: str | None
-    questions: list[QuestionOut]
+    url: str | None = Field(description="공고 주소. 없으면 null.")
+    questions: list[QuestionOut] = Field(description="문항 목록(order 순서). 문항마다 답변 한 개가 붙습니다.")
 
 
 class AnswerIn(Schema):

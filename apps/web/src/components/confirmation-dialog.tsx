@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Trash2 } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useCopy } from "./display-preferences";
 
@@ -12,6 +12,8 @@ type Props = {
   destructive?: boolean;
   fallbackFocusId?: string;
   failureMessage?: string;
+  /** Extra choices shown between the description and the buttons. */
+  children?: ReactNode;
   onConfirm: () => void | Promise<void>;
   onDismiss: () => void;
 };
@@ -24,7 +26,7 @@ function outside(event: MouseEvent<HTMLDialogElement>) {
 }
 
 export function ConfirmationDialog({
-  title, description, confirmLabel, destructive, fallbackFocusId, failureMessage, onConfirm, onDismiss,
+  title, description, confirmLabel, destructive, fallbackFocusId, failureMessage, children, onConfirm, onDismiss,
 }: Props) {
   const t = useCopy();
   const id = useId();
@@ -86,6 +88,7 @@ export function ConfirmationDialog({
       <span className="confirm-symbol" aria-hidden="true"><Icon size={21}/></span>
       <h2 id={id + "-title"}>{title}</h2>
       <p id={id + "-description"}>{description}</p>
+      {children}
       {failed && <p role="alert">{failureMessage || t("처리하지 못했어요. 다시 시도해 주세요.", "Could not complete the action. Please try again.")}</p>}
       <div className="confirm-actions" aria-busy={working}>
         <button ref={cancelButton} type="button" disabled={working} onClick={onDismiss}>{t("취소", "Cancel")}</button>

@@ -12,7 +12,7 @@
 export type Unit = "grapheme" | "code_point" | "utf16";
 export type NewlineMode = "lf" | "crlf";
 export type ByteEncoding = "utf8" | "cp949" | "shift_jis";
-export type LimitBasis = "with_spaces" | "without_spaces" | "bytes";
+export type LimitBasis = "with_spaces" | "without_spaces" | "bytes" | "words";
 
 export interface CountRule {
   unit?: Unit;
@@ -27,6 +27,8 @@ export interface Counts {
   bytes: number;
   lines: number;
   unencodable: number;
+  /** 단어 수: 공백류로 나뉜 덩어리 수(영어 양식의 "500 words" 제한용) */
+  words: number;
   /** 레거시 인코딩 바이트가 근사치인지 여부(TS 폴백 전용) */
   approximate: boolean;
 }
@@ -137,7 +139,14 @@ export function count(text: string, rule: CountRule = {}): Counts {
   const extra = rule.newline === "crlf" ? newlines : 0;
 
   let without = "";
-  for (const ch of t) if (!isWhitespace(ch.codePointAt(0) ?? 0)) without += ch;
+  let words = 0;
+  let inWord = false;
+  for (const ch of t) {
+    const space = isWhitespace(ch.codePointAt(0) ?? 0);
+    if (!space) without += ch;
+    if (!space && !inWord) words += 1;
+    inWord = !space;
+  }
 
   const encoding = rule.encoding ?? "utf8";
   const legacy =
@@ -152,6 +161,7 @@ export function count(text: string, rule: CountRule = {}): Counts {
     lines: t.length === 0 ? 0 : newlines + 1,
     unencodable: legacy.unencodable,
     approximate: legacy.approximate,
+    words,
   };
 }
 
@@ -162,7 +172,9 @@ export function evaluate(counts: Counts, limit: Limit): LimitStatus {
       ? counts.chars_with_spaces
       : basis === "without_spaces"
         ? counts.chars_without_spaces
-        : counts.bytes;
+        : basis === "words"
+          ? counts.words
+          : counts.bytes;
   return {
     used,
     max: limit.max,

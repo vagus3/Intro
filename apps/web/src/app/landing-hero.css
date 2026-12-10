@@ -1,0 +1,110 @@
+/*
+ * 첫 화면(화면 높이만큼): 바탕에서 채용 사이트 타일이 제목 둘레를 회전목마처럼 돌고(three.js),
+ * 가운데 큰 제목·버튼이 그 위에 있다. 작성 영상은 바로 아래에서 일어선다.
+ * 색은 모두 테마 변수라 시스템 설정의 배경색(화이트·쿨 그레이)을 따른다.
+ */
+.landing-hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; place-items: center; min-height: calc(100svh - 4.5rem);
+  padding-block: clamp(3rem, 8vh, 6rem);
+  background: radial-gradient(ellipse 72% 58% at 50% 0%, var(--color-accent-wash), transparent 72%);
+}
+.landing-hero[data-mode="strip"] { min-height: 0; padding-block: clamp(3.25rem, 7.5vw, 6.25rem) clamp(2.5rem, 5vw, 4rem); }
+.hero-orbit { position: absolute; inset: 0; z-index: 0; opacity: 0; transition: opacity .9s ease; }
+.hero-orbit[data-ready] { opacity: 1; }
+.hero-orbit-canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+.hero-center { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
+.hero-center > * { pointer-events: auto; }
+/* 타일이 지나가도 글이 읽히게, 제목 뒤를 바탕색으로 살짝 덮는다 */
+.landing-hero[data-mode="orbit"] .hero-center::before {
+  content: ""; position: absolute; inset: -14% -10%; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-canvas) 82%, transparent), transparent);
+}
+.hero-center .product-label { justify-content: center; }
+.hero-center h1 { margin-block: 1.1rem 1.3rem; font-size: clamp(2.35rem, 5.1vw, 4.35rem); font-weight: 650; line-height: 1.2; letter-spacing: -.07em; }
+.hero-center .hero-intro { max-width: 34em; }
+.hero-center .hero-actions { justify-content: center; }
+.hero-note { margin-top: .85rem; color: var(--muted); font-size: .86rem; }
+
+/* 바뀌는 단어: 지금 단어만 자리를 차지하고, 나머지는 겹쳐서 숨어 있다 */
+.hero-swap { position: relative; display: inline-block; vertical-align: bottom; text-align: right; transition: width .5s cubic-bezier(.2,.75,.2,1); }
+.hero-swap em {
+  display: inline-block; white-space: nowrap;
+  font-family: var(--font-serif); font-weight: 580; font-style: normal; letter-spacing: -.06em; color: var(--blue);
+  transition: opacity .45s ease, transform .5s cubic-bezier(.2,.75,.2,1), filter .45s ease;
+}
+.hero-swap em:not([data-state="on"]) { position: absolute; top: 0; right: 0; opacity: 0; filter: blur(6px); pointer-events: none; }
+.hero-swap em[data-state="wait"] { transform: translateY(.5em); }
+.hero-swap em[data-state="out"] { transform: translateY(-.5em); }
+
+/* 채용 사이트 띠 */
+.hero-sites { width: min(100%, 58rem); margin-top: clamp(2.25rem, 4.5vw, 3.25rem); }
+.hero-sites > p { color: var(--muted); font-size: .84rem; font-weight: 600; }
+.hero-sites-row { display: flex; align-items: center; gap: .4rem; margin-top: .45rem; }
+.hero-marquee {
+  flex: 1; min-width: 0; display: flex; overflow: hidden; padding-block: .55rem;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+}
+.hero-marquee ul { display: flex; flex-shrink: 0; gap: .5rem; padding-right: .5rem; animation: hero-marquee 46s linear infinite; }
+.hero-marquee button {
+  min-height: 2.6rem; padding: .45rem 1rem; border: 1px solid var(--line); border-radius: 999px;
+  background: color-mix(in srgb, var(--color-sheet) 82%, transparent); color: var(--muted);
+  font-size: .92rem; font-weight: 600; white-space: nowrap; transition: color .16s, border-color .16s, background-color .16s;
+}
+.hero-marquee button:hover { color: var(--navy); border-color: var(--color-rule-strong); background: var(--color-sheet); }
+.hero-marquee button[aria-pressed="true"] { color: var(--blue); border-color: var(--blue); background: var(--color-accent-wash); }
+.hero-marquee:is(:hover, :focus-within) ul, .hero-sites[data-paused] .hero-marquee ul { animation-play-state: paused; }
+/* 키보드로 들어오면 멈춘 자리 대신 처음부터 보여서 고른 사이트가 가려지지 않게 */
+.hero-marquee:has(:focus-visible) ul { animation: none; }
+.hero-motion {
+  flex: none; display: grid; place-items: center; width: 2.5rem; height: 2.5rem;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--color-sheet); color: var(--muted);
+}
+.hero-motion:hover { color: var(--blue); border-color: var(--color-rule-strong); }
+@keyframes hero-marquee { to { transform: translateX(-100%); } }
+
+/* 3D 장면과 같은 일을 하는 사이트 버튼: 평소엔 숨기고 키보드로 들어오면 첫 화면 아래에 보인다 */
+.hero-sites-a11y { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hero-sites-a11y:focus-within {
+  z-index: 3; left: 50%; bottom: 1.25rem; width: min(calc(100% - 2rem), 60rem); height: auto; overflow: visible; clip-path: none; white-space: normal;
+  transform: translateX(-50%); padding: .7rem; border: 1px solid var(--line); border-radius: 1rem;
+  background: color-mix(in srgb, var(--color-sheet) 92%, transparent); box-shadow: 0 18px 40px -28px #17243a66;
+}
+.hero-sites-a11y ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
+.hero-sites-a11y button { min-height: 2.5rem; padding: .4rem .9rem; border: 1px solid var(--line); border-radius: 999px; background: var(--color-sheet); color: var(--muted); font-size: .9rem; font-weight: 600; }
+.hero-sites-a11y button[aria-pressed="true"] { color: var(--blue); border-color: var(--blue); background: var(--color-accent-wash); }
+.hero-motion-corner { position: absolute; z-index: 2; right: clamp(1rem, 3vw, 2rem); bottom: clamp(1rem, 3vw, 2rem); }
+
+/* 작성 영상: 아래에서 비스듬히 누워 있다가 스크롤하면 바로 선다 */
+.hero-video { margin-top: clamp(1rem, 3vw, 2rem); }
+.landing-hero[data-mode="strip"] + .hero-video { margin-top: 0; }
+.hero-tilt { perspective: 1800px; }
+.hero-tilt > * {
+  width: min(100%, 62rem); margin-inline: auto; transform-origin: 50% 0;
+  transform: rotateX(calc(var(--rise, 0) * 16deg + var(--tilt-x, 0) * -3deg)) rotateY(calc(var(--tilt-y, 0) * 4deg)) scale(calc(1 - var(--rise, 0) * .07));
+  transition: transform .3s cubic-bezier(.2,.75,.2,1);
+}
+.hero-tilt[data-still] > * { transform: none; }
+.hero-tilt .feature-video-frame { box-shadow: 0 30px 60px -38px #17243a59, 0 10px 24px -18px #344dbe40; }
+.hero-tilt figcaption { text-align: center; }
+
+@media (max-width: 45rem) {
+  .landing-hero { padding-block: 2.5rem 2rem; min-height: calc(100svh - 3.75rem); }
+  .hero-center h1 { font-size: clamp(2.2rem, 9.4vw, 3.2rem); margin-block: .8rem 1rem; }
+  /* 좁은 화면에서는 바뀌는 단어가 한 줄을 차지한다 */
+  .hero-swap { display: block; margin-inline: auto; text-align: center; }
+  .hero-swap em:not([data-state="on"]) { right: 50%; translate: 50% 0; }
+  .hero-sites { margin-top: 2rem; }
+  .hero-marquee button { min-height: 2.45rem; padding-inline: .85rem; font-size: .88rem; }
+}
+
+/* 움직임을 줄이면 띠는 멈춘 채로 사이트를 모두 보여 준다(바탕 빛은 마우스를 따라갈 때만) */
+@media (prefers-reduced-motion: reduce) {
+  .hero-marquee { -webkit-mask-image: none; mask-image: none; }
+  .hero-marquee ul { flex-wrap: wrap; flex-shrink: 1; justify-content: center; padding-right: 0; }
+  .hero-marquee ul[aria-hidden] { display: none; }
+}
+[data-reduce-motion] .hero-marquee { -webkit-mask-image: none; mask-image: none; }
+[data-reduce-motion] .hero-marquee ul { flex-wrap: wrap; flex-shrink: 1; justify-content: center; padding-right: 0; }
+[data-reduce-motion] .hero-marquee ul[aria-hidden] { display: none; }

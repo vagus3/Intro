@@ -16,14 +16,18 @@ const standalone = process.env.NEXT_STANDALONE === "1";
  * - 운영: 로그인 이후 화면은 어차피 동적이므로 proxy.ts에서 요청마다 nonce를 발급하는
  *   방식으로 바꾼다(docs/01-security.md 참고).
  * - 'wasm-unsafe-eval': Rust 글자수 엔진(WebAssembly) 컴파일에 필요하다.
+ * - 토스페이먼츠: 결제위젯 SDK(js.tosspayments.com)와 위젯·결제창 iframe, SDK의 API 호출을 허용한다.
  */
+const TOSS = "https://*.tosspayments.com";
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.tosspayments.com${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "font-src 'self'",
-  "connect-src 'self'",
+  `connect-src 'self' ${TOSS}`,
+  // 'self': 지원서 예시 양식(/bridge/sample-*.html)을 iframe으로 보여 준다
+  `frame-src 'self' ${TOSS}`,
   "object-src 'none'",
   "base-uri 'self'",
   // 소셜 로그인은 Django가 폼 제출을 각 제공자의 로그인 화면으로 넘긴다(form-action은 리다이렉트 대상에도 적용됨)
@@ -59,11 +63,18 @@ const nextConfig: NextConfig = {
   ...(staticExport
     ? {}
     : {
+        // 지원서 목록(/applications)은 지원 현황(/overview)으로 합쳤다. 작성실(/applications/[id])은 그대로.
+        // 정적 미리보기에서는 redirects가 동작하지 않아 app/(app)/applications/page.tsx가 안내와 링크를 보여 준다.
+        async redirects() {
+          return [{ source: "/applications", destination: "/overview", permanent: false }];
+        },
         async headers() {
           const samplePolicy = csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
           return [
             { source: "/(.*)", headers: securityHeaders },
-            ...["sample-career", "sample-essay"].map(name => ({
+            // 서비스 워커는 항상 최신을 받아야 알림 처리 변경이 바로 반영된다
+            { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
+            ...["sample-career", "sample-essay", "sample-ja", "sample-en"].map(name => ({
               source: "/bridge/" + name + ".html",
               headers: [{ key: "Content-Security-Policy", value: samplePolicy }],
             })),

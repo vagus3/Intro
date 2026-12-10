@@ -13,6 +13,7 @@ import {
   type AuthUser, type Authenticator,
 } from "@/lib/auth";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
+import { flushAllDocs } from "@/lib/doc-store";
 import { useCopy } from "@/components/display-preferences";
 import { UnavailableNotice } from "./auth-forms";
 import { applySession, markUnavailable, useSession } from "./use-session";
@@ -198,6 +199,7 @@ export function AccountSettings() {
   const [busy, setBusy] = useState(false);
   const [reauthThen, setReauthThen] = useState<null | { retry: () => Promise<void> }>(null);
   const [removing, setRemoving] = useState<Authenticator | null>(null);
+  const [unsavedSignOut, setUnsavedSignOut] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const user = session.status === "authenticated" ? session.user : null;
 
@@ -227,9 +229,12 @@ export function AccountSettings() {
     } catch (cause) { setMessage(failure(cause, t)); }
     finally { setBusy(false); }
   }
-  async function signOut() {
+  async function signOut(force = false) {
     setBusy(true);
     try {
+      // 이력서의 마지막 변경이 아직 저장되지 않았다면, 버릴지 한 번 묻는다.
+      if (!force && !(await flushAllDocs())) { setUnsavedSignOut(true); return; }
+      setUnsavedSignOut(false);
       applySession(await logout());
       setMessage(""); setAuthenticators([]);
       router.replace("/");
@@ -261,10 +266,10 @@ export function AccountSettings() {
       <section className="settings-group"><h2>{t("내 정보", "Profile")}</h2><div className="settings-list">
         <div className="setting-row"><div className="account-identity"><UserRound size={20} aria-hidden="true" />
           <div><strong>{user.email}</strong><p>{t("로그인과 확인 코드에 쓰는 이메일이에요.", "Used for sign-in and verification codes.")}</p></div></div>
-          <button type="button" className="auth-secondary" onClick={signOut} disabled={busy}><LogOut size={17} aria-hidden="true" />{t("로그아웃", "Sign out")}</button>
+          <button type="button" className="auth-secondary" onClick={() => void signOut()} disabled={busy}><LogOut size={17} aria-hidden="true" />{t("로그아웃", "Sign out")}</button>
         </div>
-        <div className="setting-row"><p>{t("이력서와 첨부 파일은 아직 계정이 아니라 이 브라우저에 저장돼요. 다른 기기에서 로그인해도 보이지 않아요.",
-          "Your résumé and attachments are still saved in this browser, not your account. They won't appear on other devices.")}</p></div>
+        <div className="setting-row"><p>{t("이력서(일본어판 포함)는 계정에 암호화해 저장돼 다른 기기에서도 이어서 쓸 수 있어요. 첨부 파일은 이 브라우저에만 있어요.",
+          "Your résumé (including the Japanese version) is saved to your account, encrypted, so you can keep using it on other devices. Attachments stay in this browser only.")}</p></div>
       </div></section>
 
       <section className="settings-group"><h2>{t("패스키", "Passkeys")}</h2><div className="settings-list">
@@ -311,6 +316,12 @@ export function AccountSettings() {
       </section>
       <p className="settings-status" role="status">{message}</p>
 
+      {unsavedSignOut && <ConfirmationDialog destructive
+        title={t("저장하지 않은 변경이 있어요", "You have unsaved changes")}
+        description={t("이력서의 마지막 변경을 계정에 저장하지 못했어요. 지금 로그아웃하면 이 변경은 사라져요.",
+          "Your last résumé change couldn't be saved to your account. Signing out now discards it.")}
+        confirmLabel={t("변경을 버리고 로그아웃", "Discard changes and sign out")}
+        onConfirm={() => signOut(true)} onDismiss={() => setUnsavedSignOut(false)}/>}
       {removing && <ConfirmationDialog destructive title={t("패스키를 삭제할까요?", "Remove this passkey?")}
         description={t("‘" + (removing.name || defaultName) + "’로는 더 이상 로그인할 수 없어요. 기기에 남은 패스키는 기기 설정에서 지우세요.",
           "You won't be able to sign in with “" + (removing.name || defaultName) + "”. Remove it from the device settings too.")}

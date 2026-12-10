@@ -17,6 +17,7 @@ struct PyCounts {
     bytes: usize,
     lines: usize,
     unencodable: usize,
+    words: usize,
 }
 
 impl From<tr::Counts> for PyCounts {
@@ -27,6 +28,7 @@ impl From<tr::Counts> for PyCounts {
             bytes: c.bytes,
             lines: c.lines,
             unencodable: c.unencodable,
+            words: c.words,
         }
     }
 }
@@ -131,7 +133,7 @@ mod intro_textrules {
         Ok(tr::count(text, &rule).into())
     }
 
-    /// 분량 제한 대비 상태. basis: "with_spaces" | "without_spaces" | "bytes"
+    /// 분량 제한 대비 상태. basis: "with_spaces" | "without_spaces" | "bytes" | "words"
     #[pyfunction]
     #[pyo3(signature = (text, max, *, basis = "with_spaces", min = None, unit = "grapheme", newline = "lf", encoding = "utf8", normalize = true))]
     #[allow(clippy::too_many_arguments)]
@@ -150,6 +152,7 @@ mod intro_textrules {
             "with_spaces" => tr::LimitBasis::WithSpaces,
             "without_spaces" => tr::LimitBasis::WithoutSpaces,
             "bytes" => tr::LimitBasis::Bytes,
+            "words" => tr::LimitBasis::Words,
             other => return Err(PyValueError::new_err(format!("unknown basis: {other}"))),
         };
         let s = tr::evaluate(&tr::count(text, &rule), &tr::Limit { max, min, basis });

@@ -5,7 +5,7 @@ import { FileText, PanelsTopLeft, SlidersHorizontal } from "lucide-react";
 import { useCopy } from "./display-preferences";
 
 const tabs = [
-  {href:"/dashboard", ko:"내 자기소개서", en:"My résumé", icon:FileText},
+  {href:"/dashboard", ko:"내 이력서", en:"My résumé", icon:FileText},
   {href:"/apply-assist", ko:"채용 양식에 작성", en:"Fill an application", icon:PanelsTopLeft},
   {href:"/writing-preferences", ko:"작성 환경", en:"Editor settings", icon:SlidersHorizontal},
 ];

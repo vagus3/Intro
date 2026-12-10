@@ -16,7 +16,7 @@ const TS_TYPES: &'static str = r#"
 export type Unit = "grapheme" | "code_point" | "utf16";
 export type NewlineMode = "lf" | "crlf";
 export type ByteEncoding = "utf8" | "cp949" | "shift_jis";
-export type LimitBasis = "with_spaces" | "without_spaces" | "bytes";
+export type LimitBasis = "with_spaces" | "without_spaces" | "bytes" | "words";
 
 export interface CountRule {
   unit?: Unit;
@@ -31,6 +31,7 @@ export interface Counts {
   bytes: number;
   lines: number;
   unencodable: number;
+  words: number;
 }
 
 export interface Limit {
