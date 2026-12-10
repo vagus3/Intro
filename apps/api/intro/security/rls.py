@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from uuid import UUID
@@ -28,6 +29,18 @@ def set_current_owner(user_id: UUID | str | None) -> None:
         cursor.execute(
             "SELECT set_config('app.user_id', %s, true)", ["" if user_id is None else str(user_id)]
         )
+
+
+def set_staff_scope(scope: str | None) -> None:
+    """현재 트랜잭션에 운영자 정책 범위를 설정(트랜잭션 종료 시 자동 해제).
+
+    운영자 정책이 있는 테이블에만 영향을 준다. 관리자 권한을 확인한 뒤에만 호출한다.
+    호출 지점은 intro/support/admin.py 하나로 묶는다.
+    """
+    if connection.vendor != "postgresql":
+        return
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT set_config('app.staff_scope', %s, true)", ["" if scope is None else scope])
 
 
 @contextmanager
@@ -75,5 +88,46 @@ def enable_owner_rls(*tables: str) -> migrations.RunPython:
         for table in tables:
             for sql in _backward_sql(table):
                 schema_editor.execute(sql)
+
+    return migrations.RunPython(forward, backward)
+
+
+_STAFF_SCOPE = re.compile(r"^[a-z][a-z_]{0,30}$")
+
+
+def _staff_forward_sql(table: str, scope: str) -> list[str]:
+    cond = f"current_setting('app.staff_scope', true) = '{scope}'"
+    return [
+        f'CREATE POLICY staff_{scope}_read ON "{table}" FOR SELECT USING ({cond})',
+        f'CREATE POLICY staff_{scope}_answer ON "{table}" FOR UPDATE USING ({cond}) WITH CHECK ({cond})',
+    ]
+
+
+def _staff_backward_sql(table: str, scope: str) -> list[str]:
+    return [
+        f'DROP POLICY IF EXISTS staff_{scope}_answer ON "{table}"',
+        f'DROP POLICY IF EXISTS staff_{scope}_read ON "{table}"',
+    ]
+
+
+def enable_staff_policy(table: str, scope: str) -> migrations.RunPython:
+    """운영자 정책 operation. 같은 범위로 SELECT·UPDATE만 허용하고 INSERT·DELETE는 허용하지 않는다.
+
+    `set_staff_scope(scope)`가 설정된 트랜잭션에서만 보인다. PostgreSQL에서만 실행된다.
+    """
+    if not _STAFF_SCOPE.fullmatch(scope):
+        raise ValueError(f"잘못된 운영자 범위: {scope!r}")
+
+    def forward(apps, schema_editor):
+        if schema_editor.connection.vendor != "postgresql":
+            return
+        for sql in _staff_forward_sql(table, scope):
+            schema_editor.execute(sql)
+
+    def backward(apps, schema_editor):
+        if schema_editor.connection.vendor != "postgresql":
+            return
+        for sql in _staff_backward_sql(table, scope):
+            schema_editor.execute(sql)
 
     return migrations.RunPython(forward, backward)

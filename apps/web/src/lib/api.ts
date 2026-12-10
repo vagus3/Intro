@@ -11,6 +11,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public detail: string,
+    /** 서버가 함께 보낸 오류 코드(예: identity_required, daily_limit). 없으면 빈 값. */
+    public code = "",
   ) {
     super(detail);
   }
@@ -27,7 +29,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => ({ detail: res.statusText }));
     // 401 + reauthentication_required → allauth 재인증(패스키) 흐름을 띄운다
-    throw new ApiError(res.status, body.detail ?? res.statusText);
+    throw new ApiError(res.status, body.detail ?? res.statusText, typeof body.code === "string" ? body.code : "");
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
