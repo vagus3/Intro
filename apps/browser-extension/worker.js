@@ -112,7 +112,7 @@ chrome.runtime.onMessage.addListener((request, sender, respond) => {
     if (!portal || portal.id !== sender.tab?.id || portal.doc !== sender.documentId || new URL(sender.url).origin !== portal.origin)
       throw new Error("Intro 작업실에서 확장 아이콘을 눌러 다시 연결하세요.");
     const [page] = await chrome.scripting.executeScript({target:destination(portal), func:() => location.href});
-    if (!isPortal(new URL(page.result))) throw new Error("Intro의 공고 사이트, 내 자기소개서 또는 채용 양식에 작성 화면을 여세요.");
+    if (!isPortal(new URL(page.result))) throw new Error("Intro의 채용 사이트, 내 이력서 또는 채용 양식에 작성 화면을 여세요.");
     if (request.op === "status") {
       const targets = await availableTargets(portal);
       return {targets:targets.map(item => ({connection:item.token, host:new URL(item.url).host, title:item.title, path:new URL(item.url).pathname,
@@ -146,11 +146,28 @@ chrome.runtime.onMessage.addListener((request, sender, respond) => {
         if (tab.windowId !== undefined) await chrome.windows.update(tab.windowId, {focused:true});
         return {};
       }
-      await chrome.scripting.executeScript({target:dest, files:["form.js"]});
-      const [reply] = await chrome.scripting.executeScript({target:dest, func:(url, operation) => {
-        if (location.href !== url) return {error:"지원서 주소가 바뀌었어요. 다시 연결하세요."};
-        return accessIntroForm(operation);
-      }, args:[target.url, request]});
+      // The posting page must still be the one the user connected.
+      const [top] = await chrome.scripting.executeScript({target:dest, func:() => location.href});
+      if (top.result !== target.url) throw new Error();
+      // Company career pages often embed the actual form (Greenhouse, Lever) in an iframe.
+      // Read every frame we may access and remember the one with the most fields for the following apply.
+      let frameId = target.frameId ?? 0;
+      if (request.op === "read") {
+        await chrome.scripting.executeScript({target:{tabId:target.id, allFrames:true}, files:["form.js"]}).catch(() =>
+          chrome.scripting.executeScript({target:dest, files:["form.js"]}));
+        const replies = await chrome.scripting.executeScript({target:{tabId:target.id, allFrames:true},
+          func:operation => typeof accessIntroForm === "function" ? accessIntroForm(operation) : null, args:[request]}).catch(() => []);
+        const usable = replies.filter(item => item.result && !item.result.error && Array.isArray(item.result.fields));
+        const best = usable.reduce((chosen, item) => !chosen || item.result.fields.length > chosen.result.fields.length ||
+          (item.result.fields.length === chosen.result.fields.length && item.frameId === 0) ? item : chosen, null);
+        if (!best) throw new Error();
+        frameId = best.frameId;
+        await session.set({[keyFor(target.token)]:{...target, frameId}});
+        return {...best.result, connection:target.token};
+      }
+      const frame = {tabId:target.id, frameIds:[frameId]};
+      await chrome.scripting.executeScript({target:frame, files:["form.js"]});
+      const [reply] = await chrome.scripting.executeScript({target:frame, func:operation => accessIntroForm(operation), args:[request]});
       if (!reply?.result || reply.result.error) throw new Error();
       return {...reply.result, connection:target.token};
     } catch {

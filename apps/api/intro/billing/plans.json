@@ -1,0 +1,16 @@
+{
+  "currency": "KRW",
+  "plans": [
+    {"id": "free", "name": "Free", "price": {"month": 0, "quarter": 0}, "tier": "basic",
+     "limits": {"daily": 5}},
+    {"id": "lite", "name": "Lite", "price": {"month": 9900, "quarter": 24900}, "tier": "advanced",
+     "limits": {"hourly": 60, "daily": 300}},
+    {"id": "frontier", "name": "Frontier", "price": {"month": 19900, "quarter": 49900}, "tier": "frontier",
+     "limits": {"hourly": 60, "daily": 300, "frontier": 100}}
+  ],
+  "periods": {"month": {"months": 1, "days": 30}, "quarter": {"months": 3, "days": 91}},
+  "trial": {"plan": "frontier", "days": 7, "frontier": 10},
+  "referral": {"days": 7, "redeem_days": 7},
+  "refund_days": 7,
+  "minimum_age": 19
+}

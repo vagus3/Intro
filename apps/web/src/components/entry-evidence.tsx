@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Download, File, Link2, Paperclip, Plus, X } from "lucide-react";
-import { validURL, type EntryLink } from "@/lib/experiences";
+import { maxLinks, validURL, type EntryLink } from "@/lib/experiences";
 import { getFile, listFiles, removeFiles, saveFiles, type Attachment } from "@/lib/resume-files";
 import { useCopy } from "./display-preferences";
 import { ConfirmationDialog } from "./confirmation-dialog";
@@ -58,9 +58,10 @@ export function EntryEvidence({owner,links,changeLinks}:Props) {
           onClick={()=>setRemoval({kind:"link",id:link.id,label:link.url || t("관련 링크 ","Related link ")+(index+1)})}><X size={16}/></button>}
         {link.url && !validURL(link.url) && <small>{t("http 또는 https 주소를 입력하세요.","Enter an http or https address.")}</small>}
       </div>)}
-      <button id={owner+"-add-link"} type="button" className="inline-add" onClick={()=>changeLinks(rows=>[...(rows.length ? rows : [{id:firstLink,url:""}]),{id:crypto.randomUUID(),url:""}])}><Plus size={15}/>{t("링크 추가","Add link")}</button>
+      <button id={owner+"-add-link"} type="button" className="inline-add" disabled={links.length>=maxLinks} onClick={()=>changeLinks(rows=>[...(rows.length ? rows : [{id:firstLink,url:""}]),{id:crypto.randomUUID(),url:""}])}><Plus size={15}/>{t("링크 추가","Add link")}</button>
     </div>
     <div><h4><Paperclip size={17}/>{t("첨부 파일","Attachments")}</h4>
+      <small>{t("첨부 파일은 이 브라우저에만 저장돼요.","Attachments are saved in this browser only.")}</small>
       <label className="file-picker"><span>{t("파일 선택","Choose files")}</span><span>{t("포트폴리오 · 발표 자료 · 이미지","Portfolio, slides or images")}</span>
         <input id={owner+"-add-file"} type="file" multiple disabled={busy} aria-label={t("경험 파일 첨부","Attach evidence files")} onChange={e=>{
           const selected=Array.from(e.target.files || []); e.target.value="";

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 
 import { DisplayPreferences } from "@/components/display-preferences";
+import { PushRegistrar } from "@/components/push-notifications";
 
 // 글꼴은 npm 패키지에서 셀프 호스팅(외부 CDN 없음 → CSP font-src 'self' 유지)
 import "@fontsource/ibm-plex-sans-kr/400.css";
@@ -30,7 +31,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className="h-full antialiased">
-      <body className="min-h-full"><DisplayPreferences>{children}</DisplayPreferences></body>
+      <body className="min-h-full"><DisplayPreferences>{children}</DisplayPreferences><PushRegistrar /></body>
     </html>
   );
 }
