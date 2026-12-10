@@ -11,6 +11,7 @@
   - **자동 갱신(카드)**: 토스페이먼츠 자동결제(빌링). 카드만 된다. 갱신 7일 전에 알리고, 설정에서 바로 끌 수 있다.
 - **본인확인**: 이메일 계정만으로도 결제 자체는 된다(결제 인증은 카드사·간편결제 앱이 한다). 다만 체험 중복·미성년자 결제 분쟁을 막기 위해 **처음 결제하거나 체험을 시작할 때 한 번 휴대폰 본인확인(토스인증)**을 받는다. 저장하는 것은 확인 여부·출생 연도·CI의 해시뿐이다.
 - **계정 페이지**(`/settings/billing`, "구독·사용량"): 등급, 기간, 자동 갱신, 오늘·이번 달 AI 사용량, 남은 Frontier 작업, 결제 내역과 영수증, 해지·환불.
+- **친구 초대**: 본인확인을 마친 회원은 초대 링크(코드)를 받는다. 친구가 그 링크로 가입하고 휴대폰 본인확인까지 마치면 초대한 회원에게 7일이 더해진다(체험이 끝났으면 Frontier 7일, 체험 중이면 체험 연장, 유료 이용 중이면 기간 연장). 처음 온 사람만 세고 한 사람은 한 번만 센다.
 - 결제 대행사 키가 없으면(지금) 결제 API는 "결제 준비 중"으로 답하고, 화면도 그렇게 보인다. 개발·시험용 **가짜 결제·가짜 본인확인**이 있어 로컬에서 전 과정을 돌려 볼 수 있다.
 
 ## 1. 요구 사항
@@ -19,6 +20,7 @@
 | --- | --- |
 | 요금제 | Free 0원(AI 하루 5회) · Lite 월 9,900원/3개월 24,900원(고급 자체 모델, 공정 사용 시간당 60·하루 300회) · Frontier 월 19,900원/3개월 49,900원(Lite + 프론티어 작업 월 100회) |
 | 체험 | 카드 없이 7일, Frontier 작업 10회, 계정·사람(본인확인 CI)마다 한 번 |
+| 친구 초대 | 초대한 친구가 가입(가입 후 7일 안에 코드 입력)하고 본인확인을 마치면 초대한 회원에게 7일. 처음 본인확인한 사람만, 한 사람은 한 번만 |
 | 결제 수단 | 카드, 카카오페이, 네이버페이, 페이코, 토스페이(그 밖에 토스페이먼츠 결제위젯이 보여 주는 수단) |
 | 환불 | 결제 후 7일 안·유료 기능 미사용이면 전액(갱신 결제 포함). 3개월 결제는 시작된 달을 월 정가로 빼고 환불. 월 결제는 7일·미사용 조건이 아니면 환불 없음 |
 | 법 | 자동 갱신 전 고지(여신전문금융업법 시행령, 2021-11-18), 간편한 해지, 청약철회 안내(전자상거래법), 거래 기록 5년 보관, 처리방침에 결제대행사·본인확인기관 표기 |
@@ -79,7 +81,7 @@ API(Django Ninja) /api/v1/billing/*
 
 | 모델 | 주요 필드 | 비고 |
 | --- | --- | --- |
-| `Subscription` | plan(free·lite·frontier), period(month·quarter), status(active·past_due·canceled·expired), auto_renew, current_period_start/end, trial_started_at/ends_at, customer_key, secret(봉인: billingKey, 카드사·마스킹 번호), retry_count | 회원당 한 행. 없으면 Free |
+| `Subscription` | plan(free·lite·frontier), period(month·quarter), status(active·past_due·canceled·expired), auto_renew, current_period_start/end, trial_started_at/ends_at, customer_key, secret(봉인: billingKey, 카드사·마스킹 번호), retry_count, bonus_days(체험 전에 받은 초대 보상) | 회원당 한 행. 없으면 Free |
 | `Payment` | order_id(유일), kind(one_time·billing_first·renewal), plan, period, amount, status(pending·done·failed·canceled·partial_canceled), method, easy_pay_provider, payment_key, approved_at, refunded_amount, receipt_url, failure_code | 결제 시도마다 한 행 |
 | `UsageEvent` | task(draft·feedback·recommend·translate), tier(basic·advanced·frontier), route(별칭), status(ok·fallback·error), latency_ms, chars_in/out, est_cost_krw, counted(free_daily·frontier) | 본문·프롬프트 없음 |
 | `IdentityVerification` | provider, verified_at, birth_year, ci_hash | 회원당 한 행 |
@@ -90,7 +92,9 @@ API(Django Ninja) /api/v1/billing/*
 | --- | --- |
 | `BillingClock` | owner_id, period_end, auto_renew, trial_ends_at, notice 상태. 갱신 작업이 RLS 밖에서 "누구를 처리할지"만 찾는다. 실제 처리는 `owner_scope(owner)` 안에서 |
 | `LedgerEntry` | order_id, payment_key, owner_id(탈퇴 시 NULL), amount, refunded, method, status, approved_at. 웹훅이 주문 주인을 찾는 색인 + 전자상거래법 5년 보관 장부(이름·연락처 없음) |
-| `IdentityKey` | ci_hash(유일), owner_id(탈퇴 시 NULL), trial_used_at. 1인 1체험 |
+| `IdentityKey` | ci_hash(유일), owner_id(탈퇴 시 NULL), trial_used_at, referred_at. 1인 1체험, 초대받은 친구로 한 번만 셈 |
+| `ReferralCode` | owner_id(회원당 하나, 탈퇴 시 삭제), code(8자, 유일). 친구가 입력한 코드로 초대한 회원을 찾는다 |
+| `Referral` | invitee_id(계정당 한 행, 탈퇴 시 NULL), inviter_id(탈퇴 시 NULL), code, status(pending·rewarded·rejected), reason, reward_days, rewarded_at. 두 계정에 걸치므로 전역. API는 요청한 회원의 행만 돌려준다 |
 
 ## 6. 흐름
 
@@ -117,13 +121,24 @@ API(Django Ninja) /api/v1/billing/*
 
 `POST /billing/trial` → 결제와 본인확인이 모두 켜져 있어야 함(아니면 503 `trial_unavailable`), `IdentityKey.trial_used_at`가 비어 있어야 함 → 7일, Frontier 작업 10회. 끝나기 2일 전 고지. 자동 결제 없음. 체험 중 유료로 결제하면 체험은 그 자리에서 끝난다.
 
-### 6.4 해지·환불
+### 6.4 친구 초대
+
+1. 코드: 본인확인을 마친 회원이 `GET /billing/referral`을 처음 부르면 만든다(`ABCDEFGHJKLMNPQRSTUVWXYZ23456789` 중 8자, 0·O·1·I 없음). 화면은 `ABCD-EFGH`로 보여 주고 링크는 `/auth/signup?invite=ABCDEFGH`.
+2. 입력: 가입 화면이 링크의 코드를 채워 둔다(직접 입력도 됨, 선택). 이메일 가입은 가입을 마친 직후, 소셜 가입은 돌아온 직후(코드는 그 탭의 sessionStorage에 1시간) `POST /billing/referral/redeem`. 가입 후 `redeem_days`(7일) 안에 계정마다 한 번, 회원당 시간당 10번까지(코드 맞혀 보기 방지). 입력되면 체험 화면으로 보낸다. 틀린 코드는 설정 › 구독·사용량 › 친구 초대에서 고쳐 입력한다.
+3. 판정: 친구가 본인확인을 마칠 때(`complete_identity`) 또는 이미 마쳤으면 입력할 때 한다. 보상하는 조건은 모두 맞아야 한다.
+   - 그 CI의 `IdentityKey`가 이 계정 것이고 가입 뒤에 만들어졌다(다른 계정·탈퇴한 계정으로 이미 확인한 사람이 아니다) → 아니면 `person_seen`.
+   - 초대받은 친구로 센 적이 없다(`referred_at`을 조건부 UPDATE로 채워 동시에 두 계정으로 와도 한 번만) → 아니면 `person_counted`.
+   - 초대한 회원과 다른 사람이다(CI 비교) → 아니면 `same_person`. 초대한 회원이 탈퇴했으면 `inviter_gone`.
+4. 보상(`grant_days`, 초대한 회원의 RLS 범위에서 하고 요청한 회원으로 되돌린다): 유료(active·past_due) → 기간 끝(=다음 자동 결제일)을 7일 미룬다(past_due는 active로) · 체험 중 → 체험 끝을 7일 미룬다 · 체험을 이미 썼으면 지금부터 Frontier 7일 · 체험 전이면 `bonus_days`에 쌓아 체험을 시작할 때 더한다(체험 기회를 대신 쓰지 않음). 체험 기간이 늘면 프론티어 작업도 7일마다 10회씩 는다. 커밋된 뒤 초대한 회원에게 메일(친구가 누구인지는 쓰지 않음).
+5. 결제와 본인확인이 모두 켜져 있을 때만 연다(체험과 같은 조건, 아니면 503 `referral_unavailable`). 받을 수 있는 보상의 상한은 두지 않았다. 필요하면 `plans.json`의 `referral`에 상한을 더한다.
+
+### 6.5 해지·환불
 
 - `POST /billing/auto-renew {enabled:false}`: 다음 갱신을 하지 않는다. 기간 끝까지는 그대로 쓴다.
 - `GET /billing/refund-quote` → 환불 가능 금액과 이유. `POST /billing/refund` → `POST /v1/payments/{paymentKey}/cancel {cancelReason, cancelAmount}` → 구독 즉시 종료 → Free.
 - 환불 규칙: 결제 후 7일 안 + 그 결제 이후 유료 등급 사용 기록(UsageEvent의 advanced·frontier) 없음 → 전액. 3개월 결제는 `결제액 − 시작된 달 수 × 월 정가`(0원 미만이면 0). 월 결제는 그 밖에 환불 없음.
 
-### 6.5 웹훅
+### 6.6 웹훅
 
 `POST /api/v1/billing/webhook`(로그인·CSRF 없음): `PAYMENT_STATUS_CHANGED`만 다룬다. 결제 상태 웹훅에는 서명이 없을 수 있어 **본문을 믿지 않고** `paymentKey`로 토스 API를 다시 조회해 그 결과만 쓴다(서명 헤더가 오고 `INTRO_TOSS_WEBHOOK_SECRET`이 있으면 서명도 확인). 장부(`LedgerEntry`)에 없는 주문, 장부의 paymentKey와 다른 키는 200으로 무시한다. 장부로 주인을 찾아 `owner_scope` 안에서 상태를 맞춘다(상점관리자에서 취소된 결제 → 구독 종료). 같은 이벤트가 여러 번 와도 결과가 같다. IP당 분당 600회 제한.
 
@@ -134,7 +149,7 @@ API(Django Ninja) /api/v1/billing/*
 | Free | 하루 5회(한국 시간 자정 기준, 모든 AI 작업 합산) | `basic` |
 | Lite | 시간당 60회, 하루 300회 | `advanced` |
 | Frontier | Lite와 같음. 초안·피드백은 남은 프론티어 작업이 있으면 `frontier`, 없으면 `advanced` | `frontier` / `advanced` |
-| 체험 | 7일 동안 Frontier와 같음, 프론티어 작업 10회 | 〃 |
+| 체험 | 7일 동안 Frontier와 같음, 프론티어 작업 10회(친구 초대로 늘면 7일마다 10회 더) | 〃 |
 
 - AI 뷰는 `intro/billing/gate.py`의 `admit(user, task)`로 들어온다: ① 등급과 상관없는 시간당 안전 한도(`allow_ai`, `INTRO_AI_RATE_LIMIT_PER_HOUR` 기본 120) → ② 등급 한도 확인 → ③ 받은 요청을 바로 1회로 기록(동시 요청으로 한도를 넘기지 못하게, PostgreSQL에서는 회원별 advisory lock) → 끝나면 `settle`로 결과(ok·error)·지연·출력 글자 수를 채운다. 실패(error)는 횟수에서 빠진다. 한도에 걸리면 429 `{detail, code: daily_limit|hourly_limit, plan}`.
 - **등급 한도는 결제를 켠 뒤(`INTRO_BILLING_PROVIDER`가 fake·toss)에만 적용**한다. 꺼져 있는 출시 전에는 안전 한도만 쓰고 사용 기록은 그대로 남긴다(사용량 화면·원가 추정용).
@@ -155,18 +170,21 @@ API(Django Ninja) /api/v1/billing/*
 | `POST /billing/auto/start`, `POST /billing/auto/complete` | 예 | 자동 갱신 등록·첫 결제 |
 | `POST /billing/auto-renew` | 예 | 자동 갱신 켜기·끄기 |
 | `GET /billing/refund-quote`, `POST /billing/refund` | 예 | 환불 |
+| `GET /billing/referral` | 예 | 내 초대 코드(본인확인 뒤)·초대 현황·체험 전 보너스·내가 입력한 코드와 결과 |
+| `POST /billing/referral/redeem` | 예 | 받은 초대 코드 입력(띄어쓰기·하이픈·소문자 허용) |
 | `POST /billing/webhook` | 아니오(서명·재조회) | 토스 웹훅 |
 
-오류 본문은 `{"detail": 안내 문장, "code": 코드}`: 결제 꺼짐 503 `billing_unavailable` · 체험 불가 503 `trial_unavailable` · 본인확인 필요 403 `identity_required` · 만 19세 미만 403 `minor` · 금액 불일치 400 `amount_mismatch` · 다른 계정의 customerKey 400 `customer_mismatch` · 대행사 거절 402 `payment_failed`/`card_register_failed` · 다른 등급 이용 중 409 `plan_conflict` · 체험 이미 사용 409 `trial_used` · 처리된 주문 409 `order_closed` · 환불 불가 409 `not_refundable`.
+오류 본문은 `{"detail": 안내 문장, "code": 코드}`: 결제 꺼짐 503 `billing_unavailable` · 체험 불가 503 `trial_unavailable` · 본인확인 필요 403 `identity_required` · 만 19세 미만 403 `minor` · 금액 불일치 400 `amount_mismatch` · 다른 계정의 customerKey 400 `customer_mismatch` · 대행사 거절 402 `payment_failed`/`card_register_failed` · 다른 등급 이용 중 409 `plan_conflict` · 체험 이미 사용 409 `trial_used` · 처리된 주문 409 `order_closed` · 환불 불가 409 `not_refundable` · 친구 초대 꺼짐 503 `referral_unavailable` · 없는 코드 404 `referral_invalid` · 이미 입력 409 `referral_used` · 입력 기간 지남 409 `referral_expired` · 내 코드 409 `referral_self` · 입력 횟수 초과 429 `referral_rate_limited`.
 
-내 데이터 내보내기(`POST /me/export`)에 `billing`(구독·결제 내역·본인확인 연도·AI 사용 기록 최근 5,000건)을 넣는다. 빌링키는 넣지 않는다. 탈퇴하면 소유 데이터는 지워지고 장부는 주인 없이(금액·일시·수단만) 5년 보관된다. 남은 구독 기간은 사라지므로, 탈퇴 화면은 환불 가능 금액이 있으면 먼저 환불하라고 안내한다.
+내 데이터 내보내기(`POST /me/export`)에 `billing`(구독·결제 내역·본인확인 연도·AI 사용 기록 최근 5,000건, 초대 코드와 초대 기록 — 친구가 누구인지는 빼고)을 넣는다. 빌링키는 넣지 않는다. 탈퇴하면 소유 데이터는 지워지고 장부는 주인 없이(금액·일시·수단만) 5년 보관된다. 남은 구독 기간은 사라지므로, 탈퇴 화면은 환불 가능 금액이 있으면 먼저 환불하라고 안내한다.
 
 ## 9. 화면
 
 - **요금제** `/pricing`(로그인 없이): 화면 폭을 채우는 3열 카드(Free·Lite·Frontier, 가운데 Lite 강조 대신 Frontier "가장 많이 찾는" 표시는 하지 않음 — 실제 데이터가 없으므로), 월·3개월 전환(3개월은 월 환산 가격과 할인율), 카드마다 제공 내용 목록, 결제 버튼, 아래에 등급 비교 표·환불·자동 갱신 안내·자주 묻는 질문.
 - **결제** `/checkout`: 주문 요약 → 결제 방식(한 번 결제 / 자동 갱신) → 본인확인 → 약관 동의(자동 갱신이면 "매월 ○일 ○원 자동 결제" 별도 체크) → 결제위젯.
 - **결과** `/checkout/success`, `/checkout/fail`.
-- **구독·사용량** `/settings/billing`: 등급 배지, 기간·다음 결제일, 자동 갱신 스위치, 사용량 막대(오늘 AI, 이번 달 Frontier), 본인확인 상태, 결제 내역·영수증, 환불 견적과 요청.
+- **구독·사용량** `/settings/billing`: 등급 배지, 기간·다음 결제일, 자동 갱신 스위치, 사용량 막대(오늘 AI, 이번 달 Frontier), 친구 초대(내 코드·링크 복사·공유·현황, 새 회원의 코드 입력), 본인확인 상태, 결제 내역·영수증, 환불 견적과 요청. 체험이 끝난 Free 회원에게는 "친구 초대하고 7일 더"를 보여 준다.
+- **회원가입** `/auth/signup?invite=코드`: 초대 안내와 코드가 채워진 "초대 코드(선택)" 칸. 형식이 틀리면 가입 전에 알린다.
 - 사이드바 계정 영역과 설정에 등급 배지(Free 기본).
 
 ## 10. 설정(환경 변수)

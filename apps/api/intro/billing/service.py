@@ -166,6 +166,10 @@ def complete_identity(user, tx_id: str) -> IdentityVerification:
         subject_id=user.pk,
         meta={"adult": adult, "provider": identity.provider_name()},
     )
+    # 초대 코드로 가입한 친구면 처음 보는 사람인지 보고 초대한 회원에게 보상한다(미성년자도 한 사람으로 셈).
+    from .referrals import settle_for
+
+    settle_for(user, now=timezone.now())
     if not adult:
         raise BillingError(
             403,
@@ -192,13 +196,62 @@ def start_trial(user, now: datetime | None = None) -> Subscription:
     if sub.trial_started_at or (key and key.trial_used_at):
         raise BillingError(409, "trial_used", "체험은 한 사람당 한 번만 쓸 수 있어요.")
     trial = plans.trial()
+    # 체험 전에 받아 둔 친구 초대 보상을 체험 기간에 더한다.
+    days = trial["days"] + sub.bonus_days
     sub.trial_started_at = now
-    sub.trial_ends_at = now + timedelta(days=trial["days"])
+    sub.trial_ends_at = now + timedelta(days=days)
+    bonus, sub.bonus_days = sub.bonus_days, 0
     sub.save()
     IdentityKey.objects.filter(ci_hash=iv.ci_hash).update(trial_used_at=now)
     sync_clock(sub)
-    record("billing.trial.start", actor=user, subject_id=user.pk, meta={"days": trial["days"]})
+    record("billing.trial.start", actor=user, subject_id=user.pk, meta={"days": days, "bonus_days": bonus})
     return sub
+
+
+def trial_used(owner_id, sub: Subscription | None = None) -> bool:
+    """이 계정이나 같은 사람(본인확인 CI)이 체험을 이미 썼는지. owner_scope(owner_id) 안에서 부른다."""
+    sub = sub if sub is not None else Subscription.objects.filter(owner_id=owner_id).first()
+    if sub is not None and sub.trial_started_at:
+        return True
+    iv = IdentityVerification.objects.filter(owner_id=owner_id).first()
+    return bool(iv) and IdentityKey.objects.filter(ci_hash=iv.ci_hash, trial_used_at__isnull=False).exists()
+
+
+def grant_days(owner_id, days: int, now: datetime | None = None) -> str:
+    """친구 초대 보상: 무료로 쓰는 기간을 days일 더한다. owner_scope(owner_id) 안에서 부른다.
+
+    - 유료 이용 중이면 이용 기간을 늘린다(자동 갱신이면 다음 결제도 그만큼 늦어진다). → "paid"
+    - 체험 중이면 체험이 끝나는 날을 늘린다. → "trial"
+    - 체험을 이미 썼으면 지금부터 Frontier를 다시 연다(체험과 같은 혜택). → "window"
+    - 체험 전이면 받아 두었다가 체험을 시작할 때 더한다. 체험 기회를 대신 써 버리지 않는다. → "banked"
+    """
+    now = now or timezone.now()
+    extra = timedelta(days=days)
+    state = entitlements.standing(owner_id, now)
+    sub = Subscription.objects.filter(owner_id=owner_id).first()
+    if sub is None:
+        sub = Subscription(owner_id=owner_id, customer_key=secrets.token_hex(16))
+    if state.plan != "free" and not state.trial:
+        sub.current_period_end = max(sub.current_period_end or now, now) + extra
+        if sub.status == Subscription.Status.PAST_DUE:
+            # 결제를 다시 시도하던 중이면 받은 기간이 끝날 때 새로 결제한다.
+            sub.status = Subscription.Status.ACTIVE
+            sub.retry_count = 0
+            sub.next_retry_at = None
+        applied = "paid"
+    elif state.trial:
+        sub.trial_ends_at = sub.trial_ends_at + extra
+        applied = "trial"
+    elif trial_used(owner_id, sub):
+        sub.trial_started_at = now
+        sub.trial_ends_at = now + extra
+        applied = "window"
+    else:
+        sub.bonus_days += days
+        applied = "banked"
+    sub.save()
+    sync_clock(sub)
+    return applied
 
 
 # --- 주문(한 번 결제) -----------------------------------------------------------
@@ -667,6 +720,8 @@ EXPORT_USAGE_LIMIT = 5000
 
 def export_data(user) -> dict:
     """내 데이터 내보내기용. 빌링키는 넣지 않고 카드사·가린 번호만 넣는다."""
+    from .referrals import export_data as referral_export
+
     sub = Subscription.objects.filter(owner_id=user.pk).first()
     iv = identity_of(user)
     secret = sub.secret if sub is not None and sub.secret_ct is not None else None
@@ -682,10 +737,12 @@ def export_data(user) -> dict:
             "current_period_end": _iso(sub.current_period_end),
             "trial_started_at": _iso(sub.trial_started_at),
             "trial_ends_at": _iso(sub.trial_ends_at),
+            "bonus_days": sub.bonus_days,
             "card": {"company": secret.get("card_company", ""), "number": secret.get("card_number", "")}
             if secret and secret.get("billing_key")
             else None,
         },
+        "referral": referral_export(user),
         "payments": [
             {
                 "order_id": p.order_id,
@@ -739,6 +796,24 @@ def notify_renewal(user, sub: Subscription) -> None:
         f"{when:%Y년 %m월 %d일}에 등록한 카드로 {amount:,}원이 결제돼요. "
         "원하지 않으면 그 전에 설정 › 구독·사용량에서 자동 갱신을 끄세요.",
     )
+
+
+def notify_referral_reward(user, sub: Subscription | None, *, days: int, applied: str) -> None:
+    """초대한 친구가 가입을 마쳐 보상을 받았다고 알린다. 친구가 누구인지는 쓰지 않는다."""
+    if applied == "paid" and sub is not None and sub.current_period_end:
+        when = timezone.localtime(sub.current_period_end)
+        body = f"지금 쓰는 {plans.plan(sub.plan).name} 이용 기간이 {when:%Y년 %m월 %d일}까지 늘었어요."
+        if sub.auto_renew:
+            body += " 다음 자동 결제도 그날로 미뤄졌어요."
+    elif applied in ("trial", "window") and sub is not None and sub.trial_ends_at:
+        when = timezone.localtime(sub.trial_ends_at)
+        body = f"{when:%Y년 %m월 %d일 %H:%M}까지 Frontier를 써요. 끝나도 자동으로 결제되지 않아요."
+    else:
+        body = f"체험을 시작하면 {days}일이 더해져요. 설정 › 구독·사용량에서 체험을 시작할 수 있어요."
+    # 유료 회원은 Frontier가 아니라 지금 요금제의 기간이 늘어난다.
+    gained = {"paid": f"이용 기간이 {days}일 늘었어요", "trial": f"체험이 {days}일 늘었어요"}
+    subject = "[intro] 친구 초대로 " + gained.get(applied, f"Frontier {days}일을 받았어요")
+    _notify(user, subject, "초대한 친구가 가입을 마쳤어요. " + body)
 
 
 def notify_trial_end(user, sub: Subscription) -> None:

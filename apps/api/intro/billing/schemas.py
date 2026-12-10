@@ -29,10 +29,16 @@ class TrialOut(Schema):
     frontier: int
 
 
+class ReferralTermsOut(Schema):
+    days: int = Field(description="친구 한 명이 가입을 마칠 때마다 초대한 회원이 더 받는 일수.")
+    redeem_days: int = Field(description="친구가 가입하고 초대 코드를 입력할 수 있는 날 수.")
+
+
 class PlansOut(Schema):
     currency: str
     plans: list[PlanOut]
     trial: TrialOut
+    referral: ReferralTermsOut
     refund_days: int
     minimum_age: int
 
@@ -168,6 +174,41 @@ class IdentityStartOut(Schema):
 
 class IdentityCompleteIn(Schema):
     tx_id: str = Field(min_length=1, max_length=200)
+
+
+class RedeemedOut(Schema):
+    code: str = Field(description="내가 입력한 초대 코드.")
+    status: Literal["pending", "rewarded", "rejected"] = Field(
+        description="pending: 내 본인확인을 기다림, rewarded: 초대한 친구가 보상을 받음, "
+        "rejected: 보상 대상 아님."
+    )
+    redeemed_at: datetime
+
+
+class ReferralOut(Schema):
+    available: bool = Field(description="친구 초대를 쓸 수 있는지(결제와 본인확인이 모두 켜짐).")
+    code: str | None = Field(
+        description="내 초대 코드(8자). 휴대폰 본인확인을 마친 회원만 받고, "
+        "그 전이거나 초대가 닫혀 있으면 null."
+    )
+    reward_days: int = Field(description="친구 한 명마다 더 받는 일수.")
+    redeem_days: int = Field(description="친구가 가입하고 코드를 입력할 수 있는 날 수.")
+    invited: int = Field(description="내 코드를 입력한 친구 수.")
+    rewarded: int = Field(description="본인확인을 마쳐 보상이 된 친구 수.")
+    pending: int = Field(description="아직 본인확인을 하지 않은 친구 수.")
+    earned_days: int = Field(description="지금까지 받은 보상 일수.")
+    bonus_days: int = Field(description="체험 전에 받아 둔 일수. 체험을 시작하면 체험 기간에 더해져요.")
+    redeemed: RedeemedOut | None = Field(description="내가 입력한 초대 코드(없으면 null).")
+    can_redeem: bool = Field(
+        description="지금 초대 코드를 입력할 수 있는지(가입 뒤 기간 안, 아직 입력 안 함)."
+    )
+    redeem_until: datetime | None = Field(description="초대 코드를 입력할 수 있는 마지막 시각.")
+
+
+class RedeemIn(Schema):
+    code: str = Field(
+        min_length=1, max_length=32, description="친구에게 받은 초대 코드. 하이픈·띄어쓰기는 무시."
+    )
 
 
 class RefundQuoteOut(Schema):

@@ -17,6 +17,8 @@ POST /billing/auto/complete    카드 등록 결과(authKey)로 빌링키 발급
 POST /billing/auto-renew       자동 갱신 켜기·끄기
 GET  /billing/refund-quote     지금 환불하면 돌려받는 금액
 POST /billing/refund           환불(남은 기간 해지)
+GET  /billing/referral         친구 초대: 내 초대 코드·현황, 내가 입력한 코드
+POST /billing/referral/redeem  친구의 초대 코드 입력(가입하고 7일 안, 한 번)
 
 웹훅(POST /api/v1/billing/webhook)은 Ninja 밖의 일반 뷰다(webhook.py).
 """
@@ -28,8 +30,8 @@ from ninja import Router
 
 from intro.openapi import CSRF_FAILED, UNAUTHORIZED, ErrorItem, docs
 
-from . import entitlements, gateway, identity, plans, service
-from .models import IdentityKey, Payment, Subscription
+from . import entitlements, gateway, identity, plans, referrals, service
+from .models import Payment, Subscription
 from .schemas import (
     AutoCompleteIn,
     AutoCompleteOut,
@@ -46,6 +48,8 @@ from .schemas import (
     PaymentOut,
     PlansOut,
     PlanStatusOut,
+    RedeemIn,
+    ReferralOut,
     RefundOut,
     RefundQuoteOut,
 )
@@ -66,6 +70,20 @@ CONFLICT: ErrorItem = (
 )
 PAYMENT_FAILED: ErrorItem = (402, "대행사가 결제를 거절함(`payment_failed`, `card_register_failed`).")
 BAD_REQUEST: ErrorItem = (400, "금액이 주문과 다름(`amount_mismatch`), 잘못된 요금제(`invalid_plan`) 등.")
+REFERRAL_ERRORS: list[ErrorItem] = [
+    (400, "초대 코드 형식이 잘못됨."),
+    (404, "없는 초대 코드(`referral_invalid`)."),
+    (
+        409,
+        "이미 초대 코드를 입력함(`referral_used`), 내 코드(`referral_self`), 가입하고 입력 기간이 지남"
+        "(`referral_expired`). 본문에 `code`가 있음.",
+    ),
+    (429, "짧은 시간에 너무 여러 번 입력함(`referral_rate_limited`)."),
+    (
+        503,
+        '친구 초대가 닫혀 있음(결제·본인확인 꺼짐). 본문 `{"detail": ..., "code": "referral_unavailable"}`.',
+    ),
+]
 LIST_LIMIT = 24
 
 
@@ -97,10 +115,7 @@ def me_payload(user) -> dict:
     next_payment = None
     if sub is not None and state.auto_renew and not state.trial and state.period_end and card:
         next_payment = {"at": state.period_end, "amount": plan.amount(sub.period)}
-    iv = service.identity_of(user)
-    trial_used = bool(sub and sub.trial_started_at) or bool(
-        iv and IdentityKey.objects.filter(ci_hash=iv.ci_hash, trial_used_at__isnull=False).exists()
-    )
+    trial_used = service.trial_used(user.pk, sub)
     return {
         "plan": state.plan,
         "plan_name": plan.name,
@@ -360,3 +375,37 @@ def refund(request):
     _require_enabled()
     quote = service.refund(request.user)
     return {"refund": _quote_payload(quote), "me": me_payload(request.user)}
+
+
+@router.get(
+    "/referral",
+    response=ReferralOut,
+    operation_id="getReferral",
+    summary="친구 초대",
+    description=(
+        "내 초대 코드와 현황(가입한 친구·받은 일수), 내가 입력한 초대 코드. "
+        "초대 코드는 휴대폰 본인확인을 마친 회원에게 처음 열 때 만들어져요. "
+        "결제와 본인확인이 켜져 있을 때만 열려요(`available`)."
+    ),
+    openapi_extra=docs(UNAUTHORIZED),
+)
+def referral(request):
+    return referrals.status_for(request.user)
+
+
+@router.post(
+    "/referral/redeem",
+    response=ReferralOut,
+    operation_id="redeemReferral",
+    summary="초대 코드 입력",
+    description=(
+        "가입하고 7일 안에 친구의 초대 코드를 한 번 입력해요. "
+        "휴대폰 본인확인을 마친 처음 보는 사람이면 초대한 친구가 7일을 더 받아요"
+        "(체험 중이면 체험 연장, 체험을 다 썼으면 Frontier 7일, 유료 이용 중이면 기간 연장, "
+        "체험 전이면 체험을 시작할 때 더함). 이미 본인확인을 했으면 바로 판정해요."
+    ),
+    openapi_extra=docs(UNAUTHORIZED, CSRF_FAILED, *REFERRAL_ERRORS),
+)
+def referral_redeem(request, payload: RedeemIn):
+    referrals.redeem(request.user, payload.code)
+    return referrals.status_for(request.user)

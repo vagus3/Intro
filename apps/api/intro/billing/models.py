@@ -1,9 +1,10 @@
-"""구독·결제·본인확인·AI 사용량.
+"""구독·결제·본인확인·AI 사용량·친구 초대.
 
 사용자 소유 모델(RLS): Subscription, Payment, UsageEvent, IdentityVerification.
-전역 모델(소유자 RLS 없음, 개인정보 없음): BillingClock, LedgerEntry, IdentityKey.
+전역 모델(소유자 RLS 없음, 개인정보 없음): BillingClock, LedgerEntry, IdentityKey, ReferralCode, Referral.
 - 갱신 작업과 웹훅은 사용자 세션이 없으므로 전역 모델로 "누구의 일인지"만 찾고,
   실제 처리는 owner_scope(그 사용자) 안에서 한다.
+- 친구 초대는 두 계정(초대한 회원·친구)에 걸치므로 전역 모델로 두고, API가 본인 것만 돌려준다.
 """
 
 from __future__ import annotations
@@ -50,6 +51,8 @@ class Subscription(OwnedModel):
     customer_key = models.CharField(max_length=64, blank=True, default="")
     retry_count = models.PositiveSmallIntegerField(default=0)
     next_retry_at = models.DateTimeField(null=True, blank=True)
+    # 체험을 시작하기 전에 받은 친구 초대 보상(일). 체험을 시작할 때 체험 기간에 더하고 0으로 돌린다.
+    bonus_days = models.PositiveSmallIntegerField(default=0)
     secret_ct = models.BinaryField(editable=False, null=True)
     # {"billing_key": ..., "card_company": ..., "card_number": "4330****"} — 카드 번호는 토스가 가린 값
     secret = SealedJSON("secret_ct")
@@ -187,7 +190,56 @@ class IdentityKey(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     trial_used_at = models.DateTimeField(null=True, blank=True)
+    # 이 사람이 초대받은 친구로 세어진 시각. 한 사람은 한 번만 센다(계정을 새로 만들어도).
+    referred_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self) -> str:
         return self.ci_hash[:12]
+
+
+class ReferralCode(models.Model):
+    """회원마다 하나인 초대 코드(전역). 친구가 입력한 코드로 초대한 회원을 찾는다. 무작위 값뿐이다."""
+
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    code = models.CharField(max_length=16, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return self.code
+
+
+class Referral(models.Model):
+    """친구가 초대 코드를 입력한 기록(계정마다 한 번).
+
+    친구가 본인확인을 마치고 처음 보는 사람이면 초대한 회원에게 보상을 준다(rewarded).
+    보상하지 않으면 rejected와 이유(reason)를 남긴다. 이름·연락처는 없다.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "친구 본인확인 대기"
+        REWARDED = "rewarded", "보상 지급"
+        REJECTED = "rejected", "보상 없음"
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    # 친구가 탈퇴하면 비운다: 초대한 회원이 받은 보상 기록은 남고 친구를 가리키는 값만 없어진다.
+    invitee = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    inviter = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    code = models.CharField(max_length=16)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    # 보상하지 않은 이유: person_seen(이 계정 전에 본인확인한 사람) · person_counted(이미 초대받은 친구로 셈)
+    # · same_person(초대한 회원과 같은 사람) · inviter_gone(초대한 회원이 탈퇴)
+    reason = models.CharField(max_length=32, blank=True, default="")
+    reward_days = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    rewarded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["inviter", "status"], name="billing_referral_inviter")]
+
+    def __str__(self) -> str:
+        return f"{self.code} {self.status}"
