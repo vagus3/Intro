@@ -7,6 +7,7 @@ from asgiref.sync import async_to_sync
 from django.test import AsyncClient, Client
 
 from intro.ai.providers import get_provider
+from intro.ai.retrieval import CACHE
 from intro.applications.models import AnswerVersion
 from intro.audit.models import AuditEvent
 from intro.billing.models import UsageEvent
@@ -91,8 +92,14 @@ def test_rejects_bad_requests(user, client_for):
     assert post(client, body(items=[{"id": "x", "title": "빈 경험"}])).status_code == 400
     assert post(client, body(question={"prompt": ""})).status_code == 400
     assert post(client, body(question={"prompt": "문항", "limit_basis": "lines"})).status_code == 400
-    too_many = [{"id": f"i{n}", "action": "행동"} for n in range(7)]
+    too_many = [{"id": f"i{n}", "action": "행동"} for n in range(31)]
     assert post(client, body(items=too_many)).status_code == 400
+    twice = [{"id": "same", "action": "행동"}, {"id": "same", "action": "다른 행동"}]
+    assert post(client, body(items=twice)).status_code == 400
+    many_talent = {"company": "한빛", "role": "웹", "talent": [f"인재상 {n}" for n in range(13)]}
+    assert post(client, body(posting=many_talent)).status_code == 400
+    assert post(client, body(posting={"company": "한빛", "required": "React"})).status_code == 400
+    assert post(client, body(avoid_item_ids="entry:a1")).status_code == 400
 
 
 def test_needs_login(db):
@@ -104,3 +111,96 @@ def test_shares_the_ai_limit(user, settings):
     assert stream(user, body())[0].status_code == 200
     res, _ = stream(user, body())
     assert res.status_code == 429 and json.loads(res.content)["code"] == "hourly_limit"
+
+
+def candidates():
+    """후보 8개: 협업 이야기 2개와 기술 이야기 1개, 나머지는 문항과 상관없는 경험."""
+    rows = [
+        {"id": "c:cafe", "title": "카페 아르바이트", "action": "손님 응대와 재고 정리"},
+        {
+            "id": "c:hack",
+            "title": "교내 해커톤",
+            "action": "기획 방향이 달라 생긴 갈등을 회의로 조율하고 역할을 나눔",
+        },
+        {"id": "c:perf", "title": "대시보드 성능 개선", "action": "React 가상 스크롤로 4.2초를 1.6초로"},
+        {
+            "id": "c:club",
+            "title": "동아리 회장",
+            "action": "팀원들과 협업해 행사 운영, 의견이 다를 때 합의 규칙을 만듦",
+        },
+    ]
+    rows += [{"id": f"c:etc{n}", "title": f"기타 경험 {n}", "result": "자격증 취득"} for n in range(4)]
+    return rows
+
+
+def teamwork(**overrides):
+    return body(
+        posting={
+            "company": "한빛테크",
+            "role": "프론트엔드",
+            "talent": ["동료와 기준을 맞추며 협업하는 사람"],
+            "required": ["React"],
+            "preferred": ["접근성"],
+        },
+        question={"prompt": "협업 과정에서 갈등을 조율한 경험을 쓰세요.", "limit_max": 300},
+        items=candidates(),
+        **overrides,
+    )
+
+
+def test_picks_experiences_that_fit_the_question_and_sends_only_those(user):
+    _, got = stream(user, teamwork())
+    done = got[-1][1]
+    assert done["retrieval"] == "keyword"
+    used = done["used_item_ids"]
+    assert used[:2] == ["c:hack", "c:club"] or used[:2] == ["c:club", "c:hack"]
+    assert "c:cafe" not in used and not any(item.startswith("c:etc") for item in used)
+    reasons = {row["id"]: row["reasons"] for row in done["evidence"]}
+    assert "갈등" in reasons["c:hack"] and "협업" in reasons["c:club"]
+    sent = get_provider().requests[-1]["user"]
+    assert "교내 해커톤" in sent and "카페 아르바이트" not in sent  # 고른 경험만 모델에 보낸다
+    assert set(done["cited_item_ids"]) <= set(used)
+
+
+def test_puts_talent_and_skills_in_the_posting_block(user):
+    stream(user, teamwork())
+    request = get_provider().requests[-1]
+    posting = request["user"].split("</posting>")[0]
+    assert "<talent>동료와 기준을 맞추며 협업하는 사람</talent>" in posting
+    assert 'required="React"' in posting and 'preferred="접근성"' in posting
+    assert "인재상 문구를 그대로 옮기거나" in request["system"]
+    assert "협업·갈등" in request["system"]  # 문항 유형 안내(CAG)도 함께 붙는다
+
+
+def test_avoid_item_ids_moves_used_stories_down(user):
+    _, got = stream(user, teamwork(avoid_item_ids=["c:hack"]))
+    used = got[-1][1]["used_item_ids"]
+    assert used[0] == "c:club" and used.index("c:hack") > 0
+
+
+def test_usage_and_audit_record_what_was_sent_without_text(user):
+    stream(user, teamwork())
+    with owner_scope(user.pk):
+        usage = UsageEvent.objects.get()
+    sent_items = 3  # 협업 2개 + 기술 1개(필수 기술 React)
+    meta = AuditEvent.objects.get(action="ai.draft").meta
+    assert meta["items"] == sent_items and meta["candidates"] == 8 and meta["retrieval"] == "keyword"
+    assert meta["chars"] == usage.chars_in  # 검색 뒤 실제로 보낸 글자 수로 고친다
+    assert "해커톤" not in json.dumps(meta, ensure_ascii=False)
+
+
+def test_semantic_search_uses_masked_text_when_configured(user, settings, monkeypatch):
+    settings.INTRO_EMBED_URL = "http://embed.test/v1"
+    CACHE.clear()
+    seen: list[str] = []
+
+    def fake_embed(self, texts):
+        seen.extend(texts)
+        return [[1.0, 0.0] if "해커톤" in text else [0.0, 1.0] for text in texts]
+
+    monkeypatch.setattr("intro.ai.retrieval.OpenAICompatibleEmbedder.embed", fake_embed)
+    payload = teamwork()
+    payload["items"][1]["action"] += " 김지원이 정리, 010-1234-5678"
+    _, got = stream(user, payload)
+    assert got[-1][1]["retrieval"] == "hybrid"
+    assert seen and all("김지원" not in text and "010-1234-5678" not in text for text in seen)

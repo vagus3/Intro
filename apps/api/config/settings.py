@@ -289,6 +289,13 @@ INTRO_LLM_MODEL = env("INTRO_LLM_MODEL")
 # 단계별 경로(basic·advanced·frontier)와 예비 경로. JSON, 형식은 intro/ai/routing.py. 비우면 위 단일 제공자.
 INTRO_LLM_ROUTES = env("INTRO_LLM_ROUTES", "") or ""
 INTRO_AI_RATE_LIMIT_PER_HOUR = int(env("INTRO_AI_RATE_LIMIT_PER_HOUR", "120") or 120)
+# 경험 근거 찾기(intro/ai/retrieval.py)의 의미 검색(선택). OpenAI 호환 /embeddings 주소
+# (예: 맥 미니의 Ollama http://mac-mini.local:11434/v1, 모델 bge-m3). 비우면 키워드 검색(BM25)만 쓴다.
+# 보내는 글은 개인정보를 가린 경험·문항이고, 결과 벡터는 프로세스 메모리에만 잠깐 둔다(저장하지 않음).
+INTRO_EMBED_URL = env("INTRO_EMBED_URL")
+INTRO_EMBED_MODEL = env("INTRO_EMBED_MODEL", "bge-m3")
+INTRO_EMBED_API_KEY = env("INTRO_EMBED_API_KEY")
+INTRO_EMBED_TIMEOUT = float(env("INTRO_EMBED_TIMEOUT", "8") or 8)
 
 # Web Push(VAPID). 두 키는 `python manage.py vapid`로 만든다. 개인키는 시크릿 매니저에 둔다.
 # 키가 없으면 푸시는 꺼진 상태로 동작하고(설정 API 503), 나머지 기능에는 영향이 없다.

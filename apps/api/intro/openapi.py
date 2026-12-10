@@ -437,6 +437,8 @@ GENERATE_DESCRIPTION = """답변 하나의 초안을 AI로 만들고, 결과를 
 흘려보냅니다.
 
 - 결과는 답변 버전(AI 초안)으로 저장되며, 사용자가 '적용'하기 전까지 답변 본문에는 반영되지 않습니다.
+- `experience_ids`를 보내면 그 경험 카드(최대 6개)를 씁니다.
+보내지 않으면 내 경험 카드 가운데 문항에 맞는 것을 검색해 6개까지 고릅니다(키워드 BM25, 설정하면 의미 검색).
 - 생성은 요청 연결과 분리된 백그라운드 작업으로 실행됩니다. 연결이 끊겨도 끝까지 진행되고, 끝나면 푸시 알림을
 보냅니다.
 - 다른 AI 기능과 같은 한도(등급 한도와 시간당 안전 한도)를 나눠 씁니다. 넘으면 429와 `code`.
@@ -460,6 +462,15 @@ class AiDraftPosting(BaseModel):
             "보내면 그 사이트의 양식 기준을 프롬프트에 함께 넣습니다. 모르는 값은 무시합니다."
         ),
     )
+    talent: list[str] = Field(
+        default_factory=list,
+        max_length=draft.LIST_ITEMS,
+        description=f"공고의 인재상 문구(각 {draft.LIST_CHARS}자 이하). 경험 검색과 프롬프트에 씁니다.",
+    )
+    required: list[str] = Field(
+        default_factory=list, max_length=draft.LIST_ITEMS, description="필수 기술(경험 검색에서 무게가 큼)."
+    )
+    preferred: list[str] = Field(default_factory=list, max_length=draft.LIST_ITEMS, description="우대 기술.")
 
 
 class AiDraftQuestion(BaseModel):
@@ -488,8 +499,16 @@ class AiDraftRequest(BaseModel):
     question: AiDraftQuestion
     items: list[AiDraftItem] = Field(
         min_length=1,
-        max_length=draft.MAX_ITEMS,
-        description=f"근거로 쓸 경험 1~{draft.MAX_ITEMS}개(내용이 하나는 있어야 함).",
+        max_length=draft.MAX_CANDIDATES,
+        description=(
+            f"경험 후보 1~{draft.MAX_CANDIDATES}개(내용이 하나는 있어야 함, id는 겹치지 않게). "
+            f"서버가 문항에 맞는 {draft.MAX_ITEMS}개까지 골라 그것만 AI에 보냅니다."
+        ),
+    )
+    avoid_item_ids: list[str] = Field(
+        default_factory=list,
+        max_length=draft.MAX_CANDIDATES,
+        description="다른 문항에서 이미 쓴 경험 id. 점수를 낮춰 문항마다 다른 이야기를 쓰게 합니다.",
     )
     tone: str = Field(default=TONE_DEFAULT, max_length=draft.TONE_CHARS, description="글의 어조.")
     name: str | None = Field(
@@ -497,18 +516,31 @@ class AiDraftRequest(BaseModel):
     )
 
 
+class AiDraftEvidence(BaseModel):
+    id: str = Field(description="경험 ID(요청의 id).")
+    reasons: list[str] = Field(description="경험 글에 들어 있던 공고·문항 낱말(최대 3개). 없으면 빈 목록.")
+
+
 class AiDraftDone(BaseModel):
     text: str = Field(description="최종 초안 본문(저장하지 않음).")
     counts: Counts = Field(description="최종 본문의 글자수.")
     status: LimitStatus | None = Field(description="분량 제한 판정. 제한이 없으면 null.")
     cited_item_ids: list[str] = Field(description="본문이 근거로 쓴 경험 ID(요청의 id).")
+    used_item_ids: list[str] = Field(description="검색으로 골라 AI에 보낸 경험 ID(맞는 순서).")
+    evidence: list[AiDraftEvidence] = Field(description="고른 경험마다 고른 이유(공고·문항 낱말).")
+    retrieval: str = Field(
+        description="검색 방식: hybrid(키워드+의미), keyword, order(신호 없음, 받은 순서)."
+    )
     provider: str = Field(
         description="요금제 단계 이름(basic·advanced·frontier). 모델 이름은 알리지 않습니다."
     )
 
 
-DRAFT_DESCRIPTION = """작업실에서 고른 경험으로 문항 하나의 초안을 쓰고, Server-Sent Events로 흘려보냅니다.
+DRAFT_DESCRIPTION = """작업실에서 경험으로 문항 하나의 초안을 쓰고, Server-Sent Events로 흘려보냅니다.
 
+- 경험 후보를 30개까지 받아, 문항·인재상·필수/우대 기술에 맞는 경험을 6개까지 골라 그것만 AI에 보냅니다
+(RAG: 키워드 BM25 + 설정하면 의미 검색, 순위 합치기). 사이트 양식 기준과 문항 유형 안내는 프롬프트 앞에
+붙입니다(TAG·CAG).
 - 서버에 공고·답변·경험 카드를 만들지 않고 요청에 담긴 글로만 씁니다.
 - 결과도 저장하지 않습니다(적용은 화면에서 사용자가 고릅니다).
 - 이름·연락처 같은 개인정보는 보내기 전에 가리고 결과에서 되돌립니다. 감사 기록에는 개수와 글자 수만 남깁니다.
@@ -517,7 +549,7 @@ DRAFT_DESCRIPTION = """작업실에서 고른 경험으로 문항 하나의 초�
 | 이벤트 | data |
 | --- | --- |
 | `delta` | `{"text": "..."}` |
-| `done` | `{"text", "counts", "status", "cited_item_ids", "provider"}` |
+| `done` | `AiDraftDone`: 본문·글자수·분량 판정·근거(cited_item_ids)·고른 경험(used_item_ids·evidence) |
 | `error` | `{"detail": "..."}` |
 """
 
@@ -632,6 +664,7 @@ def extra_paths() -> tuple[dict, dict]:
         AiGenerateDone,
         AiGenerateError,
         AiDraftRequest,
+        AiDraftEvidence,
         AiDraftDone,
     ]
     for model in models:
