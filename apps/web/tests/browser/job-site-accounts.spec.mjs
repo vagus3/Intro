@@ -45,6 +45,9 @@ test("확장이 본 로그인 상태를 보여 주고, 가입 페이지 열기·
   await popup.close();
   await expect(jobkorea).toContainText("가입 페이지 열어 봄");
 
+  // 가입과 로그인이 한 화면인 곳은 버튼 하나
+  await expect(row(page, "원티드").getByRole("link", {name:"원티드 회원가입·로그인 (새 탭)"})).toHaveAttribute("href", /^https:\/\/id\.wanted\.co\.kr\/login\?/);
+
   // 주소를 모르는 곳은 첫 화면을 열고 그렇게 안내한다.
   const incruit = row(page, "인크루트");
   await expect(incruit.getByRole("link", {name:"인크루트 사이트 열기 (새 탭)"})).toHaveAttribute("href", "https://www.incruit.com/");

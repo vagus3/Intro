@@ -38,6 +38,9 @@ test("가입·로그인 버튼: 확인한 주소만 바로 열고 나머지는 �
     { kind: "signup", url: "https://example.com/join" },
     { kind: "login", url: "https://example.com/" },
   ]);
+  // 가입과 로그인이 한 화면(원티드 OneID, MyGreenhouse)이면 버튼 하나
+  assert.deepEqual(accountLinks(byId("wanted")).map(link => link.kind), ["both"]);
+  assert.deepEqual(accountLinks(byId("greenhouse")), [{ kind: "both", url: "https://my.greenhouse.io/users/sign_in" }]);
   assert.deepEqual(accountLinks(byId("incruit")), [{ kind: "home", url: "https://www.incruit.com/" }]);
   assert.deepEqual(accountLinks(byId("workday")), []);
 });

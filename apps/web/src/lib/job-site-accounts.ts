@@ -118,11 +118,12 @@ export function summarizeAccounts(list: SiteAccount[], known: KnownSites) {
   };
 }
 
-export type AccountLink = { kind: "signup" | "login" | "home"; url: string };
+export type AccountLink = { kind: "signup" | "login" | "both" | "home"; url: string };
 
-/** 확인한 가입·로그인 주소만 바로 연다. 모르는 쪽은 사이트 첫 화면을 연다. */
+/** 확인한 가입·로그인 주소만 바로 연다. 모르는 쪽은 사이트 첫 화면을 연다. 가입과 로그인이 한 화면이면 버튼 하나. */
 export function accountLinks(site: Pick<Site, "home" | "signup" | "login">): AccountLink[] {
   if (!site.signup && !site.login) return site.home ? [{ kind: "home", url: site.home }] : [];
+  if (site.signup && site.signup === site.login) return [{ kind: "both", url: site.signup }];
   return [
     { kind: "signup", url: site.signup || site.home },
     { kind: "login", url: site.login || site.home },

@@ -56,6 +56,7 @@ function StatusIcon({status}: {status: AccountStatus}) {
 }
 
 function linkLabel(link: AccountLink, t: Copy) {
+  if (link.kind === "both") return t("회원가입·로그인", "Sign up or sign in");
   if (link.kind === "signup") return t("회원가입", "Sign up");
   if (link.kind === "login") return t("로그인", "Sign in");
   return t("사이트 열기", "Open site");
@@ -87,7 +88,7 @@ export function AccountSites({connection, hidden}: {connection: ReturnType<typeo
       </div>
       {(note || homeOnly) && <p className="account-note">{[note, homeOnly ? t("첫 화면에서 회원가입하거나 로그인하세요.", "Use the sign-up or sign-in button on the home page.") : ""].filter(Boolean).join(" ")}</p>}
       <div className="account-actions">
-        {links.map(link => <a key={link.kind} className={"account-button" + (link.kind === "signup" && !joined ? " primary" : "")}
+        {links.map(link => <a key={link.kind} className={"account-button" + ((link.kind === "signup" || link.kind === "both") && !joined ? " primary" : "")}
           href={link.url} target="_blank" rel="noopener noreferrer"
           aria-label={t(name + " " + linkLabel(link, t) + " (새 탭)", linkLabel(link, t) + " on " + name + " (new tab)")}
           onClick={() => changeAccounts(list => markOpened(list, site.id, now()))}>

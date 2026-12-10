@@ -22,19 +22,25 @@
 | `signup`, `login` | 확인한 가입·로그인 주소. 모르면 빈 값 |
 | `accountNote`, `accountNoteEn` | 짧은 안내(doda는 이메일이 회원 ID, Workday는 회사마다 계정 등) |
 
-2026-12-11에 각 사이트 첫 화면(또는 회원가입 첫 화면)의 링크에서 확인한 주소:
+2026-12-11에 각 사이트 첫 화면(또는 회원가입 첫 화면)의 링크를 직접 열어 확인한 주소.
+링크가 스크립트 버튼인 곳(원티드·KOREC·리쿠나비·MyGreenhouse)은 사용자의 Chrome에서 버튼을 눌러 이동한 주소를 확인했다.
 
 | 사이트 | 회원가입 | 로그인 |
 |---|---|---|
+| 원티드 | Wanted OneID 한 화면: `id.wanted.co.kr/login?service=wanted&before_url=…` | (같은 화면) |
 | 사람인 | `/zf_user/member/registration/join` | `/zf_user/auth` |
 | 잡코리아 | `/Join/M_Regist` | `/Login/Login_Tot.asp?rDBName=GG&re_url=/`(개인회원 GG, 기업회원은 GI) |
 | 마이나비2028 | `/28/pc/registtop/displayRegistTop/index`(My CareerID 등록부터) | `/28/pc/common/displayRelayScreen/displayForLogin` |
+| KOREC | `app.korec.kr/register` | `app.korec.kr/login` |
 | マイナビ転職 | `/registration-form/` | `/login/` |
 | doda | `/dcfront/member/memberRegist/?entry_id=26&carry_id=5000000509&carry_class=k` | `/dcfront/login/login/?url=/index.html` |
+| MyGreenhouse | 이메일 보안 코드 한 화면: `my.greenhouse.io/users/sign_in` | (같은 화면) |
 | LinkedIn | `/signup`(외부 안내 글로 확인) | `/uas/login`(LinkedIn 도움말) |
 
-- 클릭 추적용 `usrclk` 값은 뺐다(그 사이트 안의 버튼 위치 이름이라 Intro에서 쓰면 틀린 값이 된다).
-- 원티드(첫 화면 오류, `id.wanted.jobs`는 robots 차단), 인크루트(robots 차단), 리쿠나비·KOREC(링크가 스크립트로만 열려 주소가 보이지 않음), MyGreenhouse(오류)는 확인하지 못해 첫 화면을 연다.
+- 가입과 로그인이 한 화면이면(`signup`과 `login`이 같으면) 버튼 하나('회원가입·로그인')만 보인다.
+- 클릭 추적용 `usrclk` 값은 뺐다(그 사이트 안의 버튼 위치 이름이라 Intro에서 쓰면 틀린 값이 된다). 원티드 OneID의 `client_id`·`message_key`는 빼도 같은 화면이 열리는 것을 확인했다.
+- 리쿠나비: 첫 화면 버튼이 리쿠르트ID(`point.recruit.co.jp`) 화면으로 넘어가는데, 주소에 방문마다 바뀌는 값(`state`)이 들어 있어 바로 열 수 없다 → 첫 화면을 열고 안내한다.
+- 인크루트와 LinkedIn 첫 화면은 사이트가 자동 접근을 막아(robots) 확인하지 않았다. 인크루트는 첫 화면을 연다.
 - 마이나비는 해마다 주소가 바뀐다(`/2028/`, `/28/`). 졸업 연도가 바뀌면 이 표를 고친다.
 
 사이트가 주소를 바꾸면 이 표와 `job-sites.json`만 고치면 된다(단위 시험이 주소가 그 사이트 도메인 안에 있는지 본다).
