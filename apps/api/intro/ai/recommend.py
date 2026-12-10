@@ -30,6 +30,22 @@ GAP_CHARS = 200
 HOW_CHARS = 300
 MAX_GAPS = 5
 
+# 요청 한도. parse_request와 API 문서(intro/openapi.py)가 같은 값을 쓴다.
+COMPANY_CHARS = 120
+ROLE_CHARS = 120
+TALENT_LINES, TALENT_CHARS = 10, 150
+SKILLS_MAX, SKILL_CHARS = 15, 40  # 필수·우대 기술 각각
+QUESTIONS_MAX, QUESTION_CHARS = 10, 300
+ITEM_ID_CHARS = 80
+ITEM_TITLE_CHARS = 120
+ITEM_TEXT_CHARS = 1500
+ITEM_PERIOD_CHARS = 60
+TAGS_MAX, TAG_CHARS = 5, 20
+NAME_CHARS = 60
+# 출력 토큰: 기본 600 + 항목당 200, 최대 4000. 온도는 낮게(같은 입력에 비슷한 추천).
+OUTPUT_TOKENS_BASE, OUTPUT_TOKENS_PER_ITEM, OUTPUT_TOKENS_MAX = 600, 200, 4000
+TEMPERATURE = 0.2
+
 
 class InvalidRecommendation(ValueError):
     pass
@@ -91,12 +107,12 @@ def parse_request(payload: object) -> RecommendInput:
     posting = payload.get("posting")
     if not isinstance(posting, dict):
         raise InvalidRecommendation("공고 정보가 없어요.")
-    company = _text(posting.get("company"), limit=120, required=True)
-    role = _text(posting.get("role"), limit=120)
-    talent = _list(posting.get("talent"), max_count=10, max_len=150)
-    required = _list(posting.get("required"), max_count=15, max_len=40)
-    preferred = _list(posting.get("preferred"), max_count=15, max_len=40)
-    questions = _list(posting.get("questions"), max_count=10, max_len=300)
+    company = _text(posting.get("company"), limit=COMPANY_CHARS, required=True)
+    role = _text(posting.get("role"), limit=ROLE_CHARS)
+    talent = _list(posting.get("talent"), max_count=TALENT_LINES, max_len=TALENT_CHARS)
+    required = _list(posting.get("required"), max_count=SKILLS_MAX, max_len=SKILL_CHARS)
+    preferred = _list(posting.get("preferred"), max_count=SKILLS_MAX, max_len=SKILL_CHARS)
+    questions = _list(posting.get("questions"), max_count=QUESTIONS_MAX, max_len=QUESTION_CHARS)
 
     raw_items = payload.get("items")
     if not isinstance(raw_items, list) or not 1 <= len(raw_items) <= MAX_ITEMS:
@@ -106,25 +122,25 @@ def parse_request(payload: object) -> RecommendInput:
     for entry in raw_items:
         if not isinstance(entry, dict):
             raise InvalidRecommendation("항목 형식이 올바르지 않아요.")
-        item_id = _text(entry.get("id"), limit=80, required=True)
+        item_id = _text(entry.get("id"), limit=ITEM_ID_CHARS, required=True)
         if item_id in seen:
             raise InvalidRecommendation("같은 항목이 두 번 들어 있어요.")
         seen.add(item_id)
         kind = entry.get("kind")
         if kind not in KIND_LABEL:
             raise InvalidRecommendation("항목 종류가 올바르지 않아요.")
-        tags = _list(entry.get("tags"), max_count=5, max_len=20)
+        tags = _list(entry.get("tags"), max_count=TAGS_MAX, max_len=TAG_CHARS)
         items.append(
             RecItem(
                 id=item_id,
                 kind=kind,
-                title=_text(entry.get("title"), limit=120, required=True),
-                text=_text(entry.get("text"), limit=1500),
-                period=_text(entry.get("period"), limit=60),
+                title=_text(entry.get("title"), limit=ITEM_TITLE_CHARS, required=True),
+                text=_text(entry.get("text"), limit=ITEM_TEXT_CHARS),
+                period=_text(entry.get("period"), limit=ITEM_PERIOD_CHARS),
                 tags=tags,
             )
         )
-    name = _text(payload.get("name"), limit=60) or None
+    name = _text(payload.get("name"), limit=NAME_CHARS) or None
     inp = RecommendInput(company, role, talent, required, preferred, questions, items, name)
     if inp.total_chars() > MAX_TOTAL_CHARS:
         raise InvalidRecommendation("보낼 내용이 너무 길어요.")
@@ -254,7 +270,7 @@ async def recommend(
         provider,
         system=system,
         user=user,
-        max_tokens=min(4000, 600 + 200 * count),
-        temperature=0.2,
+        max_tokens=min(OUTPUT_TOKENS_MAX, OUTPUT_TOKENS_BASE + OUTPUT_TOKENS_PER_ITEM * count),
+        temperature=TEMPERATURE,
     )
     return parse_output(output, refs, len(inp.questions), tokens)

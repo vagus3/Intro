@@ -197,3 +197,13 @@ def test_public_docs_pages_are_served(client, db):
     spec = client.get("/api/v1/openapi.json")
     assert spec.status_code == 200
     assert len(spec.json()["paths"]) == len(_schema()["paths"])
+
+
+def test_allauth_spec_is_served_in_public_mode_when_pyyaml_is_installed(client, db):
+    """개발 의존성 pyyaml이 있으면 로그인 API 명세(/_allauth/openapi.json)도 공개 모드에서 볼 수 있다."""
+    pytest.importorskip("yaml")
+    if not settings.HEADLESS_SERVE_SPECIFICATION:
+        pytest.skip("INTRO_API_DOCS가 public이 아님")
+    res = client.get("/_allauth/openapi.json")
+    assert res.status_code == 200
+    assert "/_allauth/browser/v1/auth/session" in res.json()["paths"]

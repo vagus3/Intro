@@ -9,6 +9,7 @@ from copy import deepcopy
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from intro.ai import recommend as rec
 from intro.ai.feedback import ITEM_CHARS as FEEDBACK_ITEM_CHARS
 from intro.ai.feedback import MAX_IMPROVEMENTS, MAX_STRENGTHS, QUOTE_CHARS, SUGGESTION_CHARS, SUMMARY_CHARS
 from intro.ai.recommend import FIT_CHARS, GAP_CHARS, HOW_CHARS, MAX_GAPS
@@ -216,7 +217,7 @@ OWNER_HEADER = {
 
 TONE_DEFAULT = "담백하고 구체적으로, 과장 없이"
 TONE_MAX = 60  # stream.py: [:60]으로 잘라 쓴다(거절하지 않음)
-RECOMMEND_KINDS = ["skill", "trait", "activity", "career", "project"]
+RECOMMEND_KINDS = list(rec.KIND_LABEL)  # 추천 항목 종류(recommend.py와 같은 목록)
 
 
 class AiTranslateItem(BaseModel):
@@ -313,29 +314,49 @@ class AiFeedbackResponse(BaseModel):
 
 
 class AiRecommendPosting(BaseModel):
-    company: str = Field(max_length=120, description="회사명(필수, 120자 이하).")
-    role: str = Field(default="", max_length=120, description="직무(120자 이하).")
+    company: str = Field(
+        max_length=rec.COMPANY_CHARS, description=f"회사명(필수, {rec.COMPANY_CHARS}자 이하)."
+    )
+    role: str = Field(default="", max_length=rec.ROLE_CHARS, description=f"직무({rec.ROLE_CHARS}자 이하).")
     talent: list[str] = Field(
-        default_factory=list, max_length=10, description="인재상 줄 목록(줄당 150자 이하)."
+        default_factory=list,
+        max_length=rec.TALENT_LINES,
+        description=f"인재상 줄 목록(줄당 {rec.TALENT_CHARS}자 이하).",
     )
     required: list[str] = Field(
-        default_factory=list, max_length=15, description="필수 기술(항목당 40자 이하)."
+        default_factory=list,
+        max_length=rec.SKILLS_MAX,
+        description=f"필수 기술(항목당 {rec.SKILL_CHARS}자 이하).",
     )
     preferred: list[str] = Field(
-        default_factory=list, max_length=15, description="우대 기술(항목당 40자 이하)."
+        default_factory=list,
+        max_length=rec.SKILLS_MAX,
+        description=f"우대 기술(항목당 {rec.SKILL_CHARS}자 이하).",
     )
     questions: list[str] = Field(
-        default_factory=list, max_length=10, description="문항 목록(문항당 300자 이하)."
+        default_factory=list,
+        max_length=rec.QUESTIONS_MAX,
+        description=f"문항 목록(문항당 {rec.QUESTION_CHARS}자 이하).",
     )
 
 
 class AiRecommendItem(BaseModel):
-    id: str = Field(max_length=80, description="보관함 항목 ID. 응답에 그대로 돌려줍니다.")
+    id: str = Field(max_length=rec.ITEM_ID_CHARS, description="보관함 항목 ID. 응답에 그대로 돌려줍니다.")
     kind: str = Field(description=f"항목 종류: {', '.join(RECOMMEND_KINDS)}.")
-    title: str = Field(max_length=120, description="항목 제목(필수).")
-    text: str = Field(default="", max_length=1500, description="항목 내용(1500자 이하).")
-    period: str = Field(default="", max_length=60, description="기간 표기(60자 이하).")
-    tags: list[str] = Field(default_factory=list, max_length=5, description="태그(최대 5개, 각 20자 이하).")
+    title: str = Field(max_length=rec.ITEM_TITLE_CHARS, description="항목 제목(필수).")
+    text: str = Field(
+        default="", max_length=rec.ITEM_TEXT_CHARS, description=f"항목 내용({rec.ITEM_TEXT_CHARS}자 이하)."
+    )
+    period: str = Field(
+        default="",
+        max_length=rec.ITEM_PERIOD_CHARS,
+        description=f"기간 표기({rec.ITEM_PERIOD_CHARS}자 이하).",
+    )
+    tags: list[str] = Field(
+        default_factory=list,
+        max_length=rec.TAGS_MAX,
+        description=f"태그(최대 {rec.TAGS_MAX}개, 각 {rec.TAG_CHARS}자 이하).",
+    )
 
 
 class AiRecommendRequest(BaseModel):
@@ -349,7 +370,7 @@ class AiRecommendRequest(BaseModel):
             f"전체 글자 합계는 {RECOMMEND_MAX_TOTAL}자 이하."
         ),
     )
-    name: str | None = Field(default=None, max_length=60, description="지원자 이름(가림 처리용).")
+    name: str | None = Field(default=None, max_length=rec.NAME_CHARS, description="지원자 이름(가림 처리용).")
 
 
 class AiRecommendPerItem(BaseModel):
