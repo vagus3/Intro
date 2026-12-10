@@ -8,6 +8,8 @@ from ninja.security import SessionAuth
 
 from intro.accounts.api import router as accounts_router
 from intro.applications.api import router as applications_router
+from intro.billing.api import router as billing_router
+from intro.billing.service import BillingError
 from intro.notify.api import router as notify_router
 from intro.openapi import API_DESCRIPTION, API_TAGS, SHARED_SCHEMAS, extra_paths
 from intro.security.rls import set_current_owner
@@ -73,3 +75,10 @@ api.add_router("/vault/bank", bank_router)
 api.add_router("/", applications_router)
 api.add_router("/push", notify_router)
 api.add_router("/support", support_router)
+api.add_router("/billing", billing_router)
+
+
+@api.exception_handler(BillingError)
+def billing_error(request, exc: BillingError):
+    """결제 오류는 화면이 다음 행동(본인확인, 요금제 안내 등)을 고를 수 있게 code를 함께 보낸다."""
+    return api.create_response(request, {"detail": exc.message, "code": exc.code}, status=exc.status)

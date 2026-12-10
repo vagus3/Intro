@@ -11,6 +11,7 @@ from pydantic import Field
 from intro import textrules
 from intro.applications.models import JobPosting
 from intro.audit.service import record
+from intro.billing.service import export_data as billing_export
 from intro.openapi import CSRF_FAILED, REAUTH, TAG_ACCOUNT, UNAUTHORIZED, docs
 from intro.security.crypto import vault
 from intro.support.models import Inquiry
@@ -110,8 +111,8 @@ def _bank_data(user, kind: str):
     operation_id="exportMyData",
     summary="내 데이터 내보내기",
     description=(
-        "계정, 프로필, 이력서(원본·일본어판), 보관함 항목과 공고별 이력서, 경험 카드, 지원 공고와 문항 "
-        "답변을 "
+        "계정, 프로필, 이력서(원본·일본어판·영문판), 보관함 항목과 공고별 이력서, 경험 카드, "
+        "지원 공고와 문항 답변, 구독·결제 내역과 AI 사용 기록을 "
         "복호화해 JSON으로 내려줍니다. 최근 5분 안에 재인증해야 하며, 내보내기 사실은 감사 기록에 남습니다."
     ),
     tags=[TAG_ACCOUNT],
@@ -151,6 +152,7 @@ def export_my_data(request):
             }
             for i in Inquiry.objects.for_owner(user)
         ],
+        "billing": billing_export(user),
         "postings": [
             {
                 "company": p.company,

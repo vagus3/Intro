@@ -244,3 +244,61 @@ export function mergeVariants(server: ResumeVariant[], local: ResumeVariant[]): 
   }
   return out;
 }
+
+// --- 자동 작성에 쓰기 ---------------------------------------------------------
+
+/** 자동 작성이 읽는 이력서 모양(experiences.ts의 ResumeRecord와 맞음). */
+export type TailorableRecord = {
+  profile: { body: string; motivation: string };
+  entries: Array<{ id: string; kind: string; result: string }>;
+};
+
+const TAILORED_KINDS = new Set(["career", "project"]);
+
+/**
+ * 공고별 이력서를 덮은 이력서 사본. 기본 이력서는 바꾸지 않는다.
+ * - 자기소개·지원 동기: 공고별 문구가 있으면 그것을 쓴다.
+ * - 경력·프로젝트: 공고별 이력서에 넣은 것만 그 순서로(공고용 성과 문구가 있으면 바꿔서). 하나도 고르지
+ *   않았으면 기본 이력서 그대로. 학력 같은 다른 항목은 그대로 둔다.
+ */
+export function tailoredRecord<R extends TailorableRecord>(record: R, variant: ResumeVariant): R {
+  const byId = new Map(record.entries.map(entry => [entry.id, entry]));
+  const chosen = variant.order
+    .filter(ref => ref.startsWith("entry:"))
+    .map(ref => byId.get(ref.slice("entry:".length)))
+    .filter((entry): entry is R["entries"][number] => Boolean(entry) && TAILORED_KINDS.has(entry!.kind))
+    .map(entry => {
+      const result = (variant.results[entry.id] ?? "").trim();
+      return result ? { ...entry, result } : entry;
+    });
+  let entries = record.entries;
+  if (chosen.length > 0) {
+    entries = [];
+    let placed = false;
+    for (const entry of record.entries) {
+      if (!TAILORED_KINDS.has(entry.kind)) { entries.push(entry); continue; }
+      if (!placed) { entries.push(...chosen); placed = true; }
+    }
+  }
+  return {
+    ...record,
+    profile: {
+      ...record.profile,
+      body: variant.body.trim() || record.profile.body,
+      motivation: variant.motivation.trim() || record.profile.motivation,
+    },
+    entries,
+  };
+}
+
+const squash = (text: string) => text.toLowerCase().replace(/\s+/g, "");
+
+/** 지원서 제목에 회사명이 들어 있는 공고별 이력서(가장 긴 회사명 우선). 없으면 빈 값. */
+export function matchVariant(variants: readonly ResumeVariant[], title: string): string {
+  const haystack = squash(title);
+  if (!haystack) return "";
+  const hits = variants.filter(variant => squash(variant.company).length >= 2 && haystack.includes(squash(variant.company)));
+  hits.sort((a, b) => squash(b.company).length - squash(a.company).length);
+  return hits[0]?.id ?? "";
+}
+

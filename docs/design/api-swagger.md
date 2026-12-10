@@ -59,7 +59,7 @@ DJANGO_SETTINGS_MODULE=config.settings_test $PY manage.py makemigrations --check
   1. 인증: 세션 쿠키(`sessionid` — 실제 쿠키 이름은 settings 확인), 상태를 바꾸는 요청은 `X-CSRFToken` 헤더 = `csrftoken` 쿠키 값(실제 이름 확인). 로그인·가입·로그아웃은 allauth headless 명세 링크(2.4에서 확인한 경로).
   2. 공통 오류 형식(코드에서 실제로 쓰는 모양: Ninja `HttpError`의 `{"detail": ...}`, 직접 만든 오류 코드 등).
   3. 동시 편집: 이력서·보관함 문서의 `version` 규칙과 409 `version_conflict`, `X-Intro-Owner` 헤더 불일치 시 401(코드 확인).
-  4. AI 한도: 사용자별 시간당 `INTRO_AI_RATE_LIMIT_PER_HOUR`(기본 30)를 4개 AI 기능이 나눠 씀, 초과 시 응답 코드(코드 확인).
+  4. AI 한도: 사용자별 시간당 `INTRO_AI_RATE_LIMIT_PER_HOUR`(기본 120, 처음엔 30)를 4개 AI 기능이 나눠 씀. 등급 한도는 docs/design/billing.md, 초과 시 응답 코드(코드 확인).
   5. 개인정보: 민감 필드는 서버에서 봉인 저장, AI로 보내기 전 가림 — 한두 문장, `docs/01-security.md` 링크.
 
 ### 2.2 작업별 문서 (24개)

@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "node --test src/lib/text-rules/count.test.ts src/lib/japanese.test.ts src/lib/resume.test.ts src/lib/doc-sync.test.ts src/lib/posting-list.test.ts src/lib/posting-gaps.test.ts src/lib/answer-drafts.test.ts src/lib/vault.test.ts src/lib/help.test.ts src/lib/landing-demo.test.ts src/lib/romanize.test.ts",
     "media:landing": "node scripts/record-landing-media.mjs",
+    "icons": "node scripts/make-icons.mjs src/app/icon.svg public && mv public/apple-touch-icon.png src/app/apple-icon.png",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install chromium",
     "typecheck": "tsc --noEmit",
@@ -21,7 +22,8 @@
     "lucide-react": "^1.84.0",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@playwright/test": "1.62.1",
@@ -29,9 +31,10 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^9",
+    "@types/three": "^0.187.0",
+    "eslint": "^10",
     "eslint-config-next": "16.4.6",
-    "tailwindcss": "4.3.3",
+    "tailwindcss": "4.3.5",
     "typescript": "^5"
   }
 }

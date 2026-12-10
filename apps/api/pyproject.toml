@@ -25,7 +25,7 @@ server = ["granian>=2.8"]
 aws = ["boto3>=1.35"]
 
 [dependency-groups]
-dev = ["pytest>=8.4", "pytest-django>=4.11", "ruff>=0.14"]
+dev = ["pytest>=8.4", "pytest-django>=4.11", "pyyaml>=6.0", "ruff>=0.14"]  # pyyaml: 개발 중 allauth 명세(/_allauth/openapi.json)
 
 [tool.uv]
 package = false

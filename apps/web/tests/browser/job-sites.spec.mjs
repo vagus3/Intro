@@ -130,3 +130,30 @@ test("실제 예시 양식에서 취소하면 값이 유지되고 동의하면 �
     expect(events.filter(([, fieldId]) => fieldId === id).map(([type]) => type)).toEqual(["input","change"]);
   }
 });
+
+test("공고별 이력서: 지원서 제목의 회사로 먼저 골라 두고, 그 문구로 채운다(기본 이력서로 바꿀 수 있음)", async ({page}) => {
+  const hanbit = {connection:"hb", host:"www.wanted.co.kr", title:"[한빛테크] 프론트엔드 지원서", path:"/apply/hb"};
+  await page.addInitScript(() => {
+    localStorage.setItem("intro.resume.variants.v1", JSON.stringify({variants:[{
+      id:"v-hanbit", posting:"hanbit-frontend", company:"한빛테크", role:"프론트엔드", order:[], body:"한빛테크용 자기소개입니다.",
+      motivation:"", results:{}, tips:{}, created:"2026-12-09T00:00:00Z", updated:"2026-12-09T00:00:00Z",
+    }]}));
+  });
+  await openDirectory(page, [hanbit]);
+  const card = page.getByRole("article", {name:"원티드"});
+  const consent = page.getByRole("dialog", {name:"지원서 자동 작성에 동의할까요?"});
+  await card.getByRole("button", {name:"원티드 지원서 작성"}).click();
+  await expect(consent.getByRole("radio", {name:/공고별 이력서 · 한빛테크 · 프론트엔드/})).toBeChecked();
+  await consent.getByRole("button", {name:"동의하고 자동 작성"}).click();
+  await expect(card.getByRole("status")).toContainText("공고별 이력서: 한빛테크");
+  let calls = await operations(page);
+  expect(calls.find(call => call.op === "apply").changes).toEqual([{key:"intro", before:"", after:"한빛테크용 자기소개입니다."}]);
+
+  await page.evaluate(() => { window.testBridge.calls.length = 0; });
+  await card.getByRole("button", {name:"원티드 지원서 작성"}).click();
+  await consent.getByRole("radio", {name:/^기본 이력서/}).check();
+  await consent.getByRole("button", {name:"동의하고 자동 작성"}).click();
+  await expect.poll(async () => (await operations(page)).some(call => call.op === "apply")).toBe(true);
+  calls = await operations(page);
+  expect(calls.find(call => call.op === "apply").changes).toEqual([{key:"intro", before:"", after:"테스트용 자기소개입니다."}]);
+});

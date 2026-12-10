@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// 랜딩 머리의 계정 버튼: 로그인 전에는 "로그인 · 회원가입" 하나만, 로그인한 뒤에는 "계정"과 "내 이력서".
-// "채용 양식에 작성" 탭은 랜딩 머리에서 뺐다(작업실 안의 탭은 그대로).
+// 랜딩 머리: 기능별 탭 없이 '서비스 이용하러 가기' 하나로 플랫폼(내 이력서)에 들어간다.
+// 그 옆에는 로그인 전 "로그인 · 회원가입", 로그인 뒤 "계정".
 const user = {id:"u-1", email:"jiwon@example.com", display:"jiwon", has_usable_password:false};
 
 async function mockSession(page, session) {
@@ -10,30 +10,47 @@ async function mockSession(page, session) {
   }));
 }
 
-test("로그인 전: 머리에는 로그인 · 회원가입 버튼만 있고 채용 양식에 작성 탭은 없다", async ({page}) => {
+test("로그인 전: 머리에는 로그인 · 회원가입과 서비스 이용하러 가기만 있고 기능 탭은 없다", async ({page}) => {
   await mockSession(page, {status:401, data:{}, meta:{is_authenticated:false}});
   await page.goto("/");
   const header = page.locator("header.landing-nav");
   await expect(header.getByRole("link", {name:"로그인 · 회원가입", exact:true})).toHaveAttribute("href", "/auth/login");
-  await expect(header.getByRole("link", {name:"내 이력서", exact:true})).toHaveCount(0);
+  await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toHaveAttribute("href", "/dashboard");
   await expect(header.getByRole("link", {name:"계정", exact:true})).toHaveCount(0);
-  await expect(header.getByRole("link", {name:"채용 양식에 작성"})).toHaveCount(0);
+  await expect(header.getByRole("navigation")).toHaveCount(0);
+  for (const name of ["채용 사이트", "지원 현황", "경험 보관함", "공고 가져오기", "요금제"]) {
+    await expect(header.getByRole("link", {name, exact:true})).toHaveCount(0);
+  }
 });
 
-test("로그인 서버에 연결할 수 없을 때도 로그인 · 회원가입 버튼을 보여 준다", async ({page}) => {
+test("로그인 서버에 연결할 수 없을 때도 로그인 · 회원가입과 서비스 이용하러 가기를 보여 준다", async ({page}) => {
   await page.goto("/");
   const header = page.locator("header.landing-nav");
   await expect(header.getByRole("link", {name:"로그인 · 회원가입", exact:true})).toHaveAttribute("href", "/auth/login");
-  await expect(header.getByRole("link", {name:"내 이력서", exact:true})).toHaveCount(0);
+  await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toHaveAttribute("href", "/dashboard");
 });
 
-test("로그인 뒤: 머리에는 계정과 내 이력서 버튼이 있다", async ({page}) => {
+test("로그인 뒤: 머리에는 계정과 서비스 이용하러 가기가 있다", async ({page}) => {
   await mockSession(page, {status:200, data:{user}, meta:{is_authenticated:true}});
   await page.goto("/");
   const header = page.locator("header.landing-nav");
-  await expect(header.getByRole("link", {name:"내 이력서", exact:true})).toHaveAttribute("href", "/dashboard");
+  await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toHaveAttribute("href", "/dashboard");
   await expect(header.getByRole("link", {name:"계정", exact:true})).toHaveAttribute("href", "/settings/account");
   await expect(header.getByRole("link", {name:"로그인 · 회원가입", exact:true})).toHaveCount(0);
+});
+
+test("머리는 스크롤해도 위에 붙어 있고, 휴대폰에서는 '로그인'으로 줄여 한 줄에 들어간다", async ({page}) => {
+  await mockSession(page, {status:401, data:{}, meta:{is_authenticated:false}});
+  await page.setViewportSize({width:360, height:740});
+  await page.goto("/");
+  const header = page.locator("header.landing-nav");
+  const login = header.getByRole("link", {name:"로그인 · 회원가입", exact:true});
+  await expect(login).toHaveText("로그인", {useInnerText:true});
+  await expect(header.getByRole("link", {name:"서비스 이용하러 가기"})).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.mouse.wheel(0, 900);
+  await expect(header).toHaveAttribute("data-scrolled");
+  expect((await header.boundingBox()).y).toBe(0);
 });
 
 test("랜딩 푸터: 고객센터 링크는 /help로 가고 옛 FAQ 앵커 링크는 없다", async ({page}) => {
@@ -225,5 +242,109 @@ test.describe("화면 확인", () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     await page.screenshot({fullPage:true, path:testInfo.outputPath("landing-390.png")});
+  });
+});
+
+// 첫 화면(화면 높이만큼): 바탕에서 채용 사이트 타일이 제목 둘레를 회전목마처럼 돈다(three.js).
+// 제목의 '지원' 자리에 사이트 이름이 바뀌어 들어가고, 사이트를 고르면 멈춘다. WebGL이 없으면 2D 띠로 바뀐다.
+test.describe("첫 화면", () => {
+  const word = page => page.locator('.hero-swap em[data-state="on"]');
+  const sitesGroup = page => page.getByRole("group", {name:"이 채용 사이트의 지원 양식에 맞춰 채워요"});
+  const noWebGL = () => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return /webgl/.test(String(type)) ? null : original.call(this, type, ...rest);
+    };
+  };
+
+  test("3D 장면이 첫 화면을 꽉 채우고, 화면 읽기에서는 숨긴다", async ({page}) => {
+    await offline(page);
+    await page.setViewportSize({width:1280, height:800});
+    await page.goto("/");
+    const hero = page.locator(".landing-hero");
+    await expect(hero).toHaveAttribute("data-mode", "orbit");
+    const orbit = page.locator(".hero-orbit");
+    await expect(orbit).toHaveAttribute("data-ready", "true", {timeout:15000});
+    await expect(orbit).toHaveAttribute("aria-hidden", "true");
+    const [heroBox, canvasBox, headerBox] = await Promise.all([hero.boundingBox(), orbit.locator("canvas").boundingBox(), page.locator("header.landing-nav").boundingBox()]);
+    expect(heroBox.height).toBeGreaterThanOrEqual(800 - headerBox.height - 1);
+    expect(Math.abs(canvasBox.width - heroBox.width)).toBeLessThan(2);
+    expect(Math.abs(canvasBox.height - heroBox.height)).toBeLessThan(2);
+    // 작성 영상은 첫 화면 바로 아래
+    expect((await page.locator("#how").boundingBox()).y).toBeGreaterThanOrEqual(heroBox.y + heroBox.height - 1);
+  });
+
+  test("제목은 한 문장으로 읽히고, '지원' 자리에 채용 사이트 이름이 차례로 들어간다", async ({page}) => {
+    await offline(page);
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.goto("/");
+    await expect(page.getByRole("heading", {level:1})).toHaveAccessibleName("한 번 쓴 내 이력, 지원 양식에 맞게.");
+    await expect(word(page)).toHaveText("지원");
+    await expect(word(page)).toHaveText("원티드", {timeout:6000});
+  });
+
+  test("키보드로 사이트 버튼에 들어오면 목록이 보이고, 고르면 제목이 그 사이트로 멈춘다", async ({page}) => {
+    await offline(page);
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.goto("/");
+    const group = sitesGroup(page);
+    await expect(group.getByRole("button")).toHaveCount(13);
+    await expect(group).not.toBeInViewport();
+    await page.getByRole("link", {name:"사용 방법 보기"}).first().focus();
+    await page.keyboard.press("Tab");
+    const jobkorea = group.getByRole("button", {name:"잡코리아", exact:true});
+    await jobkorea.focus();
+    await expect(group).toBeInViewport();
+    await page.keyboard.press("Enter");
+    await expect(jobkorea).toHaveAttribute("aria-pressed", "true");
+    await expect(word(page)).toHaveText("잡코리아");
+    await page.waitForTimeout(3200);
+    await expect(word(page)).toHaveText("잡코리아");
+    await page.keyboard.press("Enter");
+    await expect(jobkorea).toHaveAttribute("aria-pressed", "false");
+    await expect(word(page)).not.toHaveText("잡코리아", {timeout:6000});
+  });
+
+  test("움직임 멈추기 버튼은 회전목마와 제목을 멈춘다", async ({page}) => {
+    await offline(page);
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.goto("/");
+    await page.getByRole("button", {name:"움직임 멈추기"}).click();
+    await expect(page.getByRole("button", {name:"움직임 다시 켜기"})).toBeVisible();
+    await expect(page.locator(".hero-orbit")).toHaveAttribute("data-paused", "true");
+    const before = await word(page).textContent();
+    await page.waitForTimeout(3200);
+    await expect(word(page)).toHaveText(before);
+  });
+
+  test("동작 줄이기면 저절로 돌거나 바뀌지 않고 멈춤 버튼도 없다(고르기는 된다)", async ({page}) => {
+    await offline(page);
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.goto("/");
+    await expect(page.locator(".hero-orbit")).toHaveAttribute("data-still", "true");
+    await expect(page.getByRole("button", {name:"움직임 멈추기"})).toHaveCount(0);
+    await page.waitForTimeout(3000);
+    await expect(word(page)).toHaveText("지원");
+    await sitesGroup(page).getByRole("button", {name:"LinkedIn"}).dispatchEvent("click");
+    await expect(word(page)).toHaveText("LinkedIn");
+  });
+
+  test("WebGL을 쓸 수 없으면 흐르는 2D 사이트 띠로 바뀐다(동작 줄이기면 모두 펼침)", async ({page}) => {
+    await offline(page);
+    await page.addInitScript(noWebGL);
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.goto("/");
+    await expect(page.locator(".landing-hero")).toHaveAttribute("data-mode", "strip", {timeout:15000});
+    await expect(page.locator(".hero-orbit")).toHaveCount(0);
+    const chips = sitesGroup(page).getByRole("button");
+    await expect(chips).toHaveCount(13);
+    for (const chip of await chips.all()) await expect(chip).toBeInViewport();
+  });
+
+  test("색은 시스템 설정의 배경색을 따른다(쿨 그레이)", async ({page}) => {
+    await offline(page);
+    await page.addInitScript(() => localStorage.setItem("intro.display.coolBackground", "1"));
+    await page.goto("/");
+    await expect(page.locator(".landing")).toHaveCSS("background-color", "rgb(237, 241, 247)");
   });
 });

@@ -10,6 +10,8 @@ import { fillConnectedApplication, hasResumeContent, useApplicationTargets } fro
 import { useCopy } from "./display-preferences";
 import { Dropdown } from "./dropdown";
 import { useResumeRecord } from "@/lib/resume-store";
+import { useVariantsSnapshot } from "@/lib/vault-store";
+import { matchVariant, tailoredRecord, type ResumeVariant } from "@/lib/resume-variants";
 import { AutofillConsent, destinationLabel } from "./autofill-consent";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { aiPending, ConversionMessage, targetNames, useLocalizedResume } from "./translation-conversion";
@@ -34,6 +36,9 @@ export function JobSites() {
   const [language, setLanguage] = useState<Language>("ja");
   const [notice, setNotice] = useState<{siteId:string; text:string; conversion:false | "ja" | "en"}>({siteId:"", text:"", conversion:false});
   const localized = useLocalizedResume();
+  const variantSnap = useVariantsSnapshot();
+  const variants: ResumeVariant[] = variantSnap.status === "ready" ? variantSnap.value : [];
+  const [resumeChoice, setResumeChoice] = useState("");
   const hasResume = hasResumeContent(record);
   const versionStatus = {ja:summarize(record, localized.versions.ja, "ja"), en:summarize(record, localized.versions.en, "en")};
   const groups = [
@@ -45,6 +50,8 @@ export function JobSites() {
   function ask(site: Site, target?: ConnectedTarget) {
     // 일본·영어 공고는 그 언어로 작성을 먼저 권한다. 확인 창에서 한국어 원본으로 바꿀 수 있다.
     if (target) setLanguage(languageOf(target));
+    // 지원서 제목에 회사명이 있는 공고별 이력서를 먼저 골라 둔다(확인 창에서 바꿀 수 있음).
+    setResumeChoice(target ? matchVariant(variants, target.title) : "");
     setConsent({site, target});
   }
 
@@ -53,7 +60,7 @@ export function JobSites() {
     setPending(next);
   }
 
-  async function write(siteId: string, target: ConnectedTarget, writingLanguage: Language) {
+  async function write(siteId: string, target: ConnectedTarget, writingLanguage: Language, variantId = "") {
     if (writing.current) return;
     if (!targets.some(item => item.connection === target.connection)) {
       setNotice({siteId, text:t("지원서 연결이 바뀌었어요. 작성할 공고를 다시 선택하세요.", "The connection changed. Select the posting again."), conversion:false});
@@ -67,7 +74,10 @@ export function JobSites() {
     setBusy(siteId);
     setNotice({siteId, text:"", conversion:false});
     try {
-      const prepared = await localized.prepare(record, writingLanguage);
+      // 공고별 이력서는 한국어로 쓸 때만 덮는다(번역판은 기본 이력서 기준).
+      const variant = writingLanguage === "ko" ? variants.find(item => item.id === variantId) : undefined;
+      const source = variant ? tailoredRecord(record, variant) : record;
+      const prepared = await localized.prepare(source, writingLanguage);
       if (!prepared) {
         const failed = writingLanguage === "en" ? "en" : "ja";
         setNotice({siteId, text:t(targetNames[failed][0] + "로 변환하지 못해 작성하지 않았어요.", "Nothing was filled because the " + targetNames[failed][1] + " translation failed."), conversion:failed});
@@ -75,6 +85,7 @@ export function JobSites() {
       }
       const result = await fillConnectedApplication(prepared.record, target, t);
       let text = result.message;
+      if (variant && result.total) text += t(" (공고별 이력서: " + variant.company + ")", " (tailored résumé: " + variant.company + ")");
       if (prepared.skipped) text += t(" 변환하지 못한 " + prepared.skipped + "개 항목은 비워 뒀어요.", " Left " + prepared.skipped + " untranslated fields empty.");
       if (result.total) {
         try { await connect({op:"open", connection:target.connection}, t("지원서 탭을 직접 확인하세요.", "Check the application tab.")); }
@@ -160,7 +171,7 @@ export function JobSites() {
         <strong>{selected.title || selected.host}</strong><small>{selected.host}{selected.path}</small></div> :
         <p className="job-description">{t(site.description,site.descriptionEn)}</p>}
       {waiting && <div className="job-waiting"><p role="status">{waiting.stage === "portal" ?
-        t("PC Chrome에 연결 확장 0.9.0을 설치한 뒤, 이 Intro 탭에서 확장 아이콘을 누르세요.", "Install extension 0.9.0 in desktop Chrome, then click its icon on this Intro tab.") :
+        t("PC Chrome에 연결 확장 0.10.0을 설치한 뒤, 이 Intro 탭에서 확장 아이콘을 누르세요.", "Install extension 0.10.0 in desktop Chrome, then click its icon on this Intro tab.") :
         t("지원서 화면에서 확장 아이콘을 누른 뒤 Intro로 돌아오세요. 공고를 확인하고 자동 작성에 동의할 수 있어요.", "Click the extension on the application form, then return to Intro to confirm the posting and allow autofill.")}</p>
         {waiting.stage === "portal" && extension}
         <button type="button" className="text-action" onClick={()=>setJourney(null)}>{t("대기 취소", "Cancel request")}</button>
@@ -205,7 +216,9 @@ export function JobSites() {
       language={translatedTarget ? {target:translatedTarget, value:language, onChange:setLanguage,
         pending:aiPending(record, localized.versions[translatedTarget], translatedTarget), ready:versionStatus[translatedTarget].current,
         byTitle:translatedTarget === "en" && findSite(consent.target)?.language !== "en" && englishTitle(consent.target.title)} : undefined}
-      onDismiss={()=>setConsent(null)} onConfirm={()=>write(consent.site.id, consent.target!, translatedTarget ? language : "ko")}/> :
+      resume={variants.length ? {value:resumeChoice, onChange:setResumeChoice,
+        options:[{value:"", label:""}, ...variants.map(variant => ({value:variant.id, label:[variant.company, variant.role].filter(Boolean).join(" · ")}))]} : undefined}
+      onDismiss={()=>setConsent(null)} onConfirm={()=>write(consent.site.id, consent.target!, translatedTarget ? language : "ko", resumeChoice)}/> :
       <ConfirmationDialog title={t("채용 사이트를 열까요?", "Open the job site?")}
         description={t(consent.site.name+"("+consent.site.domain+")의 공고 목록을 새 탭으로 엽니다. 지원서를 연결하면 이력서를 입력하기 전에 해당 공고를 다시 확인합니다.",
           "Open "+consent.site.en+" ("+consent.site.domain+") in a new tab. After connecting an application, you’ll confirm the exact posting before any résumé details are filled.")}

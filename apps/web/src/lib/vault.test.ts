@@ -6,6 +6,8 @@ import type { Posting } from "./mock-data.ts";
 import {
   applyRecommendation,
   createVariant,
+  matchVariant,
+  tailoredRecord,
   defaultOrder,
   mergeVariants,
   moveRef,
@@ -316,4 +318,48 @@ test("mergeItems와 mergeVariants: 서버 값을 우선하고 같은 기술은 �
     [createVariant({ id: "a", company: "", role: "" }, [], now, "v2"), createVariant({ id: "b", company: "", role: "" }, [], now, "v3")],
   );
   assert.equal(variants.length, 2);
+});
+
+// --- 공고별 이력서로 자동 작성 -------------------------------------------------
+
+const baseRecord = {
+  profile: { name: "김지원", body: "기본 자기소개", motivation: "기본 지원 동기" },
+  entries: [
+    { id: "edu", kind: "education", title: "한빛대학교", role: "", period: "", action: "", result: "", links: [] },
+    { id: "c1", kind: "career", title: "물류 인턴", role: "", period: "", action: "배차 화면", result: "1.6초", links: [] },
+    { id: "p1", kind: "project", title: "무장애 지도", role: "", period: "", action: "키보드 접근", result: "수상", links: [] },
+    { id: "c2", kind: "career", title: "카페 매니저", role: "", period: "", action: "재고", result: "", links: [] },
+  ],
+};
+
+test("tailoredRecord: 공고별 순서·성과·문구를 덮고 기본 이력서는 그대로", () => {
+  const variant = {
+    ...createVariant({ id: "hanbit", company: "한빛테크", role: "프론트엔드" }, [], "2026-12-09T00:00:00Z", "v1"),
+    order: ["item:skill-1", "entry:p1", "entry:c1"],
+    body: "한빛테크용 자기소개",
+    motivation: " ",
+    results: { c1: "첫 화면 4.2초 → 1.6초(한빛테크 관제 화면과 같은 문제)" },
+  };
+  const out = tailoredRecord(baseRecord, variant);
+  assert.equal(out.profile.body, "한빛테크용 자기소개");
+  assert.equal(out.profile.motivation, "기본 지원 동기"); // 비어 있으면 기본 문구
+  assert.deepEqual(out.entries.map(e => e.id), ["edu", "p1", "c1"]); // 고른 경력·프로젝트만 그 순서로, 학력은 그대로
+  assert.equal(out.entries[2].result, "첫 화면 4.2초 → 1.6초(한빛테크 관제 화면과 같은 문제)");
+  assert.equal(out.profile.name, "김지원");
+  assert.equal(baseRecord.entries.length, 4); // 원본은 바뀌지 않음
+  assert.equal(baseRecord.profile.body, "기본 자기소개");
+});
+
+test("tailoredRecord: 경력·프로젝트를 하나도 고르지 않았으면 기본 이력서의 경력을 쓴다", () => {
+  const variant = { ...createVariant({ id: "x", company: "누리", role: "" }, [], "2026-12-09T00:00:00Z", "v2"), order: ["item:a"] };
+  assert.deepEqual(tailoredRecord(baseRecord, variant).entries.map(e => e.id), ["edu", "c1", "p1", "c2"]);
+});
+
+test("matchVariant: 지원서 제목에 회사명이 있으면 그 공고별 이력서, 긴 이름 우선", () => {
+  const make = (id: string, company: string) => createVariant({ id, company, role: "" }, [], "2026-12-09T00:00:00Z", id);
+  const variants = [make("a", "한빛"), make("b", "한빛테크"), make("c", "누리 소프트")];
+  assert.equal(matchVariant(variants, "[한빛테크] 2027 신입 프론트엔드 지원서"), variants[1].id);
+  assert.equal(matchVariant(variants, "누리소프트 백엔드"), variants[2].id);
+  assert.equal(matchVariant(variants, "다른 회사"), "");
+  assert.equal(matchVariant(variants, ""), "");
 });

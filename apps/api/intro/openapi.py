@@ -9,6 +9,7 @@ from copy import deepcopy
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from intro.ai import recommend as rec
 from intro.ai.feedback import ITEM_CHARS as FEEDBACK_ITEM_CHARS
 from intro.ai.feedback import MAX_IMPROVEMENTS, MAX_STRENGTHS, QUOTE_CHARS, SUGGESTION_CHARS, SUMMARY_CHARS
 from intro.ai.recommend import FIT_CHARS, GAP_CHARS, HOW_CHARS, MAX_GAPS
@@ -37,6 +38,7 @@ TAG_APPLICATION = "지원서·답변"
 TAG_AI = "AI"
 TAG_PUSH = "푸시 알림"
 TAG_SUPPORT = "고객센터"
+TAG_BILLING = "구독·결제"
 
 API_TAGS = [
     {"name": TAG_ACCOUNT, "description": "로그인한 계정 정보, AI 학습 동의, 내 데이터 내보내기와 탈퇴."},
@@ -71,6 +73,14 @@ API_TAGS = [
         "name": TAG_SUPPORT,
         "description": "고객 문의 접수와 내 문의·답변 조회. 운영자 답변은 Django 관리자에서 합니다.",
     },
+    {
+        "name": TAG_BILLING,
+        "description": (
+            "요금제(Free·Lite·Frontier), 토스페이먼츠 결제·자동 갱신, 휴대폰 본인확인, 환불, "
+            "내 등급과 AI 사용량. "
+            "오류 본문에는 `detail`과 함께 `code`가 있습니다. 설계: docs/design/billing.md."
+        ),
+    },
 ]
 
 API_DESCRIPTION = """자소서 멀티 플랫폼 백엔드 API입니다. 모든 경로는 `/api/v1` 아래에 있습니다.
@@ -97,8 +107,11 @@ API_DESCRIPTION = """자소서 멀티 플랫폼 백엔드 API입니다. 모든 �
 - 헤더 `X-Intro-Owner`(선택)에 계정 ID를 넣었는데 현재 로그인 계정과 다르면 401 `owner_mismatch`입니다.
 
 ## AI 사용 한도
-- 초안 생성, 이력서 번역, 답변 피드백, 보관함 추천은 계정마다 시간당 `INTRO_AI_RATE_LIMIT_PER_HOUR`(기본
-30회)를 함께 씁니다. 넘으면 429입니다.
+- 초안 생성, 이력서 번역, 답변 피드백, 보관함 추천은 한도를 함께 씁니다.
+- 등급 한도: Free 하루 5회, Lite·Frontier 시간당 60회·하루 300회. 넘으면 429이고 본문에
+`code`(`daily_limit` 또는 `hourly_limit`)와 `plan`이 있습니다. 등급 한도는 결제를 켠 뒤에만 적용합니다.
+- 안전 한도: 등급과 상관없이 계정마다 시간당 `INTRO_AI_RATE_LIMIT_PER_HOUR`(기본 120회).
+- 지금 등급과 사용량은 `GET /api/v1/billing/me`로 봅니다.
 
 ## 개인정보
 - 이력서, 보관함, 공고 본문은 서버에서 암호화해 저장합니다. AI에 보내기 전에는 이름과 연락처 같은 값을
@@ -204,7 +217,7 @@ OWNER_HEADER = {
 
 TONE_DEFAULT = "담백하고 구체적으로, 과장 없이"
 TONE_MAX = 60  # stream.py: [:60]으로 잘라 쓴다(거절하지 않음)
-RECOMMEND_KINDS = ["skill", "trait", "activity", "career", "project"]
+RECOMMEND_KINDS = list(rec.KIND_LABEL)  # 추천 항목 종류(recommend.py와 같은 목록)
 
 
 class AiTranslateItem(BaseModel):
@@ -301,29 +314,49 @@ class AiFeedbackResponse(BaseModel):
 
 
 class AiRecommendPosting(BaseModel):
-    company: str = Field(max_length=120, description="회사명(필수, 120자 이하).")
-    role: str = Field(default="", max_length=120, description="직무(120자 이하).")
+    company: str = Field(
+        max_length=rec.COMPANY_CHARS, description=f"회사명(필수, {rec.COMPANY_CHARS}자 이하)."
+    )
+    role: str = Field(default="", max_length=rec.ROLE_CHARS, description=f"직무({rec.ROLE_CHARS}자 이하).")
     talent: list[str] = Field(
-        default_factory=list, max_length=10, description="인재상 줄 목록(줄당 150자 이하)."
+        default_factory=list,
+        max_length=rec.TALENT_LINES,
+        description=f"인재상 줄 목록(줄당 {rec.TALENT_CHARS}자 이하).",
     )
     required: list[str] = Field(
-        default_factory=list, max_length=15, description="필수 기술(항목당 40자 이하)."
+        default_factory=list,
+        max_length=rec.SKILLS_MAX,
+        description=f"필수 기술(항목당 {rec.SKILL_CHARS}자 이하).",
     )
     preferred: list[str] = Field(
-        default_factory=list, max_length=15, description="우대 기술(항목당 40자 이하)."
+        default_factory=list,
+        max_length=rec.SKILLS_MAX,
+        description=f"우대 기술(항목당 {rec.SKILL_CHARS}자 이하).",
     )
     questions: list[str] = Field(
-        default_factory=list, max_length=10, description="문항 목록(문항당 300자 이하)."
+        default_factory=list,
+        max_length=rec.QUESTIONS_MAX,
+        description=f"문항 목록(문항당 {rec.QUESTION_CHARS}자 이하).",
     )
 
 
 class AiRecommendItem(BaseModel):
-    id: str = Field(max_length=80, description="보관함 항목 ID. 응답에 그대로 돌려줍니다.")
+    id: str = Field(max_length=rec.ITEM_ID_CHARS, description="보관함 항목 ID. 응답에 그대로 돌려줍니다.")
     kind: str = Field(description=f"항목 종류: {', '.join(RECOMMEND_KINDS)}.")
-    title: str = Field(max_length=120, description="항목 제목(필수).")
-    text: str = Field(default="", max_length=1500, description="항목 내용(1500자 이하).")
-    period: str = Field(default="", max_length=60, description="기간 표기(60자 이하).")
-    tags: list[str] = Field(default_factory=list, max_length=5, description="태그(최대 5개, 각 20자 이하).")
+    title: str = Field(max_length=rec.ITEM_TITLE_CHARS, description="항목 제목(필수).")
+    text: str = Field(
+        default="", max_length=rec.ITEM_TEXT_CHARS, description=f"항목 내용({rec.ITEM_TEXT_CHARS}자 이하)."
+    )
+    period: str = Field(
+        default="",
+        max_length=rec.ITEM_PERIOD_CHARS,
+        description=f"기간 표기({rec.ITEM_PERIOD_CHARS}자 이하).",
+    )
+    tags: list[str] = Field(
+        default_factory=list,
+        max_length=rec.TAGS_MAX,
+        description=f"태그(최대 {rec.TAGS_MAX}개, 각 {rec.TAG_CHARS}자 이하).",
+    )
 
 
 class AiRecommendRequest(BaseModel):
@@ -337,7 +370,7 @@ class AiRecommendRequest(BaseModel):
             f"전체 글자 합계는 {RECOMMEND_MAX_TOTAL}자 이하."
         ),
     )
-    name: str | None = Field(default=None, max_length=60, description="지원자 이름(가림 처리용).")
+    name: str | None = Field(default=None, max_length=rec.NAME_CHARS, description="지원자 이름(가림 처리용).")
 
 
 class AiRecommendPerItem(BaseModel):
@@ -397,7 +430,7 @@ GENERATE_DESCRIPTION = """답변 하나의 초안을 AI로 만들고, 결과를 
 - 결과는 답변 버전(AI 초안)으로 저장되며, 사용자가 '적용'하기 전까지 답변 본문에는 반영되지 않습니다.
 - 생성은 요청 연결과 분리된 백그라운드 작업으로 실행됩니다. 연결이 끊겨도 끝까지 진행되고, 끝나면 푸시 알림을
 보냅니다.
-- 같은 시간당 AI 한도(`INTRO_AI_RATE_LIMIT_PER_HOUR`)를 다른 AI 기능과 나눠 씁니다.
+- 다른 AI 기능과 같은 한도(등급 한도와 시간당 안전 한도)를 나눠 씁니다. 넘으면 429와 `code`.
 
 | 이벤트 | data | 설명 |
 | --- | --- | --- |
