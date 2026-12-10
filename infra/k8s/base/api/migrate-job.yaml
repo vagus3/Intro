@@ -1,0 +1,68 @@
+# 스키마 변경을 한 번만 실행하는 Job(compose의 migrate 서비스와 같은 역할).
+# Job은 내용이 바뀌면 다시 적용할 수 없습니다(immutable). 새 이미지로 다시 돌릴 때는 먼저 지우세요:
+#   kubectl -n intro delete job api-migrate --ignore-not-found && kubectl apply -k infra/k8s/overlays/local
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: api-migrate
+  labels:
+    app.kubernetes.io/name: api-migrate
+spec:
+  # DB가 아직 뜨는 중이면 실패하고, 간격을 늘려 가며 다시 시도합니다
+  backoffLimit: 8
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: api-migrate
+        app.kubernetes.io/part-of: intro
+        intro/db-access: "true"
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: intro-api
+          # 캐시 테이블을 먼저 만들어 두면, migrate --check가 통과해 api가 뜰 때 캐시도 준비돼 있습니다.
+          command: ["sh", "-c", "python manage.py createcachetable && python manage.py migrate --noinput"]
+          envFrom:
+            - configMapRef:
+                name: api-config
+          env:
+            - name: DJANGO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: intro-secrets
+                  key: DJANGO_SECRET_KEY
+            - name: INTRO_LOCAL_KEK
+              valueFrom:
+                secretKeyRef:
+                  name: intro-secrets
+                  key: INTRO_LOCAL_KEK
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: intro-secrets
+                  key: POSTGRES_APP_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

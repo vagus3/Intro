@@ -1,0 +1,127 @@
+name: k8s
+
+# infra/k8s(학습용 쿠버네티스 구성)가 실제로 뜨는지 확인한다(docs/k8s/README.md).
+# - manifests: kustomize로 펼친 YAML을 kubeconform으로 검사(빠름)
+# - kind: 이미지를 빌드해 kind 클러스터에 넣고 올린 뒤, port-forward와 Gateway로 웹 → API → DB까지 요청해 본다
+on:
+  pull_request:
+    paths:
+      - "infra/k8s/**"
+      - ".github/workflows/k8s.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: k8s-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: kubectl 설치
+        uses: helm/kind-action@v1
+        with:
+          install_only: true
+      - name: kubeconform 설치
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz \
+            | tar -xz -C "$HOME/.local/bin" kubeconform
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: 예시 비밀값으로 펼치고 검사
+        run: |
+          cp infra/k8s/overlays/local/secret.env.example infra/k8s/overlays/local/secret.env
+          kubeconform -v
+          for overlay in local gateway; do
+            echo "== overlays/$overlay"
+            kubectl kustomize "infra/k8s/overlays/$overlay" > "/tmp/$overlay.yaml"
+            kubeconform -strict -summary \
+              -schema-location default \
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+              "/tmp/$overlay.yaml"
+          done
+
+  kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      # main에서 docker 워크플로가 남긴 빌드 캐시(scope api·web)를 재사용한다
+      - name: API 이미지 빌드
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          tags: intro-api:local
+          load: true
+          cache-from: type=gha,scope=api
+      - name: 웹 이미지 빌드
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          tags: intro-web:local
+          load: true
+          cache-from: type=gha,scope=web
+      - name: kind 클러스터 만들기
+        uses: helm/kind-action@v1
+        with:
+          config: infra/k8s/kind-config.yaml
+          cluster_name: intro
+          wait: 180s
+      - name: 이미지를 클러스터에 넣기
+        run: kind load docker-image intro-api:local intro-web:local --name intro
+      - name: 비밀값 만들기
+        run: |
+          f=infra/k8s/overlays/local/secret.env
+          cp "$f.example" "$f"
+          sed -i "s|^DJANGO_SECRET_KEY=.*|DJANGO_SECRET_KEY=$(openssl rand -hex 32)|" "$f"
+          sed -i "s|^INTRO_LOCAL_KEK=.*|INTRO_LOCAL_KEK=$(openssl rand -base64 32)|" "$f"
+      - name: 올리기
+        run: kubectl apply -k infra/k8s/overlays/local
+      - name: 뜰 때까지 기다리기
+        run: |
+          kubectl -n intro rollout status statefulset/postgres --timeout=300s
+          kubectl -n intro wait --for=condition=complete job/api-migrate --timeout=600s
+          kubectl -n intro rollout status deployment/api --timeout=300s
+          kubectl -n intro rollout status deployment/web --timeout=300s
+          kubectl -n intro get pods,svc,hpa,pdb,networkpolicy -o wide
+      - name: port-forward로 웹 → API 요청
+        run: |
+          kubectl -n intro port-forward svc/web 3000:3000 > /tmp/port-forward.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:3000/ && break; sleep 2; done
+          curl -fsS -o /dev/null -w "웹 %{http_code}\n" http://localhost:3000/
+          curl -fsS -w "\nAPI(웹을 거침) %{http_code}\n" http://localhost:3000/api/v1/billing/config
+      - name: cloud-provider-kind로 Gateway 열기
+        run: |
+          docker run -d --name cloud-provider-kind --network host \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            registry.k8s.io/cloud-provider-kind/cloud-controller-manager:v0.10.0
+          for i in $(seq 1 90); do kubectl get crd gateways.gateway.networking.k8s.io >/dev/null 2>&1 && break; sleep 2; done
+          kubectl wait --for=condition=Established --timeout=120s \
+            crd/gateways.gateway.networking.k8s.io crd/httproutes.gateway.networking.k8s.io
+          for i in $(seq 1 60); do kubectl get gatewayclass cloud-provider-kind >/dev/null 2>&1 && break; sleep 2; done
+          kubectl apply -k infra/k8s/overlays/gateway
+          kubectl -n intro wait --for=condition=Programmed gateway/intro --timeout=300s
+          addr=$(kubectl -n intro get gateway intro -o jsonpath='{.status.addresses[0].value}')
+          echo "Gateway 주소: $addr"
+          for i in $(seq 1 30); do curl -fsS -o /dev/null --resolve "intro.localhost:80:$addr" http://intro.localhost/ && break; sleep 2; done
+          curl -fsS -o /dev/null -w "Gateway → 웹 %{http_code}\n" --resolve "intro.localhost:80:$addr" http://intro.localhost/
+          curl -fsS -w "\nGateway → API %{http_code}\n" --resolve "intro.localhost:80:$addr" http://intro.localhost/api/v1/billing/config
+      - name: 실패하면 상태와 로그 남기기
+        if: failure()
+        run: |
+          kubectl get all,pvc,events -n intro || true
+          kubectl -n intro describe pods || true
+          for p in $(kubectl -n intro get pods -o name); do
+            echo "===== $p"
+            kubectl -n intro logs "$p" --all-containers --tail=120 || true
+          done
+          kubectl -n intro get gateway,httproute -o yaml || true
+          docker logs cloud-provider-kind --tail 120 || true
+          cat /tmp/port-forward.log || true

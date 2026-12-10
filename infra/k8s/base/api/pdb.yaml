@@ -1,0 +1,12 @@
+# 노드를 비우거나(drain) 업그레이드할 때도 api 파드가 최소 1개는 살아 있게 합니다.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api
+  labels:
+    app.kubernetes.io/name: api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api

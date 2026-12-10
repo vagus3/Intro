@@ -1,0 +1,143 @@
+# Django API(granian, 8000). 브라우저는 웹을 거쳐서만 닿습니다(BFF). 밖으로 열지 않습니다.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  labels:
+    app.kubernetes.io/name: api
+spec:
+  # 파드 수는 HPA(hpa.yaml, 최소 2개)가 정합니다. 여기에 replicas를 쓰면 apply할 때마다 HPA가 정한 수를 덮어씁니다.
+  revisionHistoryLimit: 5
+  # 새 버전 파드가 준비된 뒤에 옛 파드를 하나씩 내립니다(끊김 없는 배포)
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: api
+        app.kubernetes.io/part-of: intro
+        # networkpolicy.yaml: 이 표시가 있는 파드만 postgres:5432에 닿을 수 있습니다
+        intro/db-access: "true"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # 마이그레이션(api-migrate Job)이 끝날 때까지 기다렸다가 뜹니다. 여러 파드가 동시에 migrate하지 않게 Job으로 분리했습니다.
+      initContainers:
+        - name: wait-for-migrations
+          image: intro-api
+          command:
+            - sh
+            - -c
+            - until python manage.py migrate --check >/dev/null 2>&1; do echo "마이그레이션을 기다리는 중"; sleep 3; done
+          envFrom:
+            - configMapRef:
+                name: api-config
+          env:
+            - name: DJANGO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: intro-secrets
+                  key: DJANGO_SECRET_KEY
+            - name: INTRO_LOCAL_KEK
+              valueFrom:
+                secretKeyRef:
+                  name: intro-secrets
+                  key: INTRO_LOCAL_KEK
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: intro-secrets
+                  key: POSTGRES_APP_PASSWORD
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+      containers:
+        - name: api
+          image: intro-api
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: api-config
+          env:
+            - name: DJANGO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: intro-secrets
+                  key: DJANGO_SECRET_KEY
+            - name: INTRO_LOCAL_KEK
+              valueFrom:
+                secretKeyRef:
+                  name: intro-secrets
+                  key: INTRO_LOCAL_KEK
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: intro-secrets
+                  key: POSTGRES_APP_PASSWORD
+          # kubelet은 파드 IP로 묻기 때문에 Host를 ALLOWED_HOSTS에 있는 이름으로 맞춥니다(아니면 Django가 400).
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 15
+            failureThreshold: 4
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        # 루트 파일 시스템은 읽기 전용. 임시 파일(업로드 등)만 여기에 씁니다.
+        - name: tmp
+          emptyDir: {}

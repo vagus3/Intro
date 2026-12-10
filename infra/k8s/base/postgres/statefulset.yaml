@@ -1,0 +1,90 @@
+# PostgreSQL 한 대. StatefulSet은 파드 이름(postgres-0)과 디스크(PVC)가 고정됩니다.
+# 파드를 지워도 같은 이름으로 다시 뜨고 같은 디스크를 붙이므로 데이터가 남습니다.
+# (운영에서는 관리형 DB나 CloudNativePG 같은 오퍼레이터를 씁니다.)
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+        app.kubernetes.io/part-of: intro
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          # compose(infra/docker-compose.yml)와 같은 이미지
+          image: postgres:19-alpine
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: intro-secrets
+                  key: POSTGRES_SUPERUSER_PASSWORD
+            # 10-app-role.sh가 앱 전용 역할(intro_app)을 만들 때 쓰는 비밀번호
+            - name: INTRO_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: intro-secrets
+                  key: POSTGRES_APP_PASSWORD
+          volumeMounts:
+            # 18 이상 이미지는 /var/lib/postgresql/<버전>/docker에 데이터를 둡니다. 상위 폴더를 붙여 어느 버전이든 디스크에 남깁니다.
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          # 처음 뜰 때는 initdb와 10-app-role.sh가 끝날 때까지(최대 5분) 다른 검사를 미룹니다.
+          # 초기화 도중에 liveness가 컨테이너를 죽이면 역할을 만들지 못한 채 데이터 폴더만 남기 때문입니다.
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: init
+          configMap:
+            name: postgres-init
+            # 실행 파일로 두어야 이미지가 스크립트를 따로 실행합니다(0555 = r-xr-xr-x)
+            defaultMode: 0555
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
