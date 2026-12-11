@@ -35,7 +35,7 @@ import {
   type VaultItem,
 } from "./vault-items.ts";
 import { boardSections, searchCards } from "./vault-board.ts";
-import { graphLinks, mapHeight, neighbors, seedNodes, stepGraph, type GraphNode } from "./vault-graph.ts";
+import { anchorOf, graphLinks, mapHeight, neighbors, seedNodes, stepGraph, type GraphNode } from "./vault-graph.ts";
 import { fitOf, hitsByRef, matchPosting, parseRecommendation, postingTarget, rankPostings, recommendRequest, suggestRefs } from "./vault-match.ts";
 
 const now = "2026-12-06T00:00:00.000Z";
@@ -491,7 +491,7 @@ test("seedNodes: 난수 없이 같은 자리, 있던 노드는 자리를 지킨�
 
 test("stepGraph: 겹친 노드를 떼어 놓고, 지도 밖으로 나가지 않으며, 가만두면 멈춘다", () => {
   const nodes = seedNodes(bankCards(resume, [react, collab, teamwork, hackathon]), box.width, box.height);
-  for (const n of nodes) { n.x = 300; n.y = 240; }
+  for (const n of nodes) { const a = anchorOf(n.section, box.width, box.height); n.x = a.x; n.y = a.y; } // 구역마다 한 점에 겹쳐 놓는다
   const energy = settle(nodes);
   assert.ok(energy < 0.01, `energy ${energy}`);
   for (let i = 0; i < nodes.length; i++) {

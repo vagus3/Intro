@@ -12,6 +12,8 @@ type Props = {
   editing: VaultItem | null;
   items: VaultItem[];
   onDone: () => void;
+  /** 수정 중인 항목을 지운다(확인 창은 부른 쪽이 띄운다). */
+  onDelete?: () => void;
 };
 
 function initialDraft(editing: VaultItem | null): ItemDraft {
@@ -40,7 +42,7 @@ const LEVELS: Array<[SkillLevel, string, string]> = [
 
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as ActivityCategory[];
 
-export function ItemForm({ kind, editing, items, onDone }: Props) {
+export function ItemForm({ kind, editing, items, onDone, onDelete }: Props) {
   const t = useCopy();
   const [draft, setDraft] = useState<ItemDraft>(() => initialDraft(editing));
   const [star, setStar] = useState(() => Boolean(editing?.star));
@@ -193,6 +195,11 @@ export function ItemForm({ kind, editing, items, onDone }: Props) {
         <button type="button" onClick={onDone} className="h-10 rounded-full border border-rule px-5 text-sm">
           {t("취소", "Cancel")}
         </button>
+        {editing && onDelete ? (
+          <button type="button" id={`delete-${editing.id}`} onClick={onDelete} className="ml-auto h-10 rounded-full border border-over/40 px-5 text-sm text-over">
+            {t("삭제", "Delete")}
+          </button>
+        ) : null}
       </div>
     </form>
   );

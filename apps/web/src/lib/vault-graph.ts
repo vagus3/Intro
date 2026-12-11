@@ -217,13 +217,11 @@ export function stepGraph(nodes: GraphNode[], links: GraphLink[], options: StepO
     }
   }
 
-  let energy = 0;
+  // 위치 기반으로 움직인다: 힘으로 옮긴 뒤 겹침·경계를 풀고, 실제로 움직인 만큼을 다음 프레임의 속도로 삼는다.
+  // 그래야 서로 기대어 멈춘 노드가 속도를 쌓지 않고 완전히 멈춘다.
+  const before = nodes.map(node => [node.x, node.y] as const);
   for (const node of nodes) {
-    if (node.ref === held) {
-      node.vx = 0;
-      node.vy = 0;
-      continue;
-    }
+    if (node.ref === held) continue;
     node.vx *= p.damping;
     node.vy *= p.damping;
     const speed = Math.hypot(node.vx, node.vy);
@@ -233,7 +231,6 @@ export function stepGraph(nodes: GraphNode[], links: GraphLink[], options: StepO
     }
     node.x += node.vx;
     node.y += node.vy;
-    energy += node.vx * node.vx + node.vy * node.vy;
   }
 
   // 겹침 풀기: 덜 겹친 축으로 반씩 민다. 끌고 있는 노드는 움직이지 않는다.
@@ -262,14 +259,19 @@ export function stepGraph(nodes: GraphNode[], links: GraphLink[], options: StepO
     }
   }
 
-  for (const node of nodes) {
-    const x = clamp(node.x, node.w / 2 + p.pad, width - node.w / 2 - p.pad);
-    const y = clamp(node.y, node.h / 2 + p.pad, height - node.h / 2 - p.pad);
-    if (x !== node.x) node.vx *= -0.3;
-    if (y !== node.y) node.vy *= -0.3;
-    node.x = x;
-    node.y = y;
-  }
+  let energy = 0;
+  nodes.forEach((node, index) => {
+    node.x = clamp(node.x, node.w / 2 + p.pad, width - node.w / 2 - p.pad);
+    node.y = clamp(node.y, node.h / 2 + p.pad, height - node.h / 2 - p.pad);
+    if (node.ref === held) {
+      node.vx = 0;
+      node.vy = 0;
+      return;
+    }
+    node.vx = node.x - before[index][0];
+    node.vy = node.y - before[index][1];
+    energy += node.vx * node.vx + node.vy * node.vy;
+  });
   return energy;
 }
 

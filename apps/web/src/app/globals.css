@@ -73,6 +73,40 @@
     border-radius: var(--radius-sheet);
   }
 
+  /* 경험 지도: 좌표는 스크립트가 transform으로 쓴다 */
+  .vault-map {
+    position: relative;
+    overflow: hidden;
+    touch-action: pan-y;
+    background:
+      radial-gradient(circle at 1px 1px, var(--color-rule) 1px, transparent 0) 0 0 / 22px 22px,
+      var(--color-sheet);
+  }
+  .vault-map:not([data-ready]) [data-node] { visibility: hidden; }
+  .vault-map[data-dragging] { cursor: grabbing; user-select: none; }
+  .vault-map line { stroke: var(--color-rule-strong); stroke-width: 1.5; }
+  .vault-map line.is-on { stroke: var(--color-accent); stroke-width: 2.5; }
+  .vault-node {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: inline-flex;
+    max-width: 11.5rem;
+    align-items: center;
+    gap: 0.4rem;
+    border-width: 1.5px;
+    border-radius: 999px;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    cursor: grab;
+    box-shadow: 0 1px 2px rgb(23 36 58 / 0.08);
+    will-change: transform;
+  }
+  .vault-node:hover { box-shadow: 0 4px 12px rgb(23 36 58 / 0.16); }
+
   /* 사용자가 쓴 글 */
   .prose-writing {
     font-family: var(--font-serif);

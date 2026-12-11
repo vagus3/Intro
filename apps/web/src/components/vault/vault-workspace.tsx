@@ -64,8 +64,8 @@ export function VaultWorkspace() {
       <PageHeader
         title={t("경험 보관함", "Experience library")}
         description={t(
-          "기술 스택·성격·활동을 모아 두고, 공고마다 골라서 추천을 받고 공고별 이력서를 만들어요.",
-          "Collect your skills, strengths and activities, pick some for a posting to get advice, and keep a résumé per posting.",
+          "경험을 한눈에 보고 조합하면, 오른쪽에서 그 조합에 맞는 공고를 바로 보여 줘요.",
+          "See everything at a glance, combine experiences, and the postings that fit your set show up on the right.",
         )}
       />
 

@@ -7,11 +7,10 @@ import { useState } from "react";
 import { useSession } from "@/components/auth/use-session";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { useCopy } from "@/components/display-preferences";
-import { Dropdown } from "@/components/dropdown";
 import { AiMark, Chip } from "@/components/ui";
 import type { Posting } from "@/lib/mock-data";
 import { RecommendError, requestRecommendation } from "@/lib/recommend";
-import { applyRecommendation, createVariant } from "@/lib/resume-variants";
+import { applyRecommendation, createVariant, selectionOrder } from "@/lib/resume-variants";
 import type { BankCard } from "@/lib/vault-items";
 import { LIMITS } from "@/lib/vault-items";
 import { postingTarget, recommendRequest, type Recommendation } from "@/lib/vault-match";
@@ -20,17 +19,20 @@ import { useVariantsSnapshot, variantStore } from "@/lib/vault-store";
 import { MatchSummary } from "./match-summary";
 
 type Props = {
+  /** 고른 카드. 비어 있으면 '바로 확인'은 보관함 전체로 본다. */
   selected: BankCard[];
   allCards: BankCard[];
-  postingId: string;
+  posting: Posting;
   name: string;
-  postingOptions: readonly Posting[];
-  onPosting: (id: string) => void;
+  /** 이 공고의 용어를 채우는 카드를 골라 담는다. */
+  onPick: () => void;
+  canPick: boolean;
 };
 
 const RELEVANCE = { high: ["잘 맞아요", "Strong fit"], medium: ["보통", "Some fit"], low: ["약해요", "Weak fit"] } as const;
 
-export function RecommendPanel({ selected, allCards, postingId, name, postingOptions, onPosting }: Props) {
+/** 맞는 공고 사이드바에서 펼친 공고 한 곳의 내용: 바로 확인, 맞는 경험 담기, 공고별 이력서, AI 추천. */
+export function PostingDetail({ selected, allCards, posting, name, onPick, canPick }: Props) {
   const t = useCopy();
   const router = useRouter();
   const session = useSession();
@@ -42,18 +44,19 @@ export function RecommendPanel({ selected, allCards, postingId, name, postingOpt
   const [failed, setFailed] = useState<{ key: string; error: RecommendError } | null>(null);
   const [applyError, setApplyError] = useState("");
 
-  const posting = postingOptions.find(p => p.id === postingId);
-  const target = posting ? postingTarget(posting) : null;
+  const postingId = posting.id;
+  const target = postingTarget(posting);
+  const basis = selected.length ? selected : allCards;
   const key = `${selected.map(card => card.ref).join("|")}#${postingId}`;
   const result = done?.key === key ? done.result : null;
   const error = failed?.key === key ? failed.error : null;
-  const canAsk = Boolean(target) && selected.length >= 1 && selected.length <= 20;
+  const canAsk = selected.length >= 1 && selected.length <= 20;
   const existing = variantSnap.value.find(v => v.posting === postingId);
   const refsOf = (cards: BankCard[]) => new Set(cards.map(card => card.ref));
+  const resumeHref = `/vault?view=resumes&posting=${encodeURIComponent(postingId)}`;
 
   async function ask() {
     setAsking(false);
-    if (!target) return;
     setBusy(true);
     setFailed(null);
     try {
@@ -68,7 +71,7 @@ export function RecommendPanel({ selected, allCards, postingId, name, postingOpt
 
   function apply() {
     setApplying(false);
-    if (!result || !posting) return;
+    if (!result) return;
     const now = new Date().toISOString();
     const valid = refsOf(allCards);
     const variants = variantSnap.value;
@@ -82,44 +85,51 @@ export function RecommendPanel({ selected, allCards, postingId, name, postingOpt
       const base = createVariant({ id: posting.id, company: posting.company, role: posting.role }, allCards, now, crypto.randomUUID());
       variantStore.change(current => [...current, applyRecommendation(base, result, valid, now)]);
     }
-    router.push(`/vault?view=resumes&posting=${encodeURIComponent(postingId)}`, { scroll: false });
+    router.push(resumeHref, { scroll: false });
   }
 
   const dialogDescription = t(
-    `선택한 항목 ${selected.length}개와 ${posting?.company ?? ""} 공고의 인재상·기술·문항을 AI 서버로 보내 어떤 항목을 어떻게 쓸지 추천받아요. 이름·이메일·전화번호는 가린 채 보내고, 서버는 내용을 저장하지 않아요. 링크와 첨부 파일은 보내지 않아요.`,
-    `We'll send the ${selected.length} selected items and the talent, skills and questions for ${posting?.company ?? ""} to the AI server for advice. Name, email and phone are hidden before sending, and the server doesn't store the content. Links and attachments are not sent.`,
+    `선택한 항목 ${selected.length}개와 ${posting.company} 공고의 인재상·기술·문항을 AI 서버로 보내 어떤 항목을 어떻게 쓸지 추천받아요. 이름·이메일·전화번호는 가린 채 보내고, 서버는 내용을 저장하지 않아요. 링크와 첨부 파일은 보내지 않아요.`,
+    `We'll send the ${selected.length} selected items and the talent, skills and questions for ${posting.company} to the AI server for advice. Name, email and phone are hidden before sending, and the server doesn't store the content. Links and attachments are not sent.`,
   );
 
+  function build() {
+    if (variantSnap.value.length >= LIMITS.variants) {
+      setApplyError(t("공고별 이력서는 30개까지 만들 수 있어요.", "You can keep up to 30 résumés by posting."));
+      return;
+    }
+    const now = new Date().toISOString();
+    const base = createVariant({ id: posting.id, company: posting.company, role: posting.role }, allCards, now, crypto.randomUUID());
+    variantStore.change(current => [...current, { ...base, order: selectionOrder(selected) }]);
+    router.push(resumeHref, { scroll: false });
+  }
+
   return (
-    <section aria-labelledby="recommend-heading" className="sheet flex flex-col gap-5 p-5 lg:sticky lg:top-6 lg:self-start" tabIndex={-1} id="recommend-panel">
-      <h2 id="recommend-heading" tabIndex={-1} className="text-lg font-semibold">
-        {t("공고에 맞춰 추천 받기", "Match to a posting")}
-      </h2>
-      <p role="status" className="text-sm text-ink-soft">
-        {selected.length ? t(`${selected.length}개 선택됨`, `${selected.length} selected`) : t("항목을 골라 주세요", "Choose some items")}
-      </p>
-      <div className="flex flex-col gap-2">
-        <label htmlFor="recommend-posting" className="text-sm font-medium">
-          {t("공고", "Posting")}
-        </label>
-        <Dropdown<string>
-          id="recommend-posting"
-          value={postingId}
-          options={[
-            { value: "", label: t("공고를 고르세요", "Choose a posting") },
-            ...postingOptions.map(p => ({ value: p.id, label: `${p.company} · ${p.role}` })),
-          ]}
-          onChange={onPosting}
-        />
+    <div className="flex flex-col gap-5 border-t border-rule pt-4">
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-ink-soft">
+          {selected.length
+            ? t(`고른 경험 ${selected.length}개로 비교했어요. AI 없이 이 기기에서 계산해요.`, `Compared with your ${selected.length} picked items, on this device without AI.`)
+            : t("보관함 전체로 비교했어요. AI 없이 이 기기에서 계산해요.", "Compared with your whole library, on this device without AI.")}
+        </p>
+        <MatchSummary target={target} cards={basis} />
       </div>
 
-      {target ? (
-        <div className="flex flex-col gap-3">
-          <h3 className="font-semibold">{t("바로 확인", "Quick check")}</h3>
-          <p className="text-xs text-ink-soft">{t("AI 없이 이 기기에서 비교해요.", "Compared on this device without AI.")}</p>
-          {selected.length ? <MatchSummary target={target} cards={selected} /> : null}
-        </div>
-      ) : null}
+      <div className="flex flex-col gap-2">
+        <button type="button" disabled={!canPick} onClick={onPick} className="h-10 rounded-control border border-accent bg-accent-wash px-4 text-sm font-semibold text-accent disabled:border-rule disabled:bg-desk disabled:text-ink-soft">
+          {t("이 공고에 맞는 경험 담기", "Pick the experiences that fit")}
+        </button>
+        {!canPick ? <p className="text-sm text-ink-soft">{t("이 공고와 이어지는 경험이 아직 없어요.", "Nothing in your library connects to this posting yet.")}</p> : null}
+        {existing ? (
+          <Link href={resumeHref} scroll={false} className="inline-flex h-10 items-center justify-center rounded-control border border-rule-strong px-4 text-sm font-medium hover:border-ink">
+            {t("공고별 이력서 열기", "Open the résumé for this posting")}
+          </Link>
+        ) : (
+          <button type="button" disabled={selected.length === 0} onClick={build} className="h-10 rounded-control border border-rule-strong px-4 text-sm font-medium hover:border-ink disabled:opacity-50">
+            {selected.length ? t(`고른 ${selected.length}개로 공고별 이력서 만들기`, `Build a résumé from the ${selected.length} picked`) : t("경험을 고르면 공고별 이력서를 만들 수 있어요", "Pick items to build a résumé for this posting")}
+          </button>
+        )}
+      </div>
 
       <div className="flex flex-col gap-3" aria-busy={busy || undefined}>
         <h3 className="flex items-center gap-2 font-semibold">
@@ -139,7 +149,7 @@ export function RecommendPanel({ selected, allCards, postingId, name, postingOpt
         ) : (
           <>
             {!canAsk ? (
-              <p className="text-sm text-ink-soft">{t(`공고와 항목을 1~20개 고르면 받을 수 있어요.`, "Choose a posting and 1 to 20 items to get advice.")}</p>
+              <p className="text-sm text-ink-soft">{t("경험을 1~20개 고르면 받을 수 있어요.", "Pick 1 to 20 items to get advice.")}</p>
             ) : null}
             <button
               type="button"
@@ -225,6 +235,6 @@ export function RecommendPanel({ selected, allCards, postingId, name, postingOpt
           onDismiss={() => setApplying(false)}
         />
       ) : null}
-    </section>
+    </div>
   );
 }
