@@ -100,12 +100,20 @@ test("휴대폰 390: 푸터는 위아래로 쌓이고 링크는 누르기 쉬운
   expect(Math.abs(brand.x - legal.x)).toBeLessThan(2);
 });
 
-// 랜딩 showcase: 실제 앱 영상 4개, 체험 세 개, 동작 줄이기와 자동 재생 규칙을 검사한다.
+// 랜딩 showcase: 실제 앱 영상 4개(고정 무대), 체험 세 개, 동작 줄이기와 자동 재생 규칙을 검사한다.
 async function offline(page) {
   await page.route("**/_allauth/**", route => route.fulfill({
     status:200, contentType:"application/json", body:JSON.stringify({status:401, data:{}, meta:{is_authenticated:false}}),
   }));
   await page.route("**/api/v1/**", route => route.fulfill({status:503, contentType:"application/json", body:JSON.stringify({detail:"offline"})}));
+}
+
+// 고정 무대의 단계: 설명(section#id) 다음에 그 영상(.showcase-scene[data-for=id])이 온다.
+const STEPS = ["resume", "autofill", "japan", "overview"];
+const scene = (page, id) => page.locator(`.showcase-scene[data-for="${id}"]`);
+// 그 단계 설명의 위쪽 끝을 화면 위에서 30% 자리로 옮긴다(화면 세로 가운데를 지나면 그 단계가 된다)
+async function showStep(page, id) {
+  await page.locator(`#${id}`).evaluate(el => window.scrollTo({top:el.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.3, behavior:"instant"}));
 }
 
 test("섹션 제목과 기능 바로가기가 설계 순서대로 있다", async ({page}) => {
@@ -115,18 +123,107 @@ test("섹션 제목과 기능 바로가기가 설계 순서대로 있다", async
     "지원서마다 다시 쓰던 칸을 한 곳에 모아요",
     "지원서의 빈칸은 이력서로 채워요",
     "일본 공고에는 일본어판으로",
-    "공고마다 맞는 경험을 골라 비교해요",
     "마감 전에 덜 쓴 곳을 찾아요",
+    "공고마다 맞는 경험을 골라 비교해요",
     "같은 글인데, 왜 글자수가 다를까요?",
     "이력서 한 장으로 시작해요",
   ], {useInnerText:true});
   const shelf = page.getByRole("navigation", {name:"기능 바로가기"});
-  await expect(shelf.getByRole("link")).toHaveCount(6);
-  for (const [name, hash] of [["이력서","#resume"],["지원서 자동 작성","#autofill"],["해외 지원","#japan"],["경험 보관함","#vault"],["지원 현황","#overview"],["글자수 규칙","#rules"]]) {
+  await expect(shelf.getByRole("link")).toHaveText([/^이력서/, /^지원서 자동 작성/, /^해외 지원/, /^지원 현황/, /^경험 보관함/, /^글자수 규칙/]);
+  for (const [name, hash] of [["이력서","#resume"],["지원서 자동 작성","#autofill"],["해외 지원","#japan"],["지원 현황","#overview"],["경험 보관함","#vault"],["글자수 규칙","#rules"]]) {
     await expect(shelf.getByRole("link", {name:new RegExp("^" + name)})).toHaveAttribute("href", hash);
   }
   await shelf.getByRole("link", {name:new RegExp("^지원 현황")}).click();
   await expect(page).toHaveURL(/#overview$/);
+  // 바로가기로 들어온 단계의 화면이 무대에 보인다
+  await expect(scene(page, "overview")).toHaveAttribute("data-active", "true");
+});
+
+// 넓은 화면: 왼쪽 설명만 스크롤되고 오른쪽 예시 화면은 position: sticky로 제자리에 남아 단계마다 바뀐다.
+test("고정 무대: 스크롤해도 예시 화면은 제자리에 있고, 지나는 설명에 맞춰 바뀌며 그 영상만 재생한다", async ({page}) => {
+  await offline(page);
+  await page.emulateMedia({reducedMotion:"reduce"});   // 바뀌는 효과 없이 바로 확인(자동 재생은 그대로)
+  await page.setViewportSize({width:1280, height:800});
+  await page.goto("/");
+  const tops = [];
+  for (const [index, id] of STEPS.entries()) {
+    await showStep(page, id);
+    await expect(page.locator(`#${id}`)).toHaveAttribute("data-active", "true");
+    for (const other of STEPS) {
+      await expect(scene(page, other)).toHaveCSS("opacity", other === id ? "1" : "0");
+      await expect.poll(() => scene(page, other).locator("video").evaluate(el => !el.paused)).toBe(other === id);
+    }
+    await expect(scene(page, id)).toHaveCSS("position", "sticky");
+    await expect(scene(page, id).locator(".showcase-progress")).toContainText(`${index + 1} / 4`);
+    await expect(scene(page, id)).toBeInViewport({ratio:0.99});
+    tops.push((await scene(page, id).boundingBox()).y);
+  }
+  // 첫 단계는 무대가 들어오는 중일 수 있고, 둘째부터는 같은 자리(화면 세로 가운데, 머리 아래)에 고정돼 있다
+  for (const top of tops.slice(2)) expect(Math.abs(top - tops[1])).toBeLessThan(1.5);
+  expect(tops[1]).toBeGreaterThanOrEqual(72);
+  // 무대를 지나 아래 체험으로 가면 무대도 함께 올라가고 영상은 멈춘다
+  await page.locator("#vault").scrollIntoViewIfNeeded();
+  await expect.poll(() => scene(page, "overview").locator("video").evaluate(el => el.paused)).toBe(true);
+});
+
+test("고정 무대 키보드: 설명의 링크 다음 Tab은 그 단계 영상 버튼이고, 다음 설명으로 가면 무대도 바뀐다", async ({page}) => {
+  await offline(page);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.setViewportSize({width:1280, height:800});
+  await page.goto("/");
+  await page.locator("#resume").getByRole("link", {name:"내 이력서 열기"}).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", {name:/^이력서 작성 영상 (일시정지|재생)$/})).toBeFocused();
+  await expect(scene(page, "resume")).toBeInViewport();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#autofill").getByRole("link", {name:"예시 양식으로 해 보기"})).toBeFocused();
+  await expect(scene(page, "autofill")).toHaveAttribute("data-active", "true");
+  await expect(page.locator("#autofill")).toHaveCSS("opacity", "1");
+  await expect(page.locator("#resume")).not.toHaveCSS("opacity", "1");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  const button = page.getByRole("button", {name:/^자동 작성 영상 (일시정지|재생)$/});
+  await expect(button).toBeFocused();
+  await expect(scene(page, "autofill")).toHaveCSS("opacity", "1");
+  await expect(button).toBeInViewport();
+});
+
+test("휴대폰: 무대를 고정하지 않고 설명 → 영상 순서로 쌓으며, 보이는 영상만 재생한다", async ({page}) => {
+  await offline(page);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.setViewportSize({width:390, height:844});
+  await page.goto("/");
+  let previous = 0;
+  for (const id of STEPS) {
+    const copy = (await page.locator(`#${id}`).boundingBox()).y;
+    const media = scene(page, id);
+    await expect(media).not.toHaveCSS("position", "sticky");
+    await expect(media).toHaveCSS("opacity", "1");
+    await expect(media.locator(".showcase-progress")).toBeHidden();
+    const y = (await media.boundingBox()).y;
+    expect(copy).toBeGreaterThan(previous);
+    expect(y).toBeGreaterThan(copy);
+    previous = y;
+  }
+  await scene(page, "japan").scrollIntoViewIfNeeded();
+  await expect.poll(() => scene(page, "japan").locator("video").evaluate(el => !el.paused)).toBe(true);
+  expect(await scene(page, "resume").locator("video").evaluate(el => el.paused)).toBe(true);
+});
+
+test("넓지만 낮은 화면: 무대를 고정하지 않고 단계마다 설명과 영상을 나란히 둔다", async ({page}) => {
+  await offline(page);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.setViewportSize({width:1280, height:520});
+  await page.goto("/");
+  for (const id of STEPS) {
+    const copy = await page.locator(`#${id}`).boundingBox();
+    const media = scene(page, id);
+    await expect(media).not.toHaveCSS("position", "sticky");
+    await expect(media).toHaveCSS("opacity", "1");
+    const box = await media.boundingBox();
+    expect(box.x).toBeGreaterThan(copy.x + copy.width - 1);
+    expect(box.width).toBeLessThan(1280 * 0.6);
+  }
 });
 
 // 보호 방식: 남색 띠 대신 시작하기 버튼 아래 한 줄. 자세한 내용은 푸터의 개인정보처리방침.
@@ -157,15 +254,15 @@ test("시스템 동작 줄이기가 켜져 있어도 영상은 자동 재생하�
   await expect(page.locator("main video")).toHaveCount(5);
   await expect(page.locator("#how video")).toHaveAttribute("poster", "/media/resume-workflow.webp");
   await expect(page.locator("#how video")).toHaveAttribute("preload", "metadata");
-  for (const id of ["resume", "autofill", "japan", "overview"]) {
-    const video = page.locator(`#${id} video`);
-    await video.scrollIntoViewIfNeeded();
+  for (const id of STEPS) {
+    const video = scene(page, id).locator("video");
+    await showStep(page, id);
     await expect(video).toHaveAttribute("poster", /\/media\/[a-z-]+\.webp$/);
     await expect(video).toHaveAttribute("aria-describedby", /.+/);
     await expect.poll(() => video.evaluate(el => !el.paused)).toBe(true);
   }
-  const autofill = page.locator("#autofill");
-  await autofill.scrollIntoViewIfNeeded();
+  await showStep(page, "autofill");
+  const autofill = scene(page, "autofill");
   const pause = autofill.getByRole("button", {name:"자동 작성 영상 일시정지"});
   await expect(pause).toBeVisible();
   await pause.focus();
@@ -176,7 +273,7 @@ test("시스템 동작 줄이기가 켜져 있어도 영상은 자동 재생하�
   expect(await autofill.locator("video").evaluate(el => el.paused)).toBe(true);
 });
 
-test("자동 재생: 화면에 절반 이상 보일 때만 재생하고, 필요한 파일만 받는다", async ({page}) => {
+test("자동 재생: 지금 단계 영상만 재생하고, 지나치지 않은 단계의 영상 파일은 받지 않는다", async ({page}) => {
   await offline(page);
   await page.emulateMedia({reducedMotion:"no-preference"});
   await page.setViewportSize({width:1280, height:800});
@@ -186,22 +283,28 @@ test("자동 재생: 화면에 절반 이상 보일 때만 재생하고, 필요�
   await page.waitForLoadState("networkidle");
   expect(media.some(url => /japan-es\./.test(url))).toBe(false);
   expect(media.some(url => /overview-check\./.test(url))).toBe(false);
-  const overview = page.locator("#overview video");
-  await overview.scrollIntoViewIfNeeded();
+  await showStep(page, "overview");
+  const overview = scene(page, "overview").locator("video");
   await expect.poll(() => overview.evaluate(el => !el.paused)).toBe(true);
   await expect.poll(() => media.some(url => /overview-check\.webp$/.test(url))).toBe(true);
-  expect(await page.locator("#resume video").evaluate(el => el.paused)).toBe(true);
+  expect(await scene(page, "resume").locator("video").evaluate(el => el.paused)).toBe(true);
+  // 한 번도 지금 단계가 되지 않은 영상은 재생하지 않았으니 영상 파일도 받지 않는다
+  expect(media.some(url => /(form-autofill|japan-es)\.mp4/.test(url))).toBe(false);
 });
 
-test("앱 설정의 동작 줄이기를 켜면 자동 재생하지 않는다", async ({page}) => {
+test("앱 설정의 동작 줄이기를 켜면 자동 재생하지 않고, 무대도 움직이지 않고 바로 바뀐다", async ({page}) => {
   await offline(page);
   await page.addInitScript(() => localStorage.setItem("intro.display.reduceMotion", "1"));
   await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.setViewportSize({width:1280, height:800});
   await page.goto("/");
-  const overview = page.locator("#overview video");
-  await overview.scrollIntoViewIfNeeded();
+  await expect(page.locator(".showcase")).toHaveAttribute("data-still", "true");
+  await showStep(page, "overview");
+  await expect(scene(page, "overview")).toHaveAttribute("data-active", "true");
+  await expect(scene(page, "overview")).toHaveCSS("transition-duration", "0s");
+  await expect(scene(page, "overview")).toHaveCSS("transform", "none");
   await page.waitForTimeout(500);
-  expect(await overview.evaluate(el => el.paused)).toBe(true);
+  expect(await scene(page, "overview").locator("video").evaluate(el => el.paused)).toBe(true);
 });
 
 test("MatchDemo: 키보드로 항목과 공고를 바꾸면 결과가 바뀐다", async ({page}) => {
@@ -273,7 +376,7 @@ test("영상이 나타날 때 레이아웃이 흔들리지 않는다", async ({p
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => { window.__shift = 0; new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) window.__shift += e.value; }).observe({type:"layout-shift", buffered:true}); });
-  for (const id of ["resume", "autofill", "japan", "vault", "overview", "rules"]) {
+  for (const id of [...STEPS, "vault", "rules"]) {
     await page.locator("#" + id).scrollIntoViewIfNeeded();
     await page.waitForTimeout(150);
   }
@@ -281,14 +384,16 @@ test("영상이 나타날 때 레이아웃이 흔들리지 않는다", async ({p
 });
 
 test.describe("화면 확인", () => {
-  test("1280 화면 전체: 섹션마다 포스터가 붙는다", async ({page}, testInfo) => {
+  test("1280 화면: 단계마다 무대에 포스터가 붙는다(단계별 화면 캡처)", async ({page}, testInfo) => {
     await offline(page);
     await page.emulateMedia({reducedMotion:"reduce"});
     await page.setViewportSize({width:1280, height:800});
     await page.goto("/");
-    for (const id of ["resume", "autofill", "japan", "overview"]) {
-      await page.locator(`#${id} video`).scrollIntoViewIfNeeded();
-      await expect(page.locator(`#${id} video`)).toHaveAttribute("poster", /\.webp$/);
+    for (const [index, id] of STEPS.entries()) {
+      await showStep(page, id);
+      await expect(scene(page, id)).toHaveAttribute("data-active", "true");
+      await expect(scene(page, id).locator("video")).toHaveAttribute("poster", /\.webp$/);
+      await page.screenshot({path:testInfo.outputPath(`landing-1280-step${index + 1}.png`)});
     }
     await page.screenshot({fullPage:true, path:testInfo.outputPath("landing-1280.png")});
   });

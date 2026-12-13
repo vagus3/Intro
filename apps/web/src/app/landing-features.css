@@ -30,6 +30,47 @@
 .feature-video-toggle:hover { background: rgb(23 36 58 / .9); }
 .feature-video figcaption { padding: .65rem .2rem 0; color: var(--muted); font-size: .88rem; }
 
+/* 고정 무대(스크롤리텔링, components/landing/feature-showcase.tsx).
+   기본(좁은 화면): 설명 → 그 영상 순서로 차례로 쌓는다. 넓지만 낮은 화면: 단계마다 설명과 영상을 나란히 둔다.
+   넓고 충분히 높은 화면: 왼쪽 설명은 스크롤되고, 오른쪽 예시 화면은 position: sticky로 화면 세로 가운데에 남는다.
+   영상 넷은 오른쪽 칸의 같은 자리(모든 줄을 차지하는 grid 영역)에 겹쳐 두고 지금 단계([data-active])만 보인다.
+   무대를 고정하는 조건은 feature-showcase.tsx의 PINNED와 같게 둘 것. */
+.showcase { display: grid; grid-template-columns: minmax(0,1fr); padding-block: clamp(3.5rem,7vw,6.5rem); }
+.showcase-copy, .showcase-scene { min-width: 0; }
+.showcase-scene { position: relative; margin-top: 1.75rem; }
+.showcase-scene + .showcase-copy { margin-top: clamp(3.5rem,9vw,5rem); }
+.showcase-progress { display: none; }
+
+@media (min-width: 56.01rem) {
+  .showcase { grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr); column-gap: clamp(2rem,5vw,4.5rem); row-gap: clamp(3.5rem,7vw,6.5rem); align-items: center; }
+  .showcase-scene, .showcase-scene + .showcase-copy { margin: 0; }
+}
+
+@media (min-width: 56.01rem) and (min-height: 36.01rem) {
+  .showcase { grid-template-rows: repeat(var(--steps), auto); row-gap: 0; padding-block: 1rem; }
+  /* 설명 한 칸이 스크롤 길이 한 단계. 지금 단계가 아닌 설명은 흐리게 */
+  .showcase-copy { grid-column: 1; grid-row: var(--row); display: flex; align-items: center; min-height: clamp(30rem, 82vh, 52rem); margin: 0; opacity: .38; transition: opacity .45s ease; }
+  .showcase-copy > .feature-copy { width: 100%; }
+  .showcase-copy:is([data-active], :focus-within) { opacity: 1; }
+  /* 머리(4.5rem) 아래에서 화면 세로 가운데. 영상 너비는 화면 높이에 들어가게 줄인다 */
+  .showcase-scene {
+    grid-column: 2; grid-row: 1 / -1; align-self: start; justify-self: center;
+    position: sticky; top: max(5.75rem, calc(50vh - var(--scene-h, 100vh) / 2));
+    width: min(100%, calc((100vh - 13rem) * 1.5)); margin: 0;
+    opacity: 0; transform: translateY(1rem) scale(.985); pointer-events: none;
+    transition: opacity .45s ease, transform .6s cubic-bezier(.2,.8,.2,1);
+  }
+  .showcase-scene:is([data-active], :focus-within) { z-index: 1; opacity: 1; transform: none; pointer-events: auto; }
+  .showcase-progress { position: absolute; top: 0; right: .25rem; display: flex; align-items: center; gap: .75rem; height: 2rem; color: var(--muted); font-size: .8rem; white-space: nowrap; }
+  .showcase-progress b { color: var(--navy); font-weight: 700; }
+  .showcase-bars { display: flex; gap: .3rem; }
+  .showcase-bars span { width: 1.35rem; height: 3px; border-radius: 3px; background: var(--color-rule-strong); }
+  .showcase-bars [data-on] { background: var(--blue); }
+  /* 앱 설정의 동작 줄이기: 바뀔 때 움직이지 않고 바로 바꾼다(시스템 설정은 landing.css에서 모두 끈다) */
+  .showcase[data-still] :is(.showcase-copy, .showcase-scene) { transition: none; }
+  .showcase[data-still] .showcase-scene { transform: none; }
+}
+
 .site-list { max-width: 27rem; margin-top: 1.4rem; }
 .site-list-title { font-size: .9rem; font-weight: 600; }
 .site-list dl { display: grid; gap: .5rem; margin-top: .55rem; }

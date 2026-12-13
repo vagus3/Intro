@@ -1,29 +1,45 @@
 "use client";
 
 import { Pause, Play } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 
 import { useDisplayPreference } from "@/components/display-preferences";
 
-type FeatureVideoProps = {
+export type FeatureVideoProps = {
   src: string; poster: string; width: number; height: number;
   name: string;          // 짧은 이름. video aria-label, 버튼 이름 `${name} 재생` / `${name} 일시정지`
   caption: string;       // figcaption
   description: string;   // sr-only 설명. video aria-describedby
   tab?: ReactNode;       // 아이콘+화면 이름(서버에서 JSX로 넘김). 없으면 탭 없음
   priority?: boolean;    // 히어로: preload="metadata", 포스터 즉시
+  active?: boolean;      // 고정 무대에서 지금 단계의 화면인지. 아니면 보이는 자리에 있어도 재생하지 않는다(기본 true)
   id?: string; className?: string;
 };
 
 // 화면에 절반 이상 보이면 자동 재생하고, 벗어나면 멈춘다(소리 없음, 반복).
 // 시스템의 동작 줄이기와 상관없이 재생하되, 앱 설정에서 동작 효과를 줄였으면 자동 재생하지 않는다. 일시정지 버튼은 늘 있다.
-export function FeatureVideo({ src, poster, width, height, name, caption, description, tab, priority = false, id, className }: FeatureVideoProps) {
+// 고정 무대(FeatureShowcase)에서는 영상 넷이 한자리에 겹쳐 있으므로, 지금 단계(active)인 영상만 재생하고
+// 다른 단계로 넘어가면 멈춘다. 다시 그 단계로 돌아오면 처음부터 재생한다(사용자가 멈춘 영상은 그대로 둔다).
+export function FeatureVideo({ src, poster, width, height, name, caption, description, tab, priority = false, active = true, id, className }: FeatureVideoProps) {
   const ref = useRef<HTMLVideoElement>(null);
   const userPaused = useRef(false);
+  const visible = useRef(false);
+  const current = useRef(active);
+  const auto = useRef(true);
   const descriptionId = useId();
   const autoPlay = !useDisplayPreference("reduceMotion");
   const [near, setNear] = useState(priority);
   const [playing, setPlaying] = useState(false);
+
+  // 보이는 자리에 있고 지금 단계면 자동 재생, 아니면 멈춤. 자동 재생이 꺼져 있으면 사용자가 누른 재생은 건드리지 않는다.
+  const sync = useEffectEvent((restart: boolean) => {
+    const video = ref.current;
+    if (!video) return;
+    if (!visible.current || !current.current) { if (!video.paused) video.pause(); return; }
+    if (!auto.current || userPaused.current) return;
+    if (restart && video.currentTime > 0) video.currentTime = 0;
+    void video.play().catch(() => {});
+  });
 
   useEffect(() => {               // 포스터는 화면 반 개 앞에서 붙인다
     if (priority) return;
@@ -39,14 +55,21 @@ export function FeatureVideo({ src, poster, width, height, name, caption, descri
   useEffect(() => {               // 절반 이상 보일 때만 재생, 벗어나면 정지
     const video = ref.current;
     if (!video) return;
+    auto.current = autoPlay;
     if (!autoPlay) video.pause();
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.intersectionRatio >= 0.5) { if (autoPlay && !userPaused.current) void video.play().catch(() => {}); }
-      else if (!video.paused) video.pause();
+      visible.current = entry.intersectionRatio >= 0.5;
+      sync(false);
     }, { threshold: [0, 0.5] });
     observer.observe(video);
     return () => observer.disconnect();
   }, [autoPlay]);
+
+  useEffect(() => {               // 고정 무대의 단계가 바뀌면 재생할 영상을 바꾼다
+    if (current.current === active) return;
+    current.current = active;
+    sync(active);
+  }, [active]);
 
   function toggle() {
     const video = ref.current;
