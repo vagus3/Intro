@@ -85,4 +85,5 @@ zip -j apps/web/public/bridge/intro-form-bridge.zip apps/browser-extension/manif
 npm run build && npx next start -p 3210 -H 127.0.0.1   # 별도 셸. dev 서버는 쓰지 않습니다
 LANDING_BASE_URL=http://127.0.0.1:3210 CHROME_PATH=/usr/bin/google-chrome npm run media:landing
 npm run media:landing -- japan-es                       # 클립 하나만
+LANDING_DEVICE=phone npm run media:landing              # 폰 화면(PWA) 영상: <클립>-phone.mp4·webp (390×844 화면의 위쪽 1:2)
 ```
