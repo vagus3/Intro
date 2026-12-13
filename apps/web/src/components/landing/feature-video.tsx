@@ -1,6 +1,6 @@
 "use client";
 
-import { Pause, Play } from "lucide-react";
+import { BatteryFull, Pause, Play, Signal, Wifi } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 
 import { useDisplayPreference } from "@/components/display-preferences";
@@ -13,6 +13,7 @@ export type FeatureVideoProps = {
   tab?: ReactNode;       // 아이콘+화면 이름(서버에서 JSX로 넘김). 없으면 탭 없음
   priority?: boolean;    // 히어로: preload="metadata", 포스터 즉시
   active?: boolean;      // 고정 무대에서 지금 단계의 화면인지. 아니면 보이는 자리에 있어도 재생하지 않는다(기본 true)
+  device?: "web" | "phone"; // web: 브라우저 탭이 달린 3:2 화면, phone: 홈 화면에 추가한(PWA) 휴대폰 화면(1:2, 상태 표시줄)
   id?: string; className?: string;
 };
 
@@ -20,7 +21,7 @@ export type FeatureVideoProps = {
 // 시스템의 동작 줄이기와 상관없이 재생하되, 앱 설정에서 동작 효과를 줄였으면 자동 재생하지 않는다. 일시정지 버튼은 늘 있다.
 // 고정 무대(FeatureShowcase)에서는 영상 넷이 한자리에 겹쳐 있으므로, 지금 단계(active)인 영상만 재생하고
 // 다른 단계로 넘어가면 멈춘다. 다시 그 단계로 돌아오면 처음부터 재생한다(사용자가 멈춘 영상은 그대로 둔다).
-export function FeatureVideo({ src, poster, width, height, name, caption, description, tab, priority = false, active = true, id, className }: FeatureVideoProps) {
+export function FeatureVideo({ src, poster, width, height, name, caption, description, tab, priority = false, active = true, device = "web", id, className }: FeatureVideoProps) {
   const ref = useRef<HTMLVideoElement>(null);
   const userPaused = useRef(false);
   const visible = useRef(false);
@@ -78,22 +79,42 @@ export function FeatureVideo({ src, poster, width, height, name, caption, descri
     else { userPaused.current = true; video.pause(); }
   }
 
+  const frame = (
+    <div className="feature-video-frame">
+      <video ref={ref} width={width} height={height} muted playsInline loop
+        preload={priority ? "metadata" : "none"} poster={near ? poster : undefined}
+        aria-label={name} aria-describedby={descriptionId}
+        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}>
+        <source src={src} type="video/mp4" />
+        <a href={src}>{name} 파일 열기</a>
+      </video>
+      <button type="button" className="feature-video-toggle" onClick={toggle}
+        aria-label={`${name} ${playing ? "일시정지" : "재생"}`}>
+        {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+      </button>
+    </div>
+  );
+
   return (
-    <figure id={id} className={["feature-video", className].filter(Boolean).join(" ")}>
-      {tab && <p className="feature-video-tab">{tab}</p>}
-      <div className="feature-video-frame">
-        <video ref={ref} width={width} height={height} muted playsInline loop
-          preload={priority ? "metadata" : "none"} poster={near ? poster : undefined}
-          aria-label={name} aria-describedby={descriptionId}
-          onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}>
-          <source src={src} type="video/mp4" />
-          <a href={src}>{name} 파일 열기</a>
-        </video>
-        <button type="button" className="feature-video-toggle" onClick={toggle}
-          aria-label={`${name} ${playing ? "일시정지" : "재생"}`}>
-          {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
-        </button>
-      </div>
+    <figure id={id} className={["feature-video", className].filter(Boolean).join(" ")} data-device={device}>
+      {device === "phone" ? (
+        // 홈 화면에 추가해 앱처럼 연 화면(PWA): 주소창 없이 휴대폰 상태 표시줄 아래에 앱이 바로 보인다
+        <div className="feature-video-phone">
+          <div className="feature-video-screen">
+            <p className="feature-video-status" aria-hidden="true">
+              <span>9:41</span>
+              <span className="feature-video-island" />
+              <span className="feature-video-signal"><Signal size={13} /><Wifi size={13} /><BatteryFull size={16} /></span>
+            </p>
+            {frame}
+          </div>
+        </div>
+      ) : (
+        <>
+          {tab && <p className="feature-video-tab">{tab}</p>}
+          {frame}
+        </>
+      )}
       <figcaption>{caption}</figcaption>
       <p className="sr-only" id={descriptionId}>{description}</p>
     </figure>

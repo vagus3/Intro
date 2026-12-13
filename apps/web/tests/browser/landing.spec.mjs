@@ -111,9 +111,13 @@ async function offline(page) {
 // 고정 무대의 단계: 설명(section#id) 다음에 그 영상(.showcase-scene[data-for=id])이 온다.
 const STEPS = ["resume", "autofill", "japan", "overview"];
 const scene = (page, id) => page.locator(`.showcase-scene[data-for="${id}"]`);
-// 그 단계 설명의 위쪽 끝을 화면 위에서 30% 자리로 옮긴다(화면 세로 가운데를 지나면 그 단계가 된다)
+// 그 단계 설명의 가운데를 화면 세로 가운데로 옮긴다(위쪽 끝이 가운데를 지났으니 그 단계이고,
+// 첫 단계는 무대가 다 들어와 고정된 뒤, 마지막 단계는 무대가 떠나기 전이다)
 async function showStep(page, id) {
-  await page.locator(`#${id}`).evaluate(el => window.scrollTo({top:el.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.3, behavior:"instant"}));
+  await page.locator(`#${id}`).evaluate(el => {
+    const box = el.getBoundingClientRect();
+    window.scrollTo({top:box.top + window.scrollY + box.height / 2 - window.innerHeight * 0.5, behavior:"instant"});
+  });
 }
 
 test("섹션 제목과 기능 바로가기가 설계 순서대로 있다", async ({page}) => {
@@ -154,13 +158,13 @@ test("고정 무대: 스크롤해도 예시 화면은 제자리에 있고, 지�
       await expect.poll(() => scene(page, other).locator("video").evaluate(el => !el.paused)).toBe(other === id);
     }
     await expect(scene(page, id)).toHaveCSS("position", "sticky");
-    await expect(scene(page, id).locator(".showcase-progress")).toContainText(`${index + 1} / 4`);
+    await expect(page.locator(".showcase-toolbar .showcase-progress")).toContainText(`${index + 1} / 4`);
     await expect(scene(page, id)).toBeInViewport({ratio:0.99});
     tops.push((await scene(page, id).boundingBox()).y);
   }
-  // 첫 단계는 무대가 들어오는 중일 수 있고, 둘째부터는 같은 자리(화면 세로 가운데, 머리 아래)에 고정돼 있다
-  for (const top of tops.slice(2)) expect(Math.abs(top - tops[1])).toBeLessThan(1.5);
-  expect(tops[1]).toBeGreaterThanOrEqual(72);
+  // 네 단계 모두 같은 자리(화면 세로 가운데, 머리 아래)에 고정돼 있다
+  for (const top of tops.slice(1)) expect(Math.abs(top - tops[0])).toBeLessThan(1.5);
+  expect(tops[0]).toBeGreaterThanOrEqual(72);
   // 무대를 지나 아래 체험으로 가면 무대도 함께 올라가고 영상은 멈춘다
   await page.locator("#vault").scrollIntoViewIfNeeded();
   await expect.poll(() => scene(page, "overview").locator("video").evaluate(el => el.paused)).toBe(true);
@@ -186,6 +190,88 @@ test("고정 무대 키보드: 설명의 링크 다음 Tab은 그 단계 영상 
   await expect(button).toBeFocused();
   await expect(scene(page, "autofill")).toHaveCSS("opacity", "1");
   await expect(button).toBeInViewport();
+});
+
+// 예시 화면은 기본이 웹 화면(PC 브라우저)이고, 도구 줄에서 폰 화면(홈 화면에 추가한 PWA)으로 바꿀 수 있다.
+test("예시 화면 고르기: 폰 화면(PWA)을 고르면 네 단계 모두 휴대폰 화면으로 바뀌고, 무대는 그대로 고정된다", async ({page}) => {
+  await offline(page);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.setViewportSize({width:1280, height:800});
+  await page.goto("/");
+  const group = page.getByRole("group", {name:"예시 화면"});
+  const web = group.getByRole("button", {name:"웹 화면", exact:true});
+  const phone = group.getByRole("button", {name:/^폰 화면/});
+  await expect(web).toHaveAttribute("aria-pressed", "true");
+  await expect(phone).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".showcase-scene .feature-video-phone")).toHaveCount(0);
+  await showStep(page, "resume");
+  await expect(scene(page, "resume").locator(".feature-video-tab")).toBeVisible();
+  await phone.click();
+  await expect(phone).toHaveAttribute("aria-pressed", "true");
+  await expect(web).toHaveAttribute("aria-pressed", "false");
+  const tops = [];
+  for (const id of STEPS) {
+    await showStep(page, id);
+    const media = scene(page, id);
+    await expect(media).toHaveAttribute("data-device", "phone");
+    await expect(media.locator("video source")).toHaveAttribute("src", `/media/${{resume:"resume-write", autofill:"form-autofill", japan:"japan-es", overview:"overview-check"}[id]}-phone.mp4`);
+    await expect(media.locator(".feature-video-phone")).toBeVisible();
+    await expect(media.locator(".feature-video-tab")).toHaveCount(0);
+    await expect(media).toBeInViewport({ratio:0.99});
+    await expect.poll(() => media.locator("video").evaluate(el => !el.paused)).toBe(true);
+    tops.push((await media.locator(".feature-video-phone").boundingBox()).y);
+  }
+  for (const top of tops.slice(1)) expect(Math.abs(top - tops[0])).toBeLessThan(1.5);
+  // 세로 화면이라도 화면 높이 안에 들어간다
+  const box = await scene(page, "overview").boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(800);
+  await web.click();
+  await expect(scene(page, "overview").locator("video source")).toHaveAttribute("src", "/media/overview-check.mp4");
+  await expect(scene(page, "overview").locator(".feature-video-tab")).toBeVisible();
+});
+
+test("도구 줄(웹·폰 고르기, 단계 표시)은 무대 바로 위에 붙어 있다가 무대와 함께 떠난다", async ({page}) => {
+  await offline(page);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.setViewportSize({width:1280, height:800});
+  await page.goto("/");
+  const toolbar = page.locator(".showcase-toolbar");
+  const top = id => page.locator(`#${id}`).evaluate(el => el.getBoundingClientRect().top + window.scrollY);
+  const vault = await top("vault");
+  // [스크롤 위치, 그때의 단계]: 무대가 들어오는 동안 → 단계마다 → 무대가 풀려 올라가는 동안
+  const checks = [[await top("resume") - 800 * 0.55, 0]];
+  for (const [index, id] of STEPS.entries()) checks.push([await top(id) - 800 * 0.3, index]);
+  checks.push([vault - 600, 3], [vault - 300, 3]);
+  for (const [y, index] of checks) {
+    await page.evaluate(v => window.scrollTo({top:v, behavior:"instant"}), y);
+    const media = scene(page, STEPS[index]);
+    await expect(media).toHaveAttribute("data-active", "true");
+    await expect(toolbar.locator(".showcase-progress")).toContainText(`${index + 1} / 4`);
+    const bar = await toolbar.boundingBox();
+    const box = await media.boundingBox();
+    expect(Math.abs(bar.y + bar.height - box.y)).toBeLessThan(1.5);
+  }
+});
+
+test("휴대폰: 맨 위에서 폰 화면을 고르면 쌓인 영상이 모두 휴대폰 화면이 되고, 가로로 넘치지 않는다", async ({page}) => {
+  await offline(page);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.setViewportSize({width:390, height:844});
+  await page.goto("/");
+  const group = page.getByRole("group", {name:"예시 화면"});
+  expect((await group.boundingBox()).y).toBeLessThan((await page.locator("#resume").boundingBox()).y);
+  await expect(page.locator(".showcase-progress")).toBeHidden();
+  await group.getByRole("button", {name:/^폰 화면/}).click();
+  for (const id of STEPS) {
+    const frame = scene(page, id).locator(".feature-video-phone");
+    await expect(frame).toBeVisible();
+    const box = await frame.boundingBox();
+    expect(box.width).toBeLessThanOrEqual(296.5);
+    expect(Math.abs(box.x + box.width / 2 - 195)).toBeLessThan(2);   // 가운데
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await scene(page, "overview").locator("video").scrollIntoViewIfNeeded();
+  await expect.poll(() => scene(page, "overview").locator("video").evaluate(el => !el.paused)).toBe(true);
 });
 
 test("휴대폰: 무대를 고정하지 않고 설명 → 영상 순서로 쌓으며, 보이는 영상만 재생한다", async ({page}) => {

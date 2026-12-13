@@ -47,6 +47,11 @@ export default function LandingPage() {
                 description: "영상 내용: 처음 화면에 이력서 작성 항목 목록과 ‘브라우저에 자동 저장’ 표시가 보입니다. ‘경력’을 눌러 가온물류 프론트엔드 인턴 경력으로 이동한 뒤, 담당 업무에 ‘배차 대시보드에 가상 스크롤과 메모이제이션을 적용했습니다.’, 주요 성과에 ‘첫 화면 표시 시간을 4.2초에서 1.6초로 줄였습니다.’를 입력합니다.",
                 tab: <><NotebookPen size={15} aria-hidden="true" />내 이력서</>,
               },
+              phone: {
+                src: "/media/resume-write-phone.mp4", poster: "/media/resume-write-phone.webp", width: 600, height: 1200,
+                name: "이력서 작성 영상(휴대폰)", caption: "휴대폰에서도 담당 업무와 주요 성과를 적으면 바로 저장돼요.",
+                description: "영상 내용(휴대폰 화면): 내 이력서의 작성 항목에서 ‘경력’을 눌러 가온물류 프론트엔드 인턴 경력으로 이동한 뒤, 담당 업무에 ‘배차 대시보드에 가상 스크롤과 메모이제이션을 적용했습니다.’, 주요 성과에 ‘첫 화면 표시 시간을 4.2초에서 1.6초로 줄였습니다.’를 입력합니다.",
+              },
             },
             {
               id: "autofill", label: "자동 작성",
@@ -67,6 +72,11 @@ export default function LandingPage() {
                 description: "영상 내용: 채용 양식에 작성 화면에서 대상 양식으로 ‘경력형 예시’를 고르면 빈 지원서가 열립니다. ‘빈칸 자동 작성’을 누르면 빈칸만 채우고 최종 제출은 직접 한다는 확인 창이 나오고, ‘동의하고 자동 작성’을 누르면 성명, 휴대폰 번호, 생년월일, 주소, 회사명, 담당 업무, 주요 성과 칸이 채워집니다.",
                 tab: <><PanelsTopLeft size={15} aria-hidden="true" />채용 양식에 작성</>,
               },
+              phone: {
+                src: "/media/form-autofill-phone.mp4", poster: "/media/form-autofill-phone.webp", width: 600, height: 1200,
+                name: "자동 작성 영상(휴대폰)", caption: "휴대폰에서는 예시 양식으로 미리 볼 수 있어요. 채용 사이트 지원서는 PC Chrome에서 채워요.",
+                description: "영상 내용(휴대폰 화면): 채용 양식에 작성 화면에서 ‘경력형 예시’를 고르고 ‘빈칸 자동 작성’과 ‘동의하고 자동 작성’을 누르면, 경력 중심 지원서의 성명, 휴대폰 번호, 생년월일, 주소, 회사명, 담당 업무, 주요 성과 칸이 채워집니다.",
+              },
             },
             {
               id: "japan", label: "해외 지원",
@@ -76,6 +86,11 @@ export default function LandingPage() {
                 name: "일본 ES 자동 작성 영상", caption: "일본 ES 예시에는 일본어판 내용이 들어가요.",
                 description: "영상 내용: 일본 ES 예시를 연 화면에서 일본어판 16개 항목으로 작성한다는 안내를 확인하고 ‘빈칸 자동 작성’과 ‘동의하고 자동 작성’을 누릅니다. 이름과 이름 읽기 칸이 성과 이름으로 나뉘어 채워지고, 학교 이름과 자기 PR, 지원 동기 칸에 일본어판 내용이 들어갑니다.",
                 tab: <><PanelsTopLeft size={15} aria-hidden="true" />채용 양식에 작성</>,
+              },
+              phone: {
+                src: "/media/japan-es-phone.mp4", poster: "/media/japan-es-phone.webp", width: 600, height: 1200,
+                name: "일본 ES 자동 작성 영상(휴대폰)", caption: "휴대폰에서도 일본 ES 예시에 일본어판 내용이 들어가는 걸 볼 수 있어요.",
+                description: "영상 내용(휴대폰 화면): 일본 ES 예시에서 ‘빈칸 자동 작성’과 ‘동의하고 자동 작성’을 누르면 이름과 이름 읽기 칸이 성과 이름으로 나뉘어 채워지고, 학교 이름과 자기 PR, 학창 시절에 힘쓴 일, 지원 동기 칸에 일본어판 내용이 들어갑니다.",
               },
             },
             {
@@ -95,6 +110,11 @@ export default function LandingPage() {
                 name: "지원 현황 점검 영상", caption: "한빛테크 지원서에서 비어 있는 문항과 넘친 문항을 찾았어요.",
                 description: "영상 내용: 지원 현황 화면에 마감이 가까운 순서로 지원서가 있습니다. 한빛테크 지원서의 ‘문항 점검 · AI 피드백’을 펼치면 덜 쓴 부분으로 ‘문항 2 가장 어려웠던 기술 문제: 아직 비어 있어요’와 ‘문항 3 협업 중 의견 충돌 해결: 3자 초과’가 나오고, 아래에 문항마다 ‘AI 피드백 받기’ 버튼이 있습니다.",
                 tab: <><House size={15} aria-hidden="true" />지원 현황</>,
+              },
+              phone: {
+                src: "/media/overview-check-phone.mp4", poster: "/media/overview-check-phone.webp", width: 600, height: 1200,
+                name: "지원 현황 점검 영상(휴대폰)", caption: "휴대폰에서는 지원서가 카드로 쌓이고, 덜 쓴 문항을 바로 확인해요.",
+                description: "영상 내용(휴대폰 화면): 지원 현황에 마감이 가까운 순서로 지원서 카드가 쌓여 있습니다. 한빛테크 카드의 ‘문항 점검 · AI 피드백’을 펼치면 ‘문항 2 가장 어려웠던 기술 문제: 아직 비어 있어요’와 ‘문항 3 협업 중 의견 충돌 해결: 3자 초과’가 나오고, 문항마다 ‘AI 피드백 받기’ 버튼이 있습니다.",
               },
             },
           ]} />
