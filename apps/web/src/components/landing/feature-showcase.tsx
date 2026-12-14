@@ -4,6 +4,7 @@ import { Monitor, Smartphone } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
 import { useDisplayPreference } from "@/components/display-preferences";
+import { PHONE_POINTER_QUERY, isPhoneVisitor } from "@/lib/phone-visitor";
 import { FeatureVideo, type FeatureVideoProps } from "./feature-video";
 
 type Video = Omit<FeatureVideoProps, "active" | "priority" | "device" | "id" | "className">;
@@ -27,18 +28,37 @@ function subscribePinned(notify: () => void) {
   return () => query.removeEventListener("change", notify);
 }
 
+// 휴대폰 방문자(주 입력이 터치 + 기기 화면 짧은 쪽 600px 미만, lib/phone-visitor.ts)면 처음에 폰 화면을 보여 준다
+function subscribePointer(notify: () => void) {
+  const query = window.matchMedia(PHONE_POINTER_QUERY);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
+
+function phoneVisitorSnapshot() {
+  return isPhoneVisitor({
+    coarsePointer: window.matchMedia(PHONE_POINTER_QUERY).matches,
+    screenWidth: window.screen.width,
+    screenHeight: window.screen.height,
+  });
+}
+
 /**
  * 고정 무대(스크롤리텔링). 넓고 충분히 높은 화면에서는 왼쪽 설명이 스크롤되는 동안 오른쪽 예시 화면이
  * position: sticky로 제자리에 남고, 화면 세로 가운데를 지난 설명의 영상으로 바뀐다. 지금 단계의 영상만 재생한다.
- * 무대 위 도구 줄에서 웹 화면(PC 브라우저)과 폰 화면(PWA)을 고르면 네 단계가 모두 그 화면으로 바뀐다(기본은 웹 화면).
+ * 무대 위 도구 줄에서 웹 화면(PC 브라우저)과 폰 화면(PWA)을 고르면 네 단계가 모두 그 화면으로 바뀐다.
+ * 처음에는 웹 화면, 휴대폰 방문자는 폰 화면이다. 서버 HTML은 기기를 모르니 웹 화면으로 그리고 브라우저에서 바로 바꾼다
+ * (무대는 첫 화면보다 한참 아래라 바뀌는 모습이 보이지 않고, 웹 화면 영상도 받지 않는다). 사용자가 고르면 그 선택이 우선.
  * 문서 순서는 도구 줄 → 설명 → 그 영상 → 다음 설명 → 그 영상이라, 화면 읽기와 Tab 순서가 단계마다 이어진다.
  * 키보드로 설명이나 영상 버튼에 들어오면 그 단계로 바꾼다. 좁거나 낮은 화면에서는 고정하지 않고 차례로 쌓는다.
  */
 export function FeatureShowcase({ steps }: { steps: ShowcaseStep[] }) {
   const pinned = useSyncExternalStore(subscribePinned, () => window.matchMedia(PINNED).matches, () => false);
   const still = useDisplayPreference("reduceMotion");
+  const phoneVisitor = useSyncExternalStore(subscribePointer, phoneVisitorSnapshot, () => false);
   const [active, setActive] = useState(0);
-  const [view, setView] = useState<View>("web");
+  const [chosen, setChosen] = useState<View | null>(null);
+  const view: View = chosen ?? (phoneVisitor ? "phone" : "web");
   const root = useRef<HTMLDivElement>(null);
 
   // 지금 단계: 위쪽 끝이 화면 세로 가운데를 지난 설명 가운데 마지막 것. 무대가 화면 근처에 있을 때만 스크롤을 본다.
@@ -97,10 +117,10 @@ export function FeatureShowcase({ steps }: { steps: ShowcaseStep[] }) {
       style={{ "--steps": steps.length } as CSSProperties}>
       <div className="showcase-toolbar">
         <div className="showcase-view" role="group" aria-label="예시 화면">
-          <button type="button" aria-pressed={view === "web"} onClick={() => setView("web")}>
+          <button type="button" aria-pressed={view === "web"} onClick={() => setChosen("web")}>
             <Monitor size={16} aria-hidden="true" />웹 화면
           </button>
-          <button type="button" aria-pressed={view === "phone"} onClick={() => setView("phone")}>
+          <button type="button" aria-pressed={view === "phone"} onClick={() => setChosen("phone")}>
             <Smartphone size={16} aria-hidden="true" />폰 화면<small>PWA</small>
           </button>
         </div>

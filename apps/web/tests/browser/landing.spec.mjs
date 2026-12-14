@@ -253,7 +253,7 @@ test("도구 줄(웹·폰 고르기, 단계 표시)은 무대 바로 위에 붙�
   }
 });
 
-test("휴대폰: 맨 위에서 폰 화면을 고르면 쌓인 영상이 모두 휴대폰 화면이 되고, 가로로 넘치지 않는다", async ({page}) => {
+test("좁은 창(터치 아님): 처음에는 웹 화면이고, 맨 위에서 폰 화면을 고르면 쌓인 영상이 모두 휴대폰 화면이 되며 가로로 넘치지 않는다", async ({page}) => {
   await offline(page);
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.setViewportSize({width:390, height:844});
@@ -261,6 +261,8 @@ test("휴대폰: 맨 위에서 폰 화면을 고르면 쌓인 영상이 모두 �
   const group = page.getByRole("group", {name:"예시 화면"});
   expect((await group.boundingBox()).y).toBeLessThan((await page.locator("#resume").boundingBox()).y);
   await expect(page.locator(".showcase-progress")).toBeHidden();
+  // 터치가 아닌 좁은 창(PC 창을 줄인 경우)은 휴대폰 방문자가 아니다
+  await expect(group.getByRole("button", {name:"웹 화면", exact:true})).toHaveAttribute("aria-pressed", "true");
   await group.getByRole("button", {name:/^폰 화면/}).click();
   for (const id of STEPS) {
     const frame = scene(page, id).locator(".feature-video-phone");
@@ -274,7 +276,52 @@ test("휴대폰: 맨 위에서 폰 화면을 고르면 쌓인 영상이 모두 �
   await expect.poll(() => scene(page, "overview").locator("video").evaluate(el => !el.paused)).toBe(true);
 });
 
-test("휴대폰: 무대를 고정하지 않고 설명 → 영상 순서로 쌓으며, 보이는 영상만 재생한다", async ({page}) => {
+// 휴대폰 방문자(주 입력이 터치 + 기기 화면 짧은 쪽 600px 미만, lib/phone-visitor.ts)는 처음부터 폰 화면을 본다.
+test.describe("휴대폰 방문자(터치, 390×844)", () => {
+  test.use({viewport:{width:390, height:844}, isMobile:true, hasTouch:true});
+
+  test("처음부터 폰 화면을 보여 주고 웹 화면 영상은 받지 않으며, 웹 화면을 고르면 그 선택이 우선한다", async ({page}) => {
+    await offline(page);
+    await page.emulateMedia({reducedMotion:"reduce"});
+    const media = [];
+    page.on("request", request => { if (request.url().includes("/media/")) media.push(request.url()); });
+    await page.goto("/");
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    const group = page.getByRole("group", {name:"예시 화면"});
+    const phone = group.getByRole("button", {name:/^폰 화면/});
+    await expect(phone).toHaveAttribute("aria-pressed", "true");
+    for (const id of STEPS) {
+      await expect(scene(page, id)).toHaveAttribute("data-device", "phone");
+      await expect(scene(page, id).locator(".feature-video-phone")).toBeVisible();
+    }
+    for (const id of ["resume", "overview"]) {
+      const video = scene(page, id).locator("video");
+      await video.scrollIntoViewIfNeeded();
+      await expect.poll(() => video.evaluate(el => !el.paused)).toBe(true);
+      await expect(video.locator("source")).toHaveAttribute("src", /-phone\.mp4$/);
+    }
+    expect(media.some(url => /\/media\/(resume-write|form-autofill|japan-es|overview-check)\.(mp4|webp)$/.test(url))).toBe(false);
+    await group.getByRole("button", {name:"웹 화면", exact:true}).click();
+    await expect(phone).toHaveAttribute("aria-pressed", "false");
+    await expect(scene(page, "overview")).toHaveAttribute("data-device", "web");
+    await expect(scene(page, "overview").locator(".feature-video-tab")).toBeVisible();
+  });
+});
+
+test.describe("태블릿 방문자(터치, 820×1180)", () => {
+  test.use({viewport:{width:820, height:1180}, isMobile:true, hasTouch:true});
+
+  test("터치라도 화면이 크면 처음에는 웹 화면이다", async ({page}) => {
+    await offline(page);
+    await page.goto("/");
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    const group = page.getByRole("group", {name:"예시 화면"});
+    await expect(group.getByRole("button", {name:"웹 화면", exact:true})).toHaveAttribute("aria-pressed", "true");
+    await expect(scene(page, "resume")).toHaveAttribute("data-device", "web");
+  });
+});
+
+test("좁은 화면: 무대를 고정하지 않고 설명 → 영상 순서로 쌓으며, 보이는 영상만 재생한다", async ({page}) => {
   await offline(page);
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.setViewportSize({width:390, height:844});
