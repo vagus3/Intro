@@ -268,7 +268,7 @@ test("좁은 창(터치 아님): 처음에는 웹 화면이고, 맨 위에서 �
     const frame = scene(page, id).locator(".feature-video-phone");
     await expect(frame).toBeVisible();
     const box = await frame.boundingBox();
-    expect(box.width).toBeLessThanOrEqual(296.5);
+    expect(box.width).toBeLessThanOrEqual(240.5);
     expect(Math.abs(box.x + box.width / 2 - 195)).toBeLessThan(2);   // 가운데
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

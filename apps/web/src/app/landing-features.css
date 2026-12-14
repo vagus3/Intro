@@ -31,9 +31,9 @@
 .feature-video figcaption { padding: .65rem .2rem 0; color: var(--muted); font-size: .88rem; }
 
 /* 휴대폰(PWA) 화면: 홈 화면에 추가해 앱처럼 연 모습. 주소창 없이 상태 표시줄 아래에 앱이 보인다(영상은 1:2).
-   폭은 --phone-w(고정 무대에서는 화면 높이에 맞춰 계산). 설명 글은 휴대폰보다 넓게 가운데에 둔다. */
+   폭은 --phone-w(고정 무대에서는 화면 높이에 맞춰 계산, 그 밖에는 15rem: 휴대폰에서 단계마다 화면 한 장을 다 차지하지 않게). 설명 글은 휴대폰보다 넓게 가운데에 둔다. */
 .feature-video[data-device="phone"] video { aspect-ratio: 1 / 2; }
-.feature-video-phone { width: min(100%, var(--phone-w, 18.5rem)); margin-inline: auto; padding: .5rem; border: 1px solid var(--color-rule-strong); border-radius: 2.5rem; background: var(--color-sheet); box-shadow: 0 26px 50px -34px #17243a66, 0 8px 18px -14px #344dbe33; }
+.feature-video-phone { width: min(100%, var(--phone-w, 15rem)); margin-inline: auto; padding: .5rem; border: 1px solid var(--color-rule-strong); border-radius: 2.5rem; background: var(--color-sheet); box-shadow: 0 26px 50px -34px #17243a66, 0 8px 18px -14px #344dbe33; }
 .feature-video-screen { overflow: hidden; border-radius: 2rem; background: var(--color-canvas); outline: 1px solid var(--line); }
 .feature-video-status { display: flex; align-items: center; justify-content: space-between; height: 1.85rem; padding: 0 1.25rem 0 1.4rem; color: var(--navy); font-size: .74rem; font-weight: 650; }
 .feature-video-island { width: 4.25rem; height: 1.05rem; border-radius: 999px; background: var(--navy); }
