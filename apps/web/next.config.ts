@@ -65,8 +65,13 @@ const nextConfig: NextConfig = {
     : {
         // 지원서 목록(/applications)은 지원 현황(/overview)으로 합쳤다. 작성실(/applications/[id])은 그대로.
         // 정적 미리보기에서는 redirects가 동작하지 않아 app/(app)/applications/page.tsx가 안내와 링크를 보여 준다.
+        // 보안 센터(/settings/security)는 목데이터 화면이라 지웠다. 패스키·로그아웃·탈퇴는 계정 화면에 있다.
+        // 정적 미리보기에서는 redirects가 동작하지 않아 옛 주소는 404가 된다(들어오는 링크 없음).
         async redirects() {
-          return [{ source: "/applications", destination: "/overview", permanent: false }];
+          return [
+            { source: "/applications", destination: "/overview", permanent: false },
+            { source: "/settings/security", destination: "/settings/account", permanent: false },
+          ];
         },
         async headers() {
           const samplePolicy = csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'");

@@ -1,36 +1,10 @@
 "use client";
 
-import Link from "next/link";
-
+import { LandingFooter } from "@/components/landing/footer";
 import { LandingHeader } from "@/components/landing/header";
 import { useCopy } from "@/components/display-preferences";
-import { BUSINESS, businessReady } from "@/lib/business";
-import { SUPPORT_EMAIL } from "@/lib/help-mail";
 import { PRICING_FAQ } from "./plan-copy";
 import { PlanCards } from "./plan-cards";
-
-/** 사업자 정보 줄(전자상거래법). 등록 전에는 안내만. */
-function BusinessInfo() {
-  const t = useCopy();
-  const terms = <Link href="/settings/terms">{t("이용약관", "Terms")}</Link>;
-  const privacy = <Link href="/settings/privacy">{t("개인정보처리방침", "Privacy")}</Link>;
-  const mail = <a href={"mailto:" + SUPPORT_EMAIL}>{SUPPORT_EMAIL}</a>;
-  if (!businessReady()) {
-    return (
-      <address className="pricing-business">
-        <p>{t("intro | 사업자 정보는 사업자등록과 통신판매업 신고를 마친 뒤 이곳에 표시해요", "intro | Business details will appear here once registration is complete")}</p>
-        <p>{terms} | {privacy} | {t("고객센터", "Support")}: {mail}</p>
-      </address>
-    );
-  }
-  return (
-    <address className="pricing-business">
-      <p>{BUSINESS.name} | {t("사업자등록번호", "Business registration")} {BUSINESS.registration}{BUSINESS.owner && ` | ${t("대표", "CEO")} ${BUSINESS.owner}`}</p>
-      <p>{t("통신판매업 신고", "Mail-order registration")}: {BUSINESS.mailOrder}{BUSINESS.hosting && ` | ${t("호스팅 제공자", "Hosting")}: ${BUSINESS.hosting}`} | {terms} | {privacy}</p>
-      <p>{BUSINESS.address && `${t("주소", "Address")}: ${BUSINESS.address} | `}{BUSINESS.phone && `${t("대표전화", "Phone")}: ${BUSINESS.phone} | `}{mail}</p>
-    </address>
-  );
-}
 
 export function PricingPage() {
   const t = useCopy();
@@ -60,8 +34,9 @@ export function PricingPage() {
           ))}
         </section>
 
-        <BusinessInfo />
       </main>
+      {/* 사업자 정보는 공통 푸터에. 등록 전에는 요금제 화면에서만 '등록 후 표시' 안내를 보인다. */}
+      <LandingFooter pendingNotice />
     </div>
   );
 }

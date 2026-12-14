@@ -20,7 +20,6 @@
 .landing-nav[data-scrolled] { border-bottom-color: var(--line); box-shadow: 0 6px 18px -16px #17243a66; }
 .landing-nav-inner { min-height: 4.5rem; display: flex; align-items: center; gap: clamp(.5rem, 2vw, 1.25rem); }
 .landing-brand { margin-right: auto; display: inline-flex; align-items: center; min-height: 2.75rem; }
-.landing-footer a:hover { color: var(--blue); background-color: var(--color-accent-wash); }
 .landing-nav .nav-action { flex-shrink: 0; }
 .landing-account { display: flex; flex-shrink: 0; align-items: center; gap: .35rem; }
 .landing-login { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .45rem .7rem; border-radius: .45rem; color: var(--muted); font-size: .94rem; font-weight: 500; }
@@ -70,15 +69,12 @@
 .lab-readouts p small { color: var(--muted); font-size: .75rem; }
 .rule-status { display: block; color: #2d674b; margin-top: .3rem; font-size: .8rem; }
 .lab-readouts [data-over="true"] .rule-status { color: #aa342b; }
-.landing-footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.6rem; }
-.landing-footer p { color: var(--muted); font-size: .85rem; }
 
 @media (max-width: 45rem) {
   .hero-intro { line-height: 1.65; }
   .hero-actions { margin-top: 1.15rem; }
   .primary-action, .secondary-action { padding-inline: .9rem; min-height: 2.85rem; font-size: .94rem; }
   .rule-lab { padding: .85rem; }
-  .landing-footer { align-items: flex-start; flex-direction: column; }
 }
 @media (max-width: 29rem) {
   .rule-lab textarea { min-height: 8.5rem; }
@@ -93,12 +89,27 @@
   .landing a:hover { transform: none; }
 }
 
-.landing-footer a { border-radius: .45rem; padding-inline: .45rem; transition: color .16s, background-color .16s; }
-.landing-footer { flex-wrap: wrap; padding-block: 2.25rem; gap: 1rem 2rem; border-top: 1px solid var(--line); }
-.landing-footer nav { display: flex; flex-wrap: wrap; gap: .15rem .5rem; }
-.landing-footer address { font-style: normal; }
-.landing-footer small { color: var(--muted); font-size: .84rem; }
-.landing-footer a { display: flex; align-items: center; gap: .4rem; min-height: 2.75rem; font-size: .92rem; }
+/* 푸터(랜딩·요금제 공통, components/landing/footer.tsx).
+   위 줄: 로고·자주 찾는 곳. 아래 줄: 개인정보처리방침·이용약관, 문의 메일, 사업자 정보. 색은 모두 테마 변수. */
+.landing-footer { border-top: 1px solid var(--line); color: var(--muted); }
+.footer-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; padding-block: 2rem 1.25rem; }
+.footer-brand > a { margin-left: -.5rem; }
+.footer-brand p { margin-top: .2rem; font-size: .85rem; }
+.landing-footer nav { display: flex; flex-wrap: wrap; gap: .15rem .35rem; }
+.landing-footer a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding-inline: .5rem; border-radius: .45rem; color: var(--navy); font-size: .92rem; transition: color .16s, background-color .16s; }
+.landing-footer a:hover { color: var(--blue); background-color: var(--color-accent-wash); }
+.footer-legal { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem 1.5rem; padding-block: .5rem 2rem; border-top: 1px solid var(--line); font-size: .84rem; }
+.footer-legal nav { margin-left: -.5rem; }
+.footer-legal a { color: var(--muted); font-size: .84rem; }
+/* 개인정보처리방침은 이용약관 등 다른 링크와 구분되게 굵고 진하게(표준 개인정보 보호지침) */
+.landing-footer .footer-privacy { color: var(--navy); font-weight: 700; }
+.landing-footer address { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35rem; font-style: normal; }
+.footer-business { width: 100%; padding-bottom: .25rem; color: var(--color-ink-faint); font-size: .76rem; line-height: 1.8; }
+/* 휴대폰: 위 줄도 위아래로 쌓는다(위 기본 규칙보다 뒤에 둬야 align-items가 덮인다) */
+@media (max-width: 45rem) {
+  .footer-main { flex-direction: column; align-items: flex-start; }
+  .footer-main nav { margin-left: -.5rem; }
+}
 @media (max-width: 30rem) {
   .landing-nav-inner { min-height: 3.75rem; }
   .landing-login { padding-inline: .5rem; }

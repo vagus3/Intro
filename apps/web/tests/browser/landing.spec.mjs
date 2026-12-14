@@ -52,11 +52,52 @@ test("머리는 스크롤해도 위에 붙어 있고, 휴대폰에서도 한 줄
   expect((await header.boundingBox()).y).toBe(0);
 });
 
-test("랜딩 푸터: 고객센터 링크는 /help로 가고 옛 FAQ 앵커 링크는 없다", async ({page}) => {
+// 푸터(랜딩·요금제 공통): 위 줄은 자주 찾는 곳, 아래 줄은 개인정보처리방침(굵게)·이용약관·문의·사업자 정보.
+test("랜딩 푸터: 자주 찾는 곳·정책·문의만 두고, 개인정보처리방침은 굵게 구분한다", async ({page}) => {
   await page.goto("/");
   const footer = page.locator("footer.landing-footer");
-  await expect(footer.getByRole("link", {name:"고객센터", exact:true})).toHaveAttribute("href", "/help");
-  await expect(footer.locator('a[href="/guide#faq"]')).toHaveCount(0);
+  const menu = footer.getByRole("navigation", {name:"푸터 메뉴"});
+  await expect(menu.getByRole("link")).toHaveText(["사용 가이드", "요금제", "고객센터"]);
+  await expect(menu.getByRole("link", {name:"고객센터", exact:true})).toHaveAttribute("href", "/help");
+  // 위 기능 바로가기와 겹치는 글자수 체험, 플랫폼 사이드바에 있는 시스템 설정, 옛 FAQ 앵커는 두지 않는다
+  await expect(footer.locator('a[href="#rules"], a[href="/settings/system"], a[href="/guide#faq"]')).toHaveCount(0);
+  const policies = footer.getByRole("navigation", {name:"약관 및 정책"});
+  const privacy = policies.getByRole("link", {name:"개인정보처리방침", exact:true});
+  const terms = policies.getByRole("link", {name:"이용약관", exact:true});
+  await expect(privacy).toHaveAttribute("href", "/settings/privacy");
+  await expect(terms).toHaveAttribute("href", "/settings/terms");
+  await expect(privacy).toHaveCSS("font-weight", "700");
+  expect(Number(await terms.evaluate(el => getComputedStyle(el).fontWeight))).toBeLessThan(700);
+  expect(await privacy.evaluate(el => getComputedStyle(el).color)).not.toBe(await terms.evaluate(el => getComputedStyle(el).color));
+  await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(1);
+  // 사업자 정보는 등록한 뒤에만 첫 화면에 나온다(등록 전 안내는 요금제 화면에만)
+  await expect(footer.getByText("사업자 정보는")).toHaveCount(0);
+});
+
+test("요금제 화면도 같은 푸터를 쓰고, 사업자 정보 등록 전 안내는 여기에만 보인다", async ({page}) => {
+  await page.goto("/pricing");
+  const footer = page.locator("footer.landing-footer");
+  await expect(footer.getByRole("navigation", {name:"푸터 메뉴"}).getByRole("link")).toHaveText(["사용 가이드", "요금제", "고객센터"]);
+  await expect(footer.getByRole("link", {name:"개인정보처리방침", exact:true})).toHaveAttribute("href", "/settings/privacy");
+  await expect(footer.getByText("사업자 정보는 사업자등록과 통신판매업 신고를 마친 뒤 이곳에 표시해요")).toBeVisible();
+  await expect(page.locator("main address, .pricing-business")).toHaveCount(0);
+});
+
+test("휴대폰 390: 푸터는 위아래로 쌓이고 링크는 누르기 쉬운 높이다", async ({page}) => {
+  await page.setViewportSize({width:390, height:844});
+  await page.goto("/");
+  const footer = page.locator("footer.landing-footer");
+  await footer.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  for (const link of await footer.getByRole("link").all()) {
+    expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+  const brand = await footer.locator(".footer-brand").boundingBox();
+  const menu = await footer.getByRole("navigation", {name:"푸터 메뉴"}).boundingBox();
+  const legal = await footer.locator(".footer-legal").boundingBox();
+  expect(menu.y).toBeGreaterThan(brand.y);
+  // 로고 묶음은 가운데가 아니라 아래 줄과 같은 왼쪽 선에 붙는다
+  expect(Math.abs(brand.x - legal.x)).toBeLessThan(2);
 });
 
 // 랜딩 showcase: 실제 앱 영상 4개, 체험 세 개, 동작 줄이기와 자동 재생 규칙을 검사한다.
@@ -77,7 +118,6 @@ test("섹션 제목과 기능 바로가기가 설계 순서대로 있다", async
     "공고마다 맞는 경험을 골라 비교해요",
     "마감 전에 덜 쓴 곳을 찾아요",
     "같은 글인데, 왜 글자수가 다를까요?",
-    "내 이력은 나만 열 수 있게",
     "이력서 한 장으로 시작해요",
   ], {useInnerText:true});
   const shelf = page.getByRole("navigation", {name:"기능 바로가기"});
@@ -87,6 +127,27 @@ test("섹션 제목과 기능 바로가기가 설계 순서대로 있다", async
   }
   await shelf.getByRole("link", {name:new RegExp("^지원 현황")}).click();
   await expect(page).toHaveURL(/#overview$/);
+});
+
+// 보호 방식: 남색 띠 대신 시작하기 버튼 아래 한 줄. 자세한 내용은 푸터의 개인정보처리방침.
+test("보호 방식은 시작하기 아래 한 줄이고, 바탕을 칠하지 않아 시스템 설정의 배경색을 따른다", async ({page}) => {
+  await offline(page);
+  await page.addInitScript(() => localStorage.setItem("intro.display.coolBackground", "1"));
+  await page.goto("/");
+  await expect(page.locator(".privacy-band, #privacy")).toHaveCount(0);
+  const start = page.locator("#start");
+  const trust = start.getByRole("list", {name:"내 이력은 나만 열 수 있게"});
+  await expect(trust.getByRole("listitem")).toHaveText([
+    "로그인하면 회원별 키로 암호화",
+    "채용 사이트 비밀번호는 받지 않아요",
+    "AI에는 이름·연락처를 가려서 보내요",
+    "첨부 파일은 이 브라우저에만",
+  ]);
+  await expect(trust).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(start).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(page.locator(".landing")).toHaveCSS("background-color", "rgb(237, 241, 247)");
+  const button = start.getByRole("link", {name:"내 이력서 작성하기"});
+  expect((await trust.boundingBox()).y).toBeGreaterThan((await button.boundingBox()).y);
 });
 
 test("시스템 동작 줄이기가 켜져 있어도 영상은 자동 재생하고, 포스터·설명·일시정지 버튼을 갖춘다", async ({page}) => {

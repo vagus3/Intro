@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { BookOpen, ChevronDown, Gauge, LifeBuoy, LogIn, NotebookPen, Menu, Settings, ShieldCheck, SlidersHorizontal, UserRound, X, type LucideIcon } from "lucide-react";
+import { BookOpen, ChevronDown, Gauge, LifeBuoy, LogIn, NotebookPen, Menu, Settings, SlidersHorizontal, UserRound, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useId, useState } from "react";
@@ -20,9 +20,11 @@ const NAV: NavItem[] = [
   { href: "/settings/billing", label: "구독·사용량", en:"Plan & usage", icon: Gauge },
 ];
 
-/** '설정'을 누르면 아래로 펼쳐지는 메뉴. */
+/**
+ * '설정'을 누르면 아래로 펼쳐지는 메뉴.
+ * 보안 센터는 뺐다: 패스키·로그아웃·탈퇴는 계정(아래 계정 링크)에, 보호 방식은 개인정보처리방침에 있다.
+ */
 const SETTINGS: NavItem[] = [
-  { href: "/settings/security", label: "보안 센터", en:"Security", icon: ShieldCheck },
   { href: "/settings/system", label: "시스템 설정", en:"System settings", icon: SlidersHorizontal },
   { href: "/guide", label: "사용 가이드", en:"User guide", icon: BookOpen },
   { href: "/help", label: "고객센터", en: "Help center", icon: LifeBuoy },
