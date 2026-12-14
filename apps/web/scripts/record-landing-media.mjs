@@ -1,6 +1,7 @@
 // 랜딩 영상(실제 앱 화면, 가상 데이터)을 다시 만든다. 사용법은 README의 "랜딩 영상 다시 만들기"를 본다.
 //   npm run build && npx next start -p 3210 -H 127.0.0.1   (별도 셸)
 //   LANDING_BASE_URL=http://127.0.0.1:3210 CHROME_PATH=/usr/bin/google-chrome npm run media:landing [클립 이름]
+//   LANDING_DEVICE=phone npm run media:landing [클립 이름]   → 휴대폰(PWA) 화면 `<클립>-phone.mp4·webp`
 // 로그인은 흉내 내지 않고 "로그인 안 함"으로 응답한다. AI·API는 503으로 막는다. 데이터는 아래 가상 값만 쓴다.
 import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -10,9 +11,9 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { chromium, expect } from "@playwright/test";
 
-import { Reel, encode, encodePoster } from "./lib/reel.mjs";
+import { Reel, SIZES, encode, encodePoster } from "./lib/reel.mjs";
 import { readRecord } from "../src/lib/experiences.ts";
-import { fingerprint, parseJapanese, summarize, translationFields } from "../src/lib/japanese.ts";
+import { fingerprint, parseVersion as parseJapanese, summarize, translationFields } from "../src/lib/translated.ts";
 
 const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -22,6 +23,9 @@ const FFMPEG = process.env.FFMPEG || "ffmpeg";
 const MAX_KB = Number(process.env.LANDING_MEDIA_MAX_KB || 300);
 const keepFrames = process.env.KEEP_FRAMES === "1";
 const CROP_WIDTH = 720, CROP_HEIGHT = 480, CROP_Y = 160;
+// 휴대폰(PWA): 390 너비 화면의 위쪽 780(1:2)을 그대로 찍는다. 앱 머리(56px)는 늘 위에 붙어 있으므로 그 아래를 기준으로 맞춘다.
+const DEVICE = process.env.LANDING_DEVICE === "phone" ? "phone" : "web";
+const PHONE = { viewport: { width: 390, height: 844 }, crop: { x: 0, y: 0, width: 390, height: 780 }, inset: 56 };
 
 // ---- 가상 데이터(모두 가짜. 실제 개인정보가 아니다) ----
 const RESUME = {
@@ -246,9 +250,11 @@ async function main() {
   try {
     for (const [name, clip] of Object.entries(CLIPS)) {
       if (only && only !== name) continue;
+      const phone = DEVICE === "phone";
       const context = await browser.newContext({
-        viewport: { width: 1024, height: 800 }, deviceScaleFactor: 2, locale: "ko-KR", timezoneId: "Asia/Seoul",
+        viewport: phone ? PHONE.viewport : { width: 1024, height: 800 }, deviceScaleFactor: 2, locale: "ko-KR", timezoneId: "Asia/Seoul",
         colorScheme: "light", reducedMotion: "no-preference", serviceWorkers: "block", bypassCSP: true,
+        ...(phone ? { isMobile: true, hasTouch: true } : {}),
       });
       await context.route("**/_allauth/**", route => route.fulfill({
         status: 200, contentType: "application/json", body: JSON.stringify({ status: 401, data: {}, meta: { is_authenticated: false } }),
@@ -266,16 +272,17 @@ async function main() {
       const page = await context.newPage();
       await page.goto(BASE + clip.path);
       await page.locator("main#main").waitFor();
-      const crop = await cropFor(page);
+      const crop = phone ? PHONE.crop : await cropFor(page);
       const dir = await mkdtemp(join(tmpdir(), `intro-landing-${name}-`));
-      const reel = new Reel(page, { dir, crop });
+      const reel = new Reel(page, { dir, crop, inset: phone ? PHONE.inset : 0, touch: phone });
       await reel.init();
       const done = await clip.record(page, reel);
       await done.check();
-      const mp4 = await encode(reel, { name, outDir, maxKB: MAX_KB, ffmpeg: FFMPEG });
-      const webp = await encodePoster(reel, { name, outDir, ffmpeg: FFMPEG });
+      const file = phone ? `${name}-phone` : name;
+      const mp4 = await encode(reel, { name: file, outDir, maxKB: MAX_KB, ffmpeg: FFMPEG, attempts: SIZES[DEVICE].attempts });
+      const webp = await encodePoster(reel, { name: file, outDir, ffmpeg: FFMPEG, size: SIZES[DEVICE].poster });
       const seconds = reel.frames.reduce((sum, f) => sum + f.ms, 0) / 1000;
-      report.push(`${name}: ${seconds.toFixed(2)}s, ${mp4.size}, mp4 crf ${mp4.crf}, webp q${webp.quality}`);
+      report.push(`${file}: ${seconds.toFixed(2)}s, ${mp4.size}, mp4 crf ${mp4.crf}, webp q${webp.quality}`);
       if (keepFrames) console.log(`프레임 보존: ${dir}`);
       else await rm(dir, { recursive: true, force: true });
       await context.close();
