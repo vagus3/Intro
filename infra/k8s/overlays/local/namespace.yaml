@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: intro
+  labels:
+    # Pod Security: baseline 기준은 지켜야 뜨고(enforce), 더 엄격한 restricted에 어긋나면 경고만 합니다(warn).
+    # postgres는 처음에 root로 시작해 폴더 권한을 맞춰야 해서 apply할 때 restricted 경고가 한 번 보입니다.
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted

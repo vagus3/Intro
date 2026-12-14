@@ -1,0 +1,35 @@
+# intro를 쿠버네티스에 올리는 기본 묶음(학습용). 실제로 쓰는 곳은 overlays/*입니다.
+#   kubectl kustomize infra/k8s/overlays/local     # 만들어질 YAML만 보기
+#   kubectl apply -k infra/k8s/overlays/local      # 클러스터에 적용
+# 안내서: docs/k8s/README.md
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: intro
+    includeSelectors: false
+
+resources:
+  - postgres/statefulset.yaml
+  - postgres/service.yaml
+  - api/deployment.yaml
+  - api/service.yaml
+  - api/migrate-job.yaml
+  - api/hpa.yaml
+  - api/pdb.yaml
+  - web/deployment.yaml
+  - web/service.yaml
+  - web/hpa.yaml
+  - web/pdb.yaml
+  - networkpolicy.yaml
+
+configMapGenerator:
+  # DB를 처음 만들 때 한 번 도는 스크립트(compose의 infra/postgres/init.sql과 같은 일)
+  - name: postgres-init
+    files:
+      - postgres/10-app-role.sh
+  # API 설정 중 비밀이 아닌 것. 값을 바꾸면 이름 뒤 해시가 바뀌어 api 파드가 새로 뜹니다.
+  - name: api-config
+    envs:
+      - api/config.env

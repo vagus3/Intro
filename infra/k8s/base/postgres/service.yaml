@@ -1,0 +1,14 @@
+# 클러스터 안에서 postgres:5432로 DB에 닿게 하는 이름표(DNS). 밖으로는 열지 않습니다.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+spec:
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

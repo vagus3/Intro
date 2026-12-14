@@ -1,0 +1,22 @@
+# CPU 사용률이 요청량(requests.cpu)의 70%를 넘으면 api 파드를 늘립니다(2~5개).
+# metrics-server가 있어야 동작합니다(kind에는 없음 → docs/k8s/README.md의 실습 4).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api
+  labels:
+    app.kubernetes.io/name: api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

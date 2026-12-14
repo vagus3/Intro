@@ -1,0 +1,14 @@
+# overlays/local + Gateway API로 웹을 클러스터 밖에 엽니다(port-forward 없이).
+# Gateway API CRD와 GatewayClass가 있는 클러스터가 필요합니다. kind에서는 cloud-provider-kind가 둘 다 만들어 줍니다.
+#   kubectl apply -k infra/k8s/overlays/gateway
+# 다른 구현(Envoy Gateway 등)을 쓰면 gateway.yaml의 gatewayClassName만 바꾸세요.
+# (ingress-nginx는 2026년 3월에 지원이 끝나 Ingress 대신 Gateway API를 씁니다.)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: intro
+
+resources:
+  - ../local
+  - gateway.yaml
+  - httproute.yaml

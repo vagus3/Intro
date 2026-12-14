@@ -1,0 +1,10 @@
+# kind 학습용 클러스터: 제어 노드 1 + 일하는 노드 1.
+#   kind create cluster --config infra/k8s/kind-config.yaml
+# 일하는 노드가 따로 있어야 cloud-provider-kind가 그 노드로 트래픽을 보내고(Gateway·LoadBalancer),
+# 노드를 비우는(drain) 실습도 해 볼 수 있습니다.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: intro
+nodes:
+  - role: control-plane
+  - role: worker
