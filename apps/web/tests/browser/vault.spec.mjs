@@ -10,7 +10,7 @@ test("보관함 항목을 추가하고 공고에 맞춰 바로 확인한 뒤 공
   await page.getByLabel("기술 이름").fill("React, TypeScript");
   await page.getByLabel("자신 있음").check();
   await page.getByRole("button", { name: "저장" }).click();
-  const list = page.getByRole("list", { name: "보관함 항목" });
+  const list = page.getByRole("region", { name: "보관함 항목" });
   await expect(list.getByText("React", { exact: true })).toBeVisible();
   await expect(list.getByText("TypeScript", { exact: true })).toBeVisible();
 
@@ -33,7 +33,7 @@ test("보관함 항목을 추가하고 공고에 맞춰 바로 확인한 뒤 공
 
   await page.reload();
   await page.waitForLoadState("networkidle");
-  await expect(page.getByRole("list", { name: "보관함 항목" }).getByText("React", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "보관함 항목" }).getByText("React", { exact: true })).toBeVisible();
 
   await page.goto("/vault?view=resumes");
   await page.waitForLoadState("networkidle");

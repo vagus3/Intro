@@ -595,3 +595,25 @@ html:has(.confirm-dialog[open]) { overflow: hidden; }
 .english-name > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-bottom: .35rem; border-bottom: 1px solid var(--color-rule); }
 .english-name dt { color: var(--color-ink-soft); font-size: .86rem; }
 .english-name dd { font-size: 1.05rem; font-weight: 600; }
+
+/* 경험 그래프(옵시디언 그래프 보기처럼): 마우스를 올린 점과 이어진 점·선만 밝히고 나머지는 흐리게.
+   종류별 색은 밝은 바탕에서 구분되고, 격자(초록)·형광펜·넘침(빨강)과 겹치지 않게 고른다.
+   인라인 style에서 이름을 조합해 쓰므로 Tailwind가 지우는 --color-* 이름공간 밖(:root의 --graph-*)에 둔다. */
+:root {
+  --graph-career: #344dbe;
+  --graph-project: #6a4bd1;
+  --graph-activity: #a3590f;
+  --graph-skill: #0d6b88;
+  --graph-trait: #993869;
+  --graph-tag: #7d889c;
+}
+.graph-canvas { cursor: grab; }
+.graph-canvas:active { cursor: grabbing; }
+.graph-canvas .gedge { stroke: var(--color-rule-strong); stroke-opacity: .85; transition: opacity .15s, stroke .15s; }
+.graph-canvas .gnode { cursor: pointer; outline: none; transition: opacity .15s; }
+.graph-canvas .glabel { fill: var(--color-ink-soft); font-size: 11px; opacity: var(--graph-text, 1); pointer-events: none; paint-order: stroke; stroke: var(--color-sheet); stroke-width: 3px; }
+.graph-canvas[data-focus] .gnode:not([data-near]) { opacity: .18; }
+.graph-canvas[data-focus] .gedge:not([data-near]) { opacity: .08; }
+.graph-canvas[data-focus] .gedge[data-near] { stroke: var(--color-accent); }
+.graph-canvas .gnode[data-near] .glabel, .graph-canvas .gnode[aria-pressed="true"] .glabel { opacity: 1; fill: var(--color-ink); }
+.graph-canvas .gnode:focus-visible circle:first-child { stroke: var(--color-ink); stroke-width: 3px; }

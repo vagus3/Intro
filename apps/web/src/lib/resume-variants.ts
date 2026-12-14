@@ -96,6 +96,11 @@ export function defaultOrder(cards: BankCard[]): string[] {
     .map(card => card.ref);
 }
 
+/** 보관함에서 고른 조합으로 만들 때의 순서: 기본 순서 뒤에, 고른 성격·강점도 그대로 넣는다. */
+export function selectionOrder(cards: BankCard[]): string[] {
+  return [...defaultOrder(cards), ...cards.filter(card => card.kind === "trait").map(card => card.ref)];
+}
+
 export function createVariant(
   target: { id: string; company: string; role: string },
   cards: BankCard[],

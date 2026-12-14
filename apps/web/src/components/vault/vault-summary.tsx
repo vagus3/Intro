@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 
 import { useCopy } from "@/components/display-preferences";
+import { LinkButton } from "@/components/ui";
 import { useResumeRecord } from "@/lib/resume-store";
 import { bankCards, completeness, timeline } from "@/lib/vault-items";
 import { useItemsSnapshot, useVariantsSnapshot } from "@/lib/vault-store";
@@ -51,7 +51,7 @@ export function VaultSummary() {
         ))}
       </dl>
       <p className="text-sm text-ink">
-        {guide.href ? <Link href={guide.href} scroll={false} className="underline underline-offset-4">{t(guide.ko, guide.en)}</Link> : t(guide.ko, guide.en)}
+        {guide.href ? <LinkButton href={guide.href} scroll={false} size="block">{t(guide.ko, guide.en)}</LinkButton> : t(guide.ko, guide.en)}
       </p>
     </div>
   );

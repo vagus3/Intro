@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { useCopy } from "@/components/display-preferences";
-import { PageHeader } from "@/components/ui";
+import { Button, LinkButton, PageHeader } from "@/components/ui";
 import { useResumeRecord } from "@/lib/resume-store";
 import { itemStore, useItemsSnapshot, useVariantsSnapshot, variantStore } from "@/lib/vault-store";
 import { bankCards } from "@/lib/vault-items";
@@ -154,14 +154,14 @@ function SyncNotice({ label, snapshot, retry }: { label?: string; snapshot: DocS
       {label ? <span className="font-medium text-ink">{label}: </span> : null}
       {text}
       {problem ? (
-        <button type="button" onClick={retry} className="ml-2 underline underline-offset-4">
+        <Button onClick={retry} size="sm" className="ml-2">
           {snapshot.sync === "conflict" ? t("새로 불러오기", "Reload") : t("다시 시도", "Try again")}
-        </button>
+        </Button>
       ) : null}
       {snapshot.sync === "signed-out" ? (
-        <Link href="/auth/login?next=%2Fvault" className="ml-2 underline underline-offset-4">
+        <LinkButton href="/auth/login?next=%2Fvault" size="sm" className="ml-2">
           {t("로그인", "Sign in")}
-        </Link>
+        </LinkButton>
       ) : null}
     </p>
   );

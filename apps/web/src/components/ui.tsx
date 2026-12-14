@@ -11,23 +11,41 @@ const VARIANT: Record<Variant, string> = {
   danger: "bg-sheet text-over border border-over/40 hover:border-over",
 };
 
+type Size = "md" | "sm" | "icon" | "icon-sm" | "block";
+
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-control px-3.5 h-9 text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap";
+  "inline-flex items-center gap-2 rounded-control font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none";
+/**
+ * 크기. 높이·안쪽 여백·줄바꿈은 className으로 덮어쓰지 말고 여기서 고른다
+ * (Tailwind는 같은 속성의 클래스를 적힌 순서가 아니라 스타일시트 순서로 적용해서, px-0 같은 덮어쓰기가 지기도 한다).
+ * - sm: 카드 안의 '수정·삭제'처럼 글 사이에 놓는 작은 버튼. 밑줄 링크 대신 쓴다.
+ * - icon, icon-sm: 아이콘만 있는 정사각형 버튼(aria-label 필수).
+ * - block: 여러 줄 글이 들어가는 버튼(목록 항목, 안내 문장).
+ */
+const SIZE: Record<Size, string> = {
+  md: "justify-center px-3.5 h-9 text-sm whitespace-nowrap",
+  sm: "justify-center px-2.5 h-8 text-sm whitespace-nowrap",
+  icon: "justify-center h-9 w-9 shrink-0",
+  "icon-sm": "justify-center h-8 w-8 shrink-0",
+  block: "justify-between min-h-9 px-3.5 py-2 text-sm text-left",
+};
 
 export function Button({
   variant = "secondary",
+  size = "md",
   className,
   ...props
-}: ComponentProps<"button"> & { variant?: Variant }) {
-  return <button type="button" className={clsx(BASE, VARIANT[variant], className)} {...props} />;
+}: ComponentProps<"button"> & { variant?: Variant; size?: Size }) {
+  return <button type="button" className={clsx(BASE, SIZE[size], VARIANT[variant], className)} {...props} />;
 }
 
 export function LinkButton({
   variant = "secondary",
+  size = "md",
   className,
   ...props
-}: ComponentProps<typeof Link> & { variant?: Variant }) {
-  return <Link className={clsx(BASE, VARIANT[variant], className)} {...props} />;
+}: ComponentProps<typeof Link> & { variant?: Variant; size?: Size }) {
+  return <Link className={clsx(BASE, SIZE[size], VARIANT[variant], className)} {...props} />;
 }
 
 export function Chip({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "grid" | "over" | "mark" | "accent" }) {

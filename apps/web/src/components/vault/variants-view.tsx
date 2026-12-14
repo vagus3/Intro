@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { useCopy } from "@/components/display-preferences";
-import { AiMark, Chip } from "@/components/ui";
+import { AiMark, Button, Chip, LinkButton } from "@/components/ui";
 import type { ResumeRecord } from "@/lib/experiences";
 import { postings } from "@/lib/mock-data";
 import { sortByDeadline } from "@/lib/posting-list";
@@ -69,7 +68,7 @@ function VariantList({ cards, variants, editable, onOpen }: { cards: BankCard[];
                 {variant ? (
                   <>
                     <button type="button" onClick={() => onOpen(posting.id)} className="h-9 rounded-full border border-rule px-4 text-sm">{t("열기", "Open")}</button>
-                    <button type="button" onClick={() => setPending(variant.id)} className="h-9 rounded-full px-3 text-sm underline underline-offset-4">{t("삭제", "Delete")}</button>
+                    <Button variant="danger" onClick={() => setPending(variant.id)}>{t("삭제", "Delete")}</Button>
                   </>
                 ) : (
                   <button type="button" disabled={!editable || full} onClick={() => create(posting.id)} className="h-9 rounded-full bg-ink px-4 text-sm text-white disabled:opacity-40">
@@ -88,7 +87,7 @@ function VariantList({ cards, variants, editable, onOpen }: { cards: BankCard[];
             {orphans.map(variant => (
               <li key={variant.id} className="sheet flex items-center justify-between gap-3 p-4 text-sm">
                 <span>{variant.company || variant.posting}</span>
-                <button type="button" onClick={() => setPending(variant.id)} className="underline underline-offset-4">{t("삭제", "Delete")}</button>
+                <Button variant="danger" size="sm" onClick={() => setPending(variant.id)}>{t("삭제", "Delete")}</Button>
               </li>
             ))}
           </ul>
@@ -127,7 +126,7 @@ function VariantEditor({ cards, record, postingId, variants, editable, onBack }:
     return (
       <div className="sheet flex flex-col gap-3 p-6 text-sm">
         <p>{t("공고를 찾을 수 없어요.", "Posting not found.")}</p>
-        <button type="button" onClick={onBack} className="w-fit underline underline-offset-4">{t("공고별 이력서 목록", "Back to résumés by posting")}</button>
+        <Button size="sm" onClick={onBack} className="w-fit">{t("공고별 이력서 목록", "Back to résumés by posting")}</Button>
       </div>
     );
   }
@@ -175,20 +174,20 @@ function VariantEditor({ cards, record, postingId, variants, editable, onBack }:
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
-          <button type="button" onClick={onBack} className="w-fit text-sm underline underline-offset-4">{t("← 공고별 이력서 목록", "← Résumés by posting")}</button>
+          <Button variant="quiet" size="sm" onClick={onBack} className="-ml-2 w-fit">{t("← 공고별 이력서 목록", "← Résumés by posting")}</Button>
           <h2 className="text-lg font-semibold">{t(`${posting.company} 지원용 이력서`, `Résumé for ${posting.company}`)}</h2>
           <div className="flex flex-wrap gap-4 text-sm">
-            <Link href={`/applications/${posting.id}`} className="underline underline-offset-4">{t("작성실 열기", "Open the workspace")}</Link>
-            <Link href={`/vault?posting=${posting.id}`} scroll={false} className="underline underline-offset-4">{t("보관함에서 골라 AI 추천 받기", "Pick items from the library for AI advice")}</Link>
+            <LinkButton href={`/applications/${posting.id}`} size="sm">{t("작성실 열기", "Open the workspace")}</LinkButton>
+            <LinkButton href={`/vault?posting=${posting.id}`} scroll={false} size="sm">{t("보관함에서 골라 AI 추천 받기", "Pick items from the library for AI advice")}</LinkButton>
           </div>
         </div>
 
         {missing.length ? (
           <div role="alert" className="sheet flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
             <span>{t(`삭제된 항목 ${missing.length}개는 빠졌어요.`, `${missing.length} removed items are no longer included.`)}</span>
-            <button type="button" onClick={() => variantStore.change(current => current.map(v => (v.id === id ? pruneRefs(v, valid) : v)))} className="underline underline-offset-4">
+            <Button size="sm" onClick={() => variantStore.change(current => current.map(v => (v.id === id ? pruneRefs(v, valid) : v)))}>
               {t("정리하기", "Clean up")}
-            </button>
+            </Button>
           </div>
         ) : null}
 
@@ -213,7 +212,7 @@ function VariantEditor({ cards, record, postingId, variants, editable, onBack }:
                   <div className="flex flex-wrap gap-2">
                     <button type="button" id={`up-${ref}`} aria-label={t(`${card.title} 위로 이동`, `Move ${card.title} up`)} disabled={!editable || index === 0} onClick={() => move(ref, -1)} className="h-8 rounded-full border border-rule px-3 disabled:opacity-40">{t("위로", "Up")}</button>
                     <button type="button" id={`down-${ref}`} aria-label={t(`${card.title} 아래로 이동`, `Move ${card.title} down`)} disabled={!editable || index === variant.order.length - 1} onClick={() => move(ref, 1)} className="h-8 rounded-full border border-rule px-3 disabled:opacity-40">{t("아래로", "Down")}</button>
-                    <button type="button" aria-label={t(`${card.title} 빼기`, `Remove ${card.title}`)} disabled={!editable} onClick={() => update({ order: variant.order.filter(r => r !== ref) })} className="h-8 rounded-full px-3 underline underline-offset-4">{t("빼기", "Remove")}</button>
+                    <Button size="sm" aria-label={t(`${card.title} 빼기`, `Remove ${card.title}`)} disabled={!editable} onClick={() => update({ order: variant.order.filter(r => r !== ref) })}>{t("빼기", "Remove")}</Button>
                   </div>
                 </li>
               );
@@ -303,9 +302,9 @@ function Wording({ label, value, base, editable, onChange }: { label: string; va
     <div className="flex flex-col gap-1 text-sm">
       <label className="font-medium">{label}</label>
       <textarea value={value} disabled={!editable} onChange={event => onChange(event.target.value)} rows={4} placeholder={base} className="rounded-lg border border-rule bg-sheet p-3 font-serif" />
-      <button type="button" disabled={!editable} onClick={() => onChange(value.trim() ? "" : base)} className="w-fit text-sm underline underline-offset-4">
+      <Button size="sm" disabled={!editable} onClick={() => onChange(value.trim() ? "" : base)} className="w-fit">
         {value.trim() ? t("기본으로 되돌리기", "Reset to base") : t("기본 내용 가져와 고치기", "Start from base text")}
-      </button>
+      </Button>
     </div>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -8,7 +7,7 @@ import { useSession } from "@/components/auth/use-session";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { useCopy } from "@/components/display-preferences";
 import { Dropdown } from "@/components/dropdown";
-import { AiMark, Chip } from "@/components/ui";
+import { AiMark, Chip, LinkButton } from "@/components/ui";
 import type { Posting } from "@/lib/mock-data";
 import { RecommendError, requestRecommendation } from "@/lib/recommend";
 import { applyRecommendation, createVariant } from "@/lib/resume-variants";
@@ -91,7 +90,7 @@ export function RecommendPanel({ selected, allCards, postingId, name, postingOpt
   );
 
   return (
-    <section aria-labelledby="recommend-heading" className="sheet flex flex-col gap-5 p-5 lg:sticky lg:top-6 lg:self-start" tabIndex={-1} id="recommend-panel">
+    <section aria-labelledby="recommend-heading" className="sheet flex flex-col gap-5 p-5" tabIndex={-1} id="recommend-panel">
       <h2 id="recommend-heading" tabIndex={-1} className="text-lg font-semibold">
         {t("공고에 맞춰 추천 받기", "Match to a posting")}
       </h2>
@@ -134,7 +133,7 @@ export function RecommendPanel({ selected, allCards, postingId, name, postingOpt
         ) : session.status === "anonymous" ? (
           <p className="text-sm text-ink-soft">
             {t("AI 추천은 로그인한 뒤 쓸 수 있어요.", "AI advice is available after you sign in.")}{" "}
-            <Link href="/auth/login?next=%2Fvault" className="underline underline-offset-4">{t("로그인", "Sign in")}</Link>
+            <LinkButton href="/auth/login?next=%2Fvault" size="sm" className="ml-1">{t("로그인", "Sign in")}</LinkButton>
           </p>
         ) : (
           <>
@@ -157,7 +156,7 @@ export function RecommendPanel({ selected, allCards, postingId, name, postingOpt
             {error.reason === "login" ? (
               <>
                 {t("로그인이 만료됐어요. 다시 로그인하세요.", "Your sign-in expired. Sign in again.")}{" "}
-                <Link href="/auth/login?next=%2Fvault" className="underline underline-offset-4">{t("로그인", "Sign in")}</Link>
+                <LinkButton href="/auth/login?next=%2Fvault" size="sm" className="ml-1">{t("로그인", "Sign in")}</LinkButton>
               </>
             ) : error.reason === "busy" ? t("AI 요청이 많아요. 잠시 후 다시 시도하세요.", "Too many AI requests. Try again shortly.")
             : error.reason === "failed" ? t("추천을 만들지 못했어요. 다시 시도해 주세요.", "Couldn't make advice. Try again.")

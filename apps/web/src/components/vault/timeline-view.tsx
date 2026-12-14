@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
 import { useCopy } from "@/components/display-preferences";
-import { Chip } from "@/components/ui";
+import { Chip, LinkButton } from "@/components/ui";
 import { CARD_KIND_LABEL, LEVEL_LABEL, completeness, timeline, type BankCard, type SkillLevel, type TimelineEntry } from "@/lib/vault-items";
 
 export function TimelineView({ cards }: { cards: BankCard[] }) {
@@ -76,9 +75,9 @@ export function TimelineView({ cards }: { cards: BankCard[] }) {
       {entries.length === 0 ? (
         <div className="sheet flex flex-col gap-2 p-6 text-sm">
           <p>{t("정리할 활동이 없어요. 이력서에 경력·프로젝트를 적거나 보관함에 활동을 추가해 보세요.", "Nothing to organize yet. Add career or project entries to your résumé, or activities to the library.")}</p>
-          <div className="flex gap-4">
-            <Link href="/dashboard" className="underline underline-offset-4">{t("이력서 작성하기", "Write your résumé")}</Link>
-            <Link href="/vault?add=activity" scroll={false} className="underline underline-offset-4">{t("활동 추가", "Add activity")}</Link>
+          <div className="flex flex-wrap gap-2">
+            <LinkButton href="/dashboard" size="sm">{t("이력서 작성하기", "Write your résumé")}</LinkButton>
+            <LinkButton href="/vault?add=activity" scroll={false} size="sm">{t("활동 추가", "Add activity")}</LinkButton>
           </div>
         </div>
       ) : (
@@ -119,9 +118,9 @@ function Row({ entry }: { entry: TimelineEntry }) {
             {entry.hints.map(hint => <Chip key={hint.code}>{t(hint.ko, hint.en)}</Chip>)}
           </div>
         ) : null}
-        <Link href={editHref} scroll={false} className="w-fit text-sm underline underline-offset-4">
+        <LinkButton href={editHref} scroll={false} size="sm" className="w-fit">
           {card.source === "resume" ? t("이력서에서 고치기", "Edit in résumé") : t("고치기", "Edit")}
-        </Link>
+        </LinkButton>
       </div>
     </li>
   );
