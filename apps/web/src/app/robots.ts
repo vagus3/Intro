@@ -16,11 +16,14 @@ const aiCrawlers = [
   "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot-Extended",
 ];
 
+// 에이전트용 API 문서는 공개한다(개인정보 없음). /api/ 전체 차단보다 구체적인 허용이 우선한다.
+const agentDocs = ["/api/agent/v1/docs", "/api/agent/v1/openapi.json"];
+
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
-      { userAgent: "*", allow: "/", disallow },
-      { userAgent: aiCrawlers, allow: "/", disallow },
+      { userAgent: "*", allow: ["/", ...agentDocs], disallow },
+      { userAgent: aiCrawlers, allow: ["/", ...agentDocs], disallow },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
   };

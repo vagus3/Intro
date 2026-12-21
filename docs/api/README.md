@@ -10,6 +10,10 @@
 
 화면은 태그별로 묶여 있습니다. 순서는 계정, 이력서, 경험 보관함, 경험 카드, 지원서·답변, AI, 푸시 알림, 고객센터입니다.
 
+## 에이전트용 API
+
+AI 에이전트가 Bearer 토큰으로 쓰는 읽기 전용 API는 `/api/agent/v1`이고, 명세는 `/api/agent/v1/openapi.json`(사본 `docs/api/agent-openapi.json`)입니다. 이 명세는 `INTRO_API_DOCS`와 상관없이 공개됩니다. 설계: `docs/design/agent-access.md`.
+
 ## Try it out (직접 호출)
 
 - 로그인이 필요합니다. 로그인 전에 Try it out을 쓰면 401이 옵니다. 로그인은 웹 화면이나 allauth headless API(`/_allauth/browser/v1/auth/login`)로 하고, 같은 브라우저에서 Swagger를 열면 세션 쿠키(`sessionid`)가 함께 갑니다.
