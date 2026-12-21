@@ -13,9 +13,16 @@ AI 에이전트가 화면 없이 내 이력서·보관함·공고를 읽도록, 
 - 사용자 화면용 API(세션 + CSRF, `/api/v1`): `GET/POST /agent-tokens`, `DELETE /agent-tokens/{id}`. 발급은 최근 5분 안 재인증 필요, 유효 토큰은 계정당 10개까지, 발급·폐기는 감사 기록.
 - 에이전트용 API(Bearer, `/api/agent/v1`, 명세 `/api/agent/v1/openapi.json`): 지금은 토큰 확인용 `GET /me`뿐. 사용자 화면용 API는 토큰을 받지 않고, 에이전트용 API는 세션 쿠키를 받지 않는다. 토큰별 분당 120회 제한.
 
+## 2단계: 설정 화면
+`/settings/agent`: 발급(이름·범위·기간·전달 동의), 원문 한 번 표시, 목록, 폐기. 웹의 `/api/agent/*`는 Django로 프록시한다.
+
+## 3단계: 읽기 엔드포인트
+- `GET /api/agent/v1/resume/{kind}`(`resume:read`), `/bank/items`·`/bank/variants`(`bank:read`), `/postings`·`/postings/{id}`(`postings:read`).
+- 화면용 API의 같은 함수를 불러 쓴다(응답 모양과 소유자 필터가 한 곳에만 있게). 다른 점은 Bearer 인증, 범위 검사, 감사 기록(`agent.read`, 토큰·범위당 10분에 한 번, 본문 없음)뿐이다.
+- 쓰기 메서드는 없다. 에이전트 명세(`/api/agent/v1/docs`, `openapi.json`)는 개인정보가 없어서 `INTRO_API_DOCS`와 상관없이 공개하고, 사본은 `docs/api/agent-openapi.json`이다.
+- `llms.txt`에 토큰 안내와 에이전트 API 주소를 넣었다.
+
 ## 다음 단계
-2. 설정 화면 "에이전트 연결" UI(발급·목록·폐기, 무엇이 보이는지 동의)
-3. 에이전트용 읽기 엔드포인트와 공개 명세, llms.txt 갱신
 4. 쓰기·초안 생성 범위
 5. 원격 MCP 서버(`/mcp`, 같은 토큰)
 6. (선택) OAuth 위임
