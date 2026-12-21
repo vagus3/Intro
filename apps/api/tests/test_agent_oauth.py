@@ -382,3 +382,35 @@ def test_revoke_ignores_other_clients_and_unknown_tokens(user, client_for, app, 
     assert revoke(other, first["access_token"]).status_code == 200
     assert revoke(app, "unknown").status_code == 200
     assert AgentToken.objects.filter(owner=user, revoked_at__isnull=True).count() == 1
+
+
+def test_oauth_end_to_end_like_an_mcp_client(user, client_for, allow_reauth):
+    """401 안내 → 메타데이터 → 동적 등록 → 동의 → 코드 교환 → MCP 호출 → 갱신 → 연결 해제."""
+    mcp = Client()
+    challenge = mcp.post("/api/agent/mcp", "{}", content_type="application/json")["WWW-Authenticate"]
+    meta_url = challenge.split('resource_metadata="')[1].rstrip('"')
+    path = "/" + meta_url.split("/", 3)[3]
+    resource = Client().get(path).json()
+    server = Client().get("/.well-known/oauth-authorization-server").json()
+    assert resource["authorization_servers"] == [server["issuer"]]
+
+    reg = register(good()).json()
+    app = OAuthClient.objects.get(pk=reg["client_id"])
+    code = code_from(authorize(client_for(user), app, scopes=["resume:read"], resource=resource["resource"]))
+    tok = exchange(app, code, resource=resource["resource"]).json()
+
+    def call(raw):
+        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+        return mcp.post(
+            "/api/agent/mcp",
+            json.dumps(body),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {raw}",
+        )
+
+    names = {t["name"] for t in call(tok["access_token"]).json()["result"]["tools"]}
+    assert "get_resume" in names and "update_resume" not in names  # 허락한 범위만 보인다
+    renewed = refresh(app, tok["refresh_token"]).json()
+    assert call(tok["access_token"]).status_code == 401 and call(renewed["access_token"]).status_code == 200
+    assert revoke(app, renewed["refresh_token"]).status_code == 200
+    assert call(renewed["access_token"]).status_code == 401
