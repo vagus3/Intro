@@ -43,6 +43,13 @@
   --radius-control: 8px;
   --radius-chip: 6px;
 
+  /* 레이어와 움직임. 그림자는 떠 있는 것(메뉴·토스트·모달)에만 쓴다. */
+  --shadow-float: 0 0.45rem 1.5rem #17243a20;
+  --z-menu: 20;
+  --z-toast: 60;
+  --duration-fast: 160ms;
+  --duration-base: 240ms;
+
   --text-2xs: 0.75rem;
   --text-2xs--line-height: 1.4;
 }
