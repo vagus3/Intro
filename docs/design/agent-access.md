@@ -65,7 +65,7 @@ MCP 인가 규격(OAuth 2.1)을 따른다: 인가 코드 + PKCE(S256만), 클라
 ### 구현 순서(각각 따로 PR)
 1. 메타데이터 두 개, 클라이언트 등록, 모델·마이그레이션 (완료: `intro/agents/oauth.py`, 웹은 `/.well-known/oauth-*`를 Django로 프록시, MCP의 401에 `resource_metadata` 추가)
 2. 인가·동의 화면과 토큰 교환(PKCE), 401 `WWW-Authenticate` (완료: 웹 `/oauth/authorize`, `GET /api/v1/oauth/client`, `POST /api/v1/oauth/authorize`, `POST /api/agent/oauth/token`. 이 단계의 접근 토큰은 1시간이고 갱신 토큰은 다음 단계. 같은 앱의 새 연결은 이전 연결을 대체하고, 이미 쓴 코드가 다시 오면 그 연결을 폐기한다. 쓰기 범위는 동의 화면에서 직접 체크해야 한다)
-3. 갱신 토큰 회전·폐기, 설정 화면의 연결된 앱 목록
+3. 갱신 토큰 회전·폐기, 설정 화면의 연결된 앱 목록 (완료: `grant_type=refresh_token`(쓸 때마다 회전, 30일), 이미 쓴 갱신 토큰이 다시 오면 그 앱의 연결 전체 폐기, `POST /api/agent/oauth/revoke`(RFC 7009), 연결된 앱은 설정의 토큰 목록에 "앱 연결(이름)"으로 표시되고 폐기하면 갱신도 막힌다. 앱 연결 토큰은 직접 발급 10개 한도에 세지 않는다)
 4. `llms.txt`·문서 갱신, 실제 MCP 클라이언트로 끝에서 끝까지 확인
 
 ### 정해야 할 것

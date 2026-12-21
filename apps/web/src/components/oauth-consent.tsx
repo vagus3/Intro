@@ -84,7 +84,7 @@ export function OAuthConsent() {
       })}
     </fieldset>
     {writes.length > 0 && <p>{t("수정 권한을 주면 앱이 문서를 바꿀 수 있어요. 바꾸기 전 내용은 설정 > 에이전트 연결에서 최근 20개까지 되돌릴 수 있어요.", "With edit access the app can change your documents. You can undo the latest 20 changes in Settings > Agent access.")}</p>}
-    <p>{t("앱은 지원서 제출, 약관 동의, 결제, 계정 삭제를 할 수 없어요. 연결은 1시간 동안 유효하고, 설정 > 에이전트 연결에서 언제든 폐기할 수 있어요.", "The app can't submit applications, accept terms, pay, or delete your account. The connection lasts 1 hour and you can revoke it any time in Settings > Agent access.")}</p>
+    <p>{t("앱은 지원서 제출, 약관 동의, 결제, 계정 삭제를 할 수 없어요. 앱을 30일 넘게 쓰지 않으면 연결이 끊기고, 설정 > 에이전트 연결에서 언제든 폐기할 수 있어요.", "The app can't submit applications, accept terms, pay, or delete your account. The connection ends after 30 days without use, and you can revoke it any time in Settings > Agent access.")}</p>
     {error && <p role="alert">{error}</p>}
     <div className="agent-created-actions">
       <button type="button" className="auth-secondary" onClick={deny} disabled={busy}>{t("거절", "Decline")}</button>
