@@ -26,6 +26,16 @@
   --color-mark: #cde2ff;
   --color-soon: #8f5600;
 
+  /* 상태색. 배너·알림·입력 오류에 쓴다. over(초과)와 grid(원고지)는 글자수 전용이라 겹쳐 쓰지 않는다. */
+  --color-danger: #b3321f;
+  --color-danger-wash: #fbe9e6;
+  --color-warn: #8f5600;
+  --color-warn-wash: #fdf1dc;
+  --color-ok: #2e7550;
+  --color-ok-wash: #e7f1e9;
+  --color-info: #344dbe;
+  --color-info-wash: #edf1ff;
+
   --font-sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --font-serif: "Hahmlet Variable", "AppleMyungjo", "Noto Serif KR", serif;
 
