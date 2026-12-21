@@ -7,7 +7,7 @@ from uuid import UUID
 from ninja import Schema
 from pydantic import ConfigDict, Field
 
-ScopeValue = Literal["resume:read", "bank:read", "postings:read"]
+ScopeValue = Literal["resume:read", "bank:read", "postings:read", "resume:write", "bank:write"]
 
 
 class TokenCreateIn(Schema):
@@ -15,7 +15,9 @@ class TokenCreateIn(Schema):
 
     name: str = Field(min_length=1, max_length=60, description="이 토큰을 알아볼 이름. 예: 내 Claude.")
     scopes: list[ScopeValue] = Field(
-        min_length=1, max_length=3, description="허용할 범위. 읽기 범위만 있습니다."
+        min_length=1,
+        max_length=5,
+        description="허용할 범위. 쓰기 범위(resume:write, bank:write)는 문서를 바꿀 수 있습니다.",
     )
     days: int = Field(default=30, ge=1, le=90, description="유효 기간(일). 최대 90일.")
 
@@ -39,3 +41,14 @@ class AgentMeOut(Schema):
     token_name: str
     scopes: list[str]
     expires_at: datetime
+
+
+class BackupOut(Schema):
+    id: UUID
+    doc_type: str = Field(
+        description="문서 종류: resume:source, resume:ja, resume:en, bank:items, bank:variants."
+    )
+    version_before: int = Field(description="바뀌기 전 문서의 version.")
+    reason: str = Field(description="agent(에이전트가 바꾸기 전) 또는 restore(되돌리기 전).")
+    token_name: str = Field(description="바꾼 토큰의 이름. 되돌리기 전 백업은 빈 값.")
+    created_at: datetime

@@ -50,7 +50,7 @@ def test_creation_needs_recent_reauthentication(user, client_for, monkeypatch):
 
 @pytest.mark.parametrize(
     "over",
-    [{"scopes": ["resume:write"]}, {"scopes": []}, {"days": 91}, {"days": 0}, {"name": ""}, {"extra": 1}],
+    [{"scopes": ["resume:delete"]}, {"scopes": []}, {"days": 91}, {"days": 0}, {"name": ""}, {"extra": 1}],
 )
 def test_create_rejects_bad_input(user, client_for, over):
     assert create(client_for(user), **over).status_code == 422

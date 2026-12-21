@@ -100,15 +100,23 @@ def test_forbidden_read_is_not_audited(user, data):
     assert not AuditEvent.objects.filter(action="agent.read").exists()
 
 
-def test_write_methods_do_not_exist(user, data):
+def test_read_only_token_cannot_write(user, data):
     raw = make_token(user, "resume:read", "bank:read", "postings:read")
     c = Client()
-    for method, path in [
-        ("put", "/resume/source"),
-        ("post", "/postings"),
-        ("delete", "/me"),
-        ("put", "/bank/items"),
-    ]:
+    attempts = [
+        ("/resume/source", {"version": 3, "data": {}}),
+        ("/bank/items", {"version": 2, "data": {"items": []}}),
+        ("/bank/variants", {"version": 1, "data": {"variants": []}}),
+    ]
+    for path, body in attempts:
+        res = c.put(
+            f"/api/agent/v1{path}",
+            json.dumps(body),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {raw}",
+        )
+        assert res.status_code == 403 and res.json()["detail"] == "insufficient_scope", path
+    for method, path in [("post", "/postings"), ("delete", "/me"), ("put", "/postings/x")]:
         res = getattr(c, method)(
             f"/api/agent/v1{path}",
             data="{}",
@@ -118,11 +126,19 @@ def test_write_methods_do_not_exist(user, data):
         assert res.status_code in (404, 405), (method, path, res.status_code)
 
 
-def test_docs_are_public_and_list_only_read_operations(client, db):
+def test_docs_are_public_and_only_documents_can_be_written(client, db):
     spec = client.get("/api/agent/v1/openapi.json")
     assert spec.status_code == 200
-    methods = {m for item in spec.json()["paths"].values() for m in item}
-    assert methods == {"get"}
+    paths = spec.json()["paths"]
+    assert {m for p, item in paths.items() for m in item if m != "get"} == {"put"}
+    assert {path.removeprefix("/api/agent/v1") for path in paths} == {
+        "/me",
+        "/resume/{kind}",
+        "/bank/items",
+        "/bank/variants",
+        "/postings",
+        "/postings/{posting_id}",
+    }
     assert client.get("/api/agent/v1/docs").status_code == 200
 
 

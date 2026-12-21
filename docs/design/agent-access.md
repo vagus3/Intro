@@ -28,6 +28,14 @@ AI 에이전트가 화면 없이 내 이력서·보관함·공고를 읽도록, 
 - 도구: `get_token_info`, `get_resume`, `get_bank_items`, `get_bank_variants`, `list_postings`, `get_posting`.
 - 설정 화면과 `llms.txt`에 MCP 주소를 안내한다. OAuth 위임이 생기면 같은 서버 앞에 인가 서버를 붙인다.
 
+## 5단계: 쓰기 범위(문서 단위, 되돌릴 수 있게)
+- 웹 화면이 서버에 동기화하는 것은 이력서(원본·일본어판·영문판)와 보관함(항목·공고별 이력서)뿐이다. 지원 공고·답변은 아직 브라우저에서만 쓰이므로(서버 `/postings`는 화면이 채우지 않는다) 쓰기 범위는 이 두 문서에 둔다.
+- `resume:write`, `bank:write`: `PUT /api/agent/v1/resume/{kind}`, `/bank/items`, `/bank/variants`와 MCP `update_*` 도구. 화면과 같은 검증·`version` 충돌 검사를 쓰고, 문서를 통째로 바꾼다. 먼저 읽어 `version`을 받아야 한다.
+- 바꾸기 전 내용은 `AgentBackup`(봉인, RLS, 계정당 최근 20개)에 남긴다. 저장에 성공했을 때만 남기고, 되돌리기도 그 전 내용을 남겨 다시 되돌릴 수 있다. 사용자는 `GET /api/v1/agent-backups`, `POST /api/v1/agent-backups/{id}/restore`(최근 재인증 필요)로 되돌린다.
+- 쓰기는 토큰당 분당 30회, 모든 쓰기를 `agent.write`로 감사 기록(문서 종류·버전만). 되돌리기는 `agent.restore`.
+- 답변 초안 생성(`drafts:generate`)은 열지 않는다: 에이전트가 직접 쓸 수 있고, 열면 사용자의 AI 한도·결제 한도를 에이전트가 쓰게 된다. 지원 공고·답변 쓰기도 화면이 서버 데이터를 쓰지 않아 보류한다.
+- 웹 화면의 쓰기 범위 선택과 "되돌리기" 목록은 다음 PR.
+
 ## 다음 단계
-4. 쓰기·초안 생성 범위
-6. (선택) OAuth 위임
+- 설정 화면: 쓰기 범위 선택(경고 포함)과 "에이전트 변경 되돌리기" 목록
+- (선택) OAuth 위임

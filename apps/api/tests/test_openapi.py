@@ -67,6 +67,8 @@ EXPECTED_OPERATION_IDS = [
     "listAgentTokens",
     "createAgentToken",
     "revokeAgentToken",
+    "listAgentBackups",
+    "restoreAgentBackup",
 ]
 
 EXPECTED_TAGS = [

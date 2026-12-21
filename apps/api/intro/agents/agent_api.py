@@ -8,18 +8,28 @@
 from uuid import UUID
 
 from django.core.cache import cache
+from django.db import transaction
 from ninja import NinjaAPI
+from ninja.errors import HttpError
 
 from intro.applications import api as applications_api
 from intro.applications.schemas import PostingDetail, PostingSummary
 from intro.audit.service import record
+from intro.common.ratelimit import hit
 from intro.vault import api as vault_api
 from intro.vault import bank_api
-from intro.vault.bank_schemas import BankDocOut
-from intro.vault.schemas import ResumeDocOut
+from intro.vault.bank_schemas import BankDocOut, ItemsPut, VariantsPut
+from intro.vault.schemas import ResumeDocIn, ResumeDocOut
 
+from . import backups
 from .auth import AgentTokenAuth, require_scope
-from .models import SCOPE_BANK_READ, SCOPE_POSTINGS_READ, SCOPE_RESUME_READ
+from .models import (
+    SCOPE_BANK_READ,
+    SCOPE_BANK_WRITE,
+    SCOPE_POSTINGS_READ,
+    SCOPE_RESUME_READ,
+    SCOPE_RESUME_WRITE,
+)
 from .schemas import AgentMeOut
 
 TAG_AGENT_ME = "토큰"
@@ -27,15 +37,24 @@ TAG_AGENT_RESUME = "이력서"
 TAG_AGENT_BANK = "경험 보관함"
 TAG_AGENT_POSTINGS = "지원 공고"
 
-DESCRIPTION = """사용자가 설정 화면(에이전트 연결)에서 발급한 토큰으로 AI 에이전트가 쓰는 읽기 전용 API입니다.
+DESCRIPTION = """사용자가 설정 화면(에이전트 연결)에서 발급한 토큰으로 AI 에이전트가 쓰는 API입니다.
+읽기가 기본이고, 사용자가 허락한 토큰만 이력서·보관함을 고칠 수 있습니다.
 
 ## 인증
 - `Authorization: Bearer <토큰>` 헤더. 세션 쿠키는 받지 않습니다.
-- 토큰마다 허용된 범위(`resume:read`, `bank:read`, `postings:read`)가 있고, 범위 밖 요청은 403
-  `insufficient_scope`입니다. 없거나 만료·폐기된 토큰은 401입니다. 토큰별 분당 120회, 넘으면 429입니다.
+- 토큰마다 허용된 범위(`resume:read`, `bank:read`, `postings:read`, `resume:write`, `bank:write`)가 있고,
+  범위 밖 요청은 403 `insufficient_scope`입니다. 없거나 만료·폐기된 토큰은 401입니다.
+  토큰별 분당 120회, 넘으면 429입니다.
+
+## 쓰기
+- 쓰기는 `resume:write`, `bank:write` 범위가 있는 토큰만 됩니다. 문서를 **통째로** 바꾸므로, 먼저 읽어서 받은
+  `version`과 전체 내용을 고쳐 그대로 보내세요. `version`이 다르면 409(`version_conflict`)이니 다시 읽으세요.
+- 바꾸기 전 내용은 서버에 백업되어 사용자가 설정 화면에서 되돌릴 수 있습니다(최근 20개). 그래도 사용자가
+  요청하지 않은 내용은 바꾸지 마세요.
+- 쓰기는 토큰당 분당 30회입니다. 입력 규칙은 웹 화면과 같습니다(어긋나면 422).
 
 ## 할 수 없는 일
-수정, 지원서 제출, 약관 동의, 결제, 계정 삭제·데이터 내보내기는 이 API로 할 수 없습니다. 그런 작업이
+지원서 제출, 약관 동의, 결제, 계정 삭제·데이터 내보내기, 답변 초안 생성은 이 API로 할 수 없습니다. 그런 작업이
 필요하면 사용자에게 직접 하라고 안내하세요.
 
 ## 데이터를 다룰 때
@@ -56,8 +75,14 @@ agent_api = NinjaAPI(
     openapi_extra={
         "tags": [
             {"name": TAG_AGENT_ME, "description": "지금 쓰는 토큰이 맞게 동작하는지 확인."},
-            {"name": TAG_AGENT_RESUME, "description": "한국어 원본·일본어판·영문판 이력서. `resume:read`."},
-            {"name": TAG_AGENT_BANK, "description": "보관함 항목과 공고별 이력서. `bank:read`."},
+            {
+                "name": TAG_AGENT_RESUME,
+                "description": "한국어 원본·일본어판·영문판 이력서. 읽기 `resume:read`, 쓰기 `resume:write`.",
+            },
+            {
+                "name": TAG_AGENT_BANK,
+                "description": "보관함 항목과 공고별 이력서. 읽기 `bank:read`, 쓰기 `bank:write`.",
+            },
             {"name": TAG_AGENT_POSTINGS, "description": "지원 공고, 문항, 작성한 답변. `postings:read`."},
         ]
     },
@@ -77,6 +102,33 @@ def _authorize(request, scope: str) -> None:
             target=token,
             meta={"scope": scope},
         )
+
+
+WRITE_PER_MINUTE = 30
+
+
+def _authorize_write(request, scope: str, doc_type: str):
+    """쓰기 범위, 쓰기 한도를 확인하고 바꾸기 전 내용을 돌려준다."""
+    require_scope(request, scope)
+    token = request.agent_token
+    if not hit(f"agent-write:{token.pk}", limit=WRITE_PER_MINUTE, window_seconds=60):
+        raise HttpError(429, "rate_limited")
+    return backups.current(request.user, doc_type)
+
+
+def _after_write(request, doc_type: str, before, result: dict) -> dict:
+    """저장에 성공했을 때만 이전 내용을 백업하고 감사 기록을 남긴다(쓰기는 매번 기록)."""
+    _doc, old_data, old_version = before
+    token = request.agent_token
+    backups.save(request.user, doc_type, old_data, old_version, token_name=token.name)
+    record(
+        "agent.write",
+        actor=request.user,
+        subject_id=request.user.pk,
+        target=token,
+        meta={"doc": doc_type, "version": result["version"]},
+    )
+    return result
 
 
 @agent_api.get(
@@ -163,3 +215,57 @@ def agent_list_postings(request):
 def agent_get_posting(request, posting_id: UUID):
     _authorize(request, SCOPE_POSTINGS_READ)
     return applications_api.get_posting(request, posting_id)
+
+
+@agent_api.put(
+    "/resume/{kind}",
+    response=ResumeDocOut,
+    operation_id="agentPutResume",
+    summary="이력서 쓰기",
+    description=(
+        "이력서 문서를 통째로 바꿉니다. `version`에 방금 읽은 값을, `data`에 고친 전체 내용을 보내세요. "
+        "문서가 없으면 version 0으로 만듭니다. 바꾸기 전 내용은 백업되어 사용자가 되돌릴 수 있습니다. "
+        "필요한 범위: `resume:write`."
+    ),
+    tags=[TAG_AGENT_RESUME],
+)
+def agent_put_resume(request, kind: str, payload: ResumeDocIn):
+    doc_type = f"resume:{kind}"
+    before = _authorize_write(request, SCOPE_RESUME_WRITE, doc_type)
+    with transaction.atomic():
+        result = vault_api.put_resume(request, kind, payload)
+        return _after_write(request, doc_type, before, result)
+
+
+@agent_api.put(
+    "/bank/items",
+    response=BankDocOut,
+    operation_id="agentPutBankItems",
+    summary="보관함 항목 쓰기",
+    description=(
+        "보관함 항목 문서를 통째로 바꿉니다(최대 200개). `version`은 방금 읽은 값. "
+        "바꾸기 전 내용은 백업됩니다. 필요한 범위: `bank:write`."
+    ),
+    tags=[TAG_AGENT_BANK],
+)
+def agent_put_bank_items(request, payload: ItemsPut):
+    before = _authorize_write(request, SCOPE_BANK_WRITE, "bank:items")
+    with transaction.atomic():
+        return _after_write(request, "bank:items", before, bank_api.put_items(request, payload))
+
+
+@agent_api.put(
+    "/bank/variants",
+    response=BankDocOut,
+    operation_id="agentPutBankVariants",
+    summary="공고별 이력서 쓰기",
+    description=(
+        "공고별 이력서 문서를 통째로 바꿉니다(최대 30개). `version`은 방금 읽은 값. "
+        "바꾸기 전 내용은 백업됩니다. 필요한 범위: `bank:write`."
+    ),
+    tags=[TAG_AGENT_BANK],
+)
+def agent_put_bank_variants(request, payload: VariantsPut):
+    before = _authorize_write(request, SCOPE_BANK_WRITE, "bank:variants")
+    with transaction.atomic():
+        return _after_write(request, "bank:variants", before, bank_api.put_variants(request, payload))
