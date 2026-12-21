@@ -28,6 +28,8 @@ POST /billing/referral/redeem  친구의 초대 코드 입력(가입하고 7일 
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.utils import timezone
 from ninja import Router
 
@@ -121,7 +123,19 @@ def me_payload(user) -> dict:
     if sub is not None and state.auto_renew and not state.trial and state.period_end and card:
         next_payment = {"at": state.period_end, "amount": plan.amount(sub.period)}
     trial_used = service.trial_used(user.pk, sub)
+    payment_issue = None
+    if state.status == "past_due" and sub is not None:
+        reason = service.latest_failure_reason(user.pk) or "temporary"
+        payment_issue = {
+            "reason": reason,
+            "message": service.REASON_TEXT[reason],
+            "retry_at": sub.next_retry_at,
+            "ends_at": state.period_end + sum(service.RETRY_DELAYS, timedelta())
+            if state.period_end
+            else None,
+        }
     return {
+        "payment_issue": payment_issue,
         "plan": state.plan,
         "plan_name": plan.name,
         "status": state.status,

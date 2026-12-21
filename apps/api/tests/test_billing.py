@@ -613,3 +613,85 @@ def test_remove_card_turns_off_renewal_but_keeps_the_period(user, client_for, bi
     with owner_scope(user.pk):
         assert Subscription.objects.get(owner_id=user.pk).secret is None
     assert delete(client, "/card").status_code == 200  # 두 번 불러도 같다
+
+
+def _past_due_with_card(client, user, billing_key):
+    verify(client)
+    subscribe_auto(client, "lite", "month")
+    with owner_scope(user.pk):
+        sub = Subscription.objects.get(owner_id=user.pk)
+        sub.secret = {**sub.secret, "billing_key": billing_key}
+        sub.save()
+    move_period_end(user, timezone.now() - timedelta(minutes=1))
+    call_command("billing_run")
+
+
+def test_stopped_card_skips_retries_and_asks_for_a_new_card(
+    user, client_for, billing_on, mailoutbox, settings
+):
+    settings.FRONTEND_URL = "https://intro.example"
+    client = client_for(user)
+    _past_due_with_card(client, user, "fake_bk_stopped_card")
+    me = get(client, "/me").json()
+    assert me["status"] == "past_due" and me["plan"] == "lite"  # 유예 동안 혜택 유지
+    assert me["payment_issue"]["reason"] == "card_unusable"
+    assert "카드를 쓸 수 없어요" in me["payment_issue"]["message"]
+    with owner_scope(user.pk):
+        sub = Subscription.objects.get(owner_id=user.pk)
+        assert sub.next_retry_at > timezone.now() + timedelta(days=1)  # 매일 다시 시도하지 않는다
+    call_command("billing_run")  # 같은 날 다시 돌려도 더 시도하지 않는다
+    with owner_scope(user.pk):
+        assert Payment.objects.filter(kind="renewal", status="failed").count() == 1
+    mail = [m for m in mailoutbox if "자동 결제에 실패" in m.subject][-1]
+    assert "https://intro.example/settings/billing" in mail.body and "카드를 쓸 수 없어요" in mail.body
+
+
+def test_replacing_the_card_during_grace_charges_right_away(user, client_for, billing_on):
+    client = client_for(user)
+    _past_due_with_card(client, user, "fake_bk_stopped_card")
+    started = post(client, "/card/start").json()
+    assert (
+        post(
+            client, "/card/complete", {"auth_key": "fake-auth-new", "customer_key": started["customer_key"]}
+        ).status_code
+        == 200
+    )
+    call_command("billing_run")
+    me = get(client, "/me").json()
+    assert me["status"] == "active" and me["payment_issue"] is None
+    with owner_scope(user.pk):
+        assert Payment.objects.filter(kind="renewal", status="done").count() == 1
+
+
+def test_stopped_card_that_is_never_replaced_falls_to_free(user, client_for, billing_on):
+    client = client_for(user)
+    _past_due_with_card(client, user, "fake_bk_stopped_card")
+    with owner_scope(user.pk):
+        Subscription.objects.filter(owner_id=user.pk).update(next_retry_at=timezone.now())
+    BillingClock.objects.filter(owner_id=user.pk).update(next_retry_at=timezone.now())
+    call_command("billing_run")
+    with owner_scope(user.pk):
+        sub = Subscription.objects.get(owner_id=user.pk)
+        assert (sub.status, sub.auto_renew) == (Subscription.Status.EXPIRED, False)
+
+
+def test_insufficient_balance_keeps_the_daily_retry_with_its_own_message(
+    user, client_for, billing_on, mailoutbox
+):
+    client = client_for(user)
+    _past_due_with_card(client, user, "fake_bk_decline_card")
+    me = get(client, "/me").json()
+    assert me["payment_issue"]["reason"] == "insufficient"
+    mail = [m for m in mailoutbox if "자동 결제에 실패" in m.subject][-1]
+    assert "잔액이 부족해요" in mail.body
+
+
+def test_failure_reasons_follow_toss_codes():
+    from intro.billing.service import failure_reason
+
+    assert failure_reason("INVALID_CARD_LOST_OR_STOLEN") == "card_unusable"
+    assert failure_reason("INVALID_CARD_EXPIRATION") == "card_unusable"
+    assert failure_reason("REJECT_ACCOUNT_PAYMENT") == "insufficient"
+    assert failure_reason("EXCEED_MAX_ONE_DAY_AMOUNT") == "insufficient"
+    assert failure_reason("NETWORK") == "temporary"
+    assert failure_reason("UNAUTHORIZED_KEY") == "temporary"  # 우리 설정 문제는 사용자 탓으로 돌리지 않는다

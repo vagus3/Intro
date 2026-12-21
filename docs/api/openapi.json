@@ -2120,6 +2120,58 @@
         "title": "OrderOut",
         "type": "object"
       },
+      "PaymentIssueOut": {
+        "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "이 시각까지 해결하지 않으면 유료 등급이 끝날 수 있는 날.",
+            "title": "Ends At"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "reason": {
+            "description": "card_unusable: 카드 교체 필요, insufficient: 한도·잔액 부족, temporary: 그 밖.",
+            "enum": [
+              "card_unusable",
+              "insufficient",
+              "temporary"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "retry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "다음 결제 시도 시각(없으면 null).",
+            "title": "Retry At"
+          }
+        },
+        "required": [
+          "reason",
+          "message",
+          "retry_at",
+          "ends_at"
+        ],
+        "title": "PaymentIssueOut",
+        "type": "object"
+      },
       "PaymentOut": {
         "properties": {
           "amount": {
@@ -2318,6 +2370,17 @@
                 "type": "null"
               }
             ]
+          },
+          "payment_issue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentIssueOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "자동 결제가 실패해 다시 시도하는 중이면 사유(아니면 null)."
           },
           "period": {
             "anyOf": [
