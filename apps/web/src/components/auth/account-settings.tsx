@@ -140,6 +140,7 @@ function WithdrawDialog({ user, hasPasskey, onDismiss, onDone, t }: {
       {step === "confirm" ? <>
         <p>{t("계정과 서버에 저장된 기록을 지우고, 암호화에 쓰던 내 키를 먼저 파기해 백업에서도 되살릴 수 없게 해요. 되돌릴 수 없어요.",
           "We delete your account and server records, destroying your encryption key first so backups can't restore them. This can't be undone.")}</p>
+        <p className="withdraw-note">{t("등록한 카드가 있으면 자동 결제를 멈추고 카드 키(빌링키)를 지워요. 카드 번호는 처음부터 토스페이먼츠에만 있고 intro에는 없어요.", "If you saved a card, we stop automatic payments and delete its billing key. Card numbers were only ever held by Toss Payments, never by intro.")}</p>
         <label className="auth-agree withdraw-local">
           <input type="checkbox" checked={clearLocal} onChange={event => setClearLocal(event.target.checked)} disabled={busy} />
           <span>{t("이 브라우저에 저장된 이력서, 첨부 파일, 설정도 함께 지우기", "Also clear the résumé, attachments and settings saved in this browser")}</span>
