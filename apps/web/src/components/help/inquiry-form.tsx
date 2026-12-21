@@ -22,6 +22,7 @@ import {
 } from "@/lib/help-mail";
 
 import { MailFallback } from "./mail-fallback";
+import { Alert } from "@/components/ui-feedback";
 
 type Phase = { kind: "idle" } | { kind: "sending" } | { kind: "sent" } | { kind: "failed"; reason: InquiryReason };
 
@@ -241,21 +242,16 @@ export function InquiryForm({ draft, onDraftChange, onCreated }: Props) {
         </p>
       )}
       {failure && (
-        <p role="alert" className="conversion-problem">
-          {failure === "login" && (
-            <>
-              {t("로그인이 만료돼 보내지 못했어요. 다시 로그인하거나 메일로 보내 주세요.", "Your session expired, so it wasn't sent. Sign in again or send it by email.")}{" "}
-              <Link href={loginHref} className="text-action">
-                {t("다시 로그인", "Sign in again")}
-              </Link>
-            </>
-          )}
-          {failure === "busy" &&
-            t("문의를 너무 자주 보냈어요. 잠시 후 다시 보내거나 메일로 보내 주세요.", "You've sent too many messages. Try again later or send it by email.")}
-          {failure === "invalid" && t("입력 내용을 확인해 주세요.", "Check what you entered.")}
-          {failure === "unavailable" &&
-            t("문의 서버에 연결할 수 없어요. 메일로 보내 주세요.", "We couldn't reach the help server. Please send it by email.")}
-        </p>
+        <Alert
+          tone="danger"
+          title={
+            failure === "login" ? t("로그인이 만료돼 보내지 못했어요. 다시 로그인하거나 메일로 보내 주세요.", "Your session expired, so it wasn't sent. Sign in again or send it by email.")
+            : failure === "busy" ? t("문의를 너무 자주 보냈어요. 잠시 후 다시 보내거나 메일로 보내 주세요.", "You've sent too many messages. Try again later or send it by email.")
+            : failure === "invalid" ? t("입력 내용을 확인해 주세요.", "Check what you entered.")
+            : t("문의 서버에 연결할 수 없어요. 메일로 보내 주세요.", "We couldn't reach the help server. Please send it by email.")
+          }
+          action={failure === "login" ? <Link href={loginHref} className="text-action">{t("다시 로그인", "Sign in again")}</Link> : undefined}
+        />
       )}
 
       {(mode === "mail" || (failure && failure !== "invalid")) && (

@@ -112,7 +112,7 @@ export function VaultWorkspace() {
             <button type="button" onClick={importLocal} className="h-9 rounded-full bg-ink px-4 text-white">
               {t("계정에 저장", "Save to account")}
             </button>
-            <button type="button" onClick={() => setDismissed(true)} className="h-9 rounded-full border border-rule px-4">
+            <button type="button" onClick={() => setDismissed(true)} className="h-9 rounded-control border border-rule-strong px-4 hover:border-ink">
               {t("나중에", "Not now")}
             </button>
           </div>

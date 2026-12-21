@@ -93,7 +93,7 @@ export function ItemForm({ kind, editing, items, onDone }: Props) {
           onChange={event => patch({ title: event.target.value })}
           maxLength={LIMITS.title * 2}
           aria-describedby={kind === "skill" && !editing ? "skill-help" : undefined}
-          className="h-10 rounded-lg border border-rule bg-sheet px-3"
+          className="h-10 rounded-control border border-rule-strong bg-sheet px-3 text-sm focus:border-ink"
           placeholder={kind === "skill" ? "React, TypeScript" : undefined}
         />
         {kind === "skill" && !editing ? (
@@ -128,7 +128,7 @@ export function ItemForm({ kind, editing, items, onDone }: Props) {
           </div>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">{t("기관·주최", "Organization")}</span>
-            <input value={draft.org} onChange={event => patch({ org: event.target.value })} className="h-10 rounded-lg border border-rule bg-sheet px-3" />
+            <input value={draft.org} onChange={event => patch({ org: event.target.value })} className="h-10 rounded-control border border-rule-strong bg-sheet px-3 text-sm focus:border-ink" />
           </label>
         </div>
       ) : null}
@@ -140,7 +140,7 @@ export function ItemForm({ kind, editing, items, onDone }: Props) {
             value={draft.detail}
             onChange={event => patch({ detail: event.target.value })}
             rows={3}
-            className="rounded-lg border border-rule bg-sheet p-3 font-serif"
+            className="rounded-control border border-rule-strong bg-sheet p-3 focus:border-ink font-serif"
           />
         </label>
       ) : null}
@@ -148,7 +148,7 @@ export function ItemForm({ kind, editing, items, onDone }: Props) {
       {kind === "skill" ? (
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium">{detailLabel}</span>
-          <input value={draft.detail} onChange={event => patch({ detail: event.target.value })} className="h-10 rounded-lg border border-rule bg-sheet px-3" />
+          <input value={draft.detail} onChange={event => patch({ detail: event.target.value })} className="h-10 rounded-control border border-rule-strong bg-sheet px-3 text-sm focus:border-ink" />
         </label>
       ) : null}
 
@@ -156,11 +156,11 @@ export function ItemForm({ kind, editing, items, onDone }: Props) {
         <>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">{t("기간", "Period")}</span>
-            <input value={draft.period} onChange={event => patch({ period: event.target.value })} placeholder="2025.03 – 2025.08" className="h-10 rounded-lg border border-rule bg-sheet px-3" />
+            <input value={draft.period} onChange={event => patch({ period: event.target.value })} placeholder="2025.03 – 2025.08" className="h-10 rounded-control border border-rule-strong bg-sheet px-3 text-sm focus:border-ink" />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">{t("관련 링크 (한 줄에 하나)", "Links (one per line)")}</span>
-            <textarea value={draft.linksText} onChange={event => patch({ linksText: event.target.value })} rows={2} className="rounded-lg border border-rule bg-sheet p-3" />
+            <textarea value={draft.linksText} onChange={event => patch({ linksText: event.target.value })} rows={2} className="rounded-control border border-rule-strong bg-sheet p-3 focus:border-ink" />
           </label>
           <details open={star} onToggle={event => setStar(event.currentTarget.open)} className="text-sm">
             <summary className="cursor-pointer font-medium">{t("STAR로 자세히 적기 (선택)", "Add details in STAR form (optional)")}</summary>
@@ -172,7 +172,7 @@ export function ItemForm({ kind, editing, items, onDone }: Props) {
                     value={draft.star?.[part] ?? ""}
                     onChange={event => patch({ star: { situation: draft.star?.situation ?? "", task: draft.star?.task ?? "", action: draft.star?.action ?? "", result: draft.star?.result ?? "", [part]: event.target.value } })}
                     rows={2}
-                    className="rounded-lg border border-rule bg-sheet p-3"
+                    className="rounded-control border border-rule-strong bg-sheet p-3 focus:border-ink"
                   />
                 </label>
               ))}
@@ -183,14 +183,14 @@ export function ItemForm({ kind, editing, items, onDone }: Props) {
 
       <label className="flex flex-col gap-1 text-sm">
         <span className="font-medium">{t("역량 태그 (쉼표로 구분)", "Tags (comma-separated)")}</span>
-        <input value={draft.tagsText} onChange={event => patch({ tagsText: event.target.value })} className="h-10 rounded-lg border border-rule bg-sheet px-3" />
+        <input value={draft.tagsText} onChange={event => patch({ tagsText: event.target.value })} className="h-10 rounded-control border border-rule-strong bg-sheet px-3 text-sm focus:border-ink" />
       </label>
 
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="h-10 rounded-full bg-ink px-5 text-sm font-semibold text-white">
           {t("저장", "Save")}
         </button>
-        <button type="button" onClick={onDone} className="h-10 rounded-full border border-rule px-5 text-sm">
+        <button type="button" onClick={onDone} className="h-10 rounded-control border border-rule-strong px-5 text-sm hover:border-ink">
           {t("취소", "Cancel")}
         </button>
       </div>

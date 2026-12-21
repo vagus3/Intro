@@ -7,6 +7,7 @@ import { useCopy, useDisplayPreference } from "@/components/display-preferences"
 import { useSession } from "@/components/auth/use-session";
 import { clearFeedback, fetchFeedback, failFeedback, useFeedbackEntry, type FeedbackEntry } from "@/components/use-answer-feedback";
 import { AiMark, Button, Chip } from "@/components/ui";
+import { Alert } from "@/components/ui-feedback";
 import { answerKey } from "@/lib/answer-drafts";
 import type { AnswerFeedback, FeedbackFailure } from "@/lib/feedback";
 import { feedbackRequest } from "@/lib/feedback";
@@ -188,12 +189,11 @@ function FeedbackProblemNote({ entry, t }: { entry: Extract<FeedbackEntry, { sta
   const reason: FeedbackFailure = entry.reason;
   if (reason === "login") {
     return (
-      <p role="alert" className="conversion-problem">
-        {t("AI 피드백은 로그인한 뒤 받을 수 있어요.", "Sign in to get AI feedback.")}
-        <Link href="/auth/login?next=%2Foverview" className="font-medium text-action">
-          {t("로그인", "Sign in")}
-        </Link>
-      </p>
+      <Alert
+        tone="danger"
+        title={t("AI 피드백은 로그인한 뒤 받을 수 있어요.", "Sign in to get AI feedback.")}
+        action={<Link href="/auth/login?next=%2Foverview" className="font-medium text-action">{t("로그인", "Sign in")}</Link>}
+      />
     );
   }
   const message =
@@ -202,7 +202,7 @@ function FeedbackProblemNote({ entry, t }: { entry: Extract<FeedbackEntry, { sta
       : reason === "busy"
         ? t("AI 요청이 많아요. 잠시 후 다시 시도하세요.", "Too many AI requests. Try again shortly.")
         : entry.detail || t("피드백을 받지 못했어요. 다시 시도하세요.", "Could not get feedback. Try again.");
-  return <p role="alert" className="conversion-problem">{message}</p>;
+  return <Alert tone="danger" title={message} />;
 }
 
 function FeedbackCard({ feedback, label, lang, t }: { feedback: AnswerFeedback; label: string; lang: string | undefined; t: Copy }) {

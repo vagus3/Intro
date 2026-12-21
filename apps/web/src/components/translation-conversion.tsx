@@ -6,6 +6,7 @@ import type { ResumeRecord } from "@/lib/experiences";
 import type { Language } from "@/lib/job-sites";
 import { localize, summarize, type Target, type TranslatedVersion } from "@/lib/translated";
 import { applyChanges, translateResume, type TranslationFailure } from "@/lib/translate";
+import { Alert } from "./ui-feedback";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { useCopy } from "./display-preferences";
 import { changeTranslated, resumeStore, useTranslatedVersion } from "@/lib/resume-store";
@@ -87,7 +88,7 @@ export function ConversionMessage({problem, target = "ja"}: {problem: Conversion
   } else {
     text = problem.detail || t("변환하지 못했어요. 다시 시도하세요.", "Could not translate. Try again.");
   }
-  return <p role="alert" className="conversion-problem"><span>{text}</span>{action}</p>;
+  return <Alert tone="danger" title={text} action={action} className="mt-2" />;
 }
 
 export function ConversionConsent({count, target = "ja", onConfirm, onDismiss}: {count: number; target?: Target; onConfirm: () => void | Promise<void>; onDismiss: () => void}) {

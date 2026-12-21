@@ -67,7 +67,7 @@ function VariantList({ cards, variants, editable, onOpen }: { cards: BankCard[];
               <div className="flex flex-wrap gap-2">
                 {variant ? (
                   <>
-                    <button type="button" onClick={() => onOpen(posting.id)} className="h-9 rounded-full border border-rule px-4 text-sm">{t("열기", "Open")}</button>
+                    <button type="button" onClick={() => onOpen(posting.id)} className="h-9 rounded-control border border-rule-strong px-4 hover:border-ink text-sm">{t("열기", "Open")}</button>
                     <Button variant="danger" onClick={() => setPending(variant.id)}>{t("삭제", "Delete")}</Button>
                   </>
                 ) : (
@@ -247,7 +247,7 @@ function VariantEditor({ cards, record, postingId, variants, editable, onBack }:
                 onChange={event => update({ results: { ...variant.results, [card.id]: event.target.value } })}
                 rows={3}
                 placeholder={card.result}
-                className="rounded-lg border border-rule bg-sheet p-3 font-serif"
+                className="rounded-control border border-rule-strong bg-sheet p-3 focus:border-ink font-serif"
               />
             </label>
           ))}
@@ -272,7 +272,7 @@ function VariantEditor({ cards, record, postingId, variants, editable, onBack }:
                 setCopied(t("복사하지 못했어요. 직접 선택해 복사하세요.", "Couldn't copy. Select the text and copy it yourself."));
               }
             }}
-            className="h-9 rounded-full border border-rule px-4 text-sm"
+            className="h-9 rounded-control border border-rule-strong px-4 hover:border-ink text-sm"
           >
             {t("텍스트 복사", "Copy as text")}
           </button>
@@ -301,7 +301,7 @@ function Wording({ label, value, base, editable, onChange }: { label: string; va
   return (
     <div className="flex flex-col gap-1 text-sm">
       <label className="font-medium">{label}</label>
-      <textarea value={value} disabled={!editable} onChange={event => onChange(event.target.value)} rows={4} placeholder={base} className="rounded-lg border border-rule bg-sheet p-3 font-serif" />
+      <textarea value={value} disabled={!editable} onChange={event => onChange(event.target.value)} rows={4} placeholder={base} className="rounded-control border border-rule-strong bg-sheet p-3 focus:border-ink font-serif" />
       <Button size="sm" disabled={!editable} onClick={() => onChange(value.trim() ? "" : base)} className="w-fit">
         {value.trim() ? t("기본으로 되돌리기", "Reset to base") : t("기본 내용 가져와 고치기", "Start from base text")}
       </Button>
