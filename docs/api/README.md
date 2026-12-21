@@ -6,13 +6,15 @@
 
 - 로컬 서버를 띄운 뒤 Swagger UI: `http://127.0.0.1:8000/api/v1/docs`
 - 명세 JSON: `http://127.0.0.1:8000/api/v1/openapi.json`
-- 저장소의 사본: `docs/api/openapi.json` (OpenAPI 3.1, 작업 51개, 태그 10개)
+- 저장소의 사본: `docs/api/openapi.json` (OpenAPI 3.1, 작업 55개, 태그 10개)
 
 화면은 태그별로 묶여 있습니다. 순서는 계정, 이력서, 경험 보관함, 경험 카드, 지원서·답변, AI, 푸시 알림, 고객센터입니다.
 
 ## 에이전트용 API
 
-AI 에이전트가 Bearer 토큰으로 쓰는 읽기 전용 API는 `/api/agent/v1`이고, 명세는 `/api/agent/v1/openapi.json`(사본 `docs/api/agent-openapi.json`)입니다. 이 명세는 `INTRO_API_DOCS`와 상관없이 공개됩니다. 설계: `docs/design/agent-access.md`.
+AI 에이전트가 Bearer 토큰으로 쓰는 API(읽기, 사용자가 허락한 토큰은 이력서·보관함 쓰기)는 `/api/agent/v1`이고, 명세는 `/api/agent/v1/openapi.json`(사본 `docs/api/agent-openapi.json`)입니다. 이 명세는 `INTRO_API_DOCS`와 상관없이 공개됩니다. 설계: `docs/design/agent-access.md`.
+
+MCP 클라이언트가 토큰 없이 연결하는 OAuth 흐름은 이 명세에 없는 표준 엔드포인트입니다: `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `POST /api/agent/oauth/register`(동적 등록), 웹 `/oauth/authorize`(동의 화면), `POST /api/agent/oauth/token`(인가 코드·갱신), `POST /api/agent/oauth/revoke`. 동의 화면이 쓰는 `GET /api/v1/oauth/client`, `POST /api/v1/oauth/authorize`는 `/api/v1` 명세에 있습니다.
 
 ## Try it out (직접 호출)
 
