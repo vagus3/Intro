@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
 
+from intro.agents import oauth
 from intro.agents.agent_api import agent_api
 from intro.agents.mcp import mcp_endpoint
 from intro.ai.views import answer_feedback, recommend_items, translate_resume
@@ -34,6 +35,10 @@ urlpatterns = [
     # 토스페이먼츠 웹훅(서버 간 호출, 세션·CSRF 없음). 본문을 믿지 않고 결제를 다시 조회한다.
     path("api/v1/billing/webhook", toss_webhook, name="billing-webhook"),
     path("api/agent/mcp", mcp_endpoint, name="agent-mcp"),
+    path("api/agent/oauth/register", oauth.register_client, name="oauth-register"),
+    path(".well-known/oauth-protected-resource", oauth.protected_resource_metadata),
+    path(".well-known/oauth-protected-resource/api/agent/mcp", oauth.protected_resource_metadata),
+    path(".well-known/oauth-authorization-server", oauth.authorization_server_metadata),
     path("api/agent/v1/", agent_api.urls),
     path("api/v1/", api.urls),
     path("healthz", healthz),
