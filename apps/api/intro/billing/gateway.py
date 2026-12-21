@@ -278,7 +278,7 @@ class FakeGateway:
 
     def issue_billing_key(self, *, auth_key: str, customer_key: str) -> BillingKey:
         self.calls.append(("issue_billing_key", {"auth_key": auth_key, "customer_key": customer_key}))
-        if "decline" in auth_key:
+        if "decline" in auth_key and "decline-charge" not in auth_key:
             raise GatewayError("INVALID_CARD_COMPANY", "카드를 등록하지 못했어요.", 400)
         key = BillingKey(
             billing_key=f"fake_bk_{uuid.uuid4().hex}",

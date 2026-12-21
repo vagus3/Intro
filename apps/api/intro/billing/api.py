@@ -15,6 +15,9 @@ POST /billing/orders/confirm   결제위젯 successUrl에서 받은 값으로 �
 POST /billing/auto/start       자동 갱신(카드 등록) 시작
 POST /billing/auto/complete    카드 등록 결과(authKey)로 빌링키 발급 + 첫 결제
 POST /billing/auto-renew       자동 갱신 켜기·끄기
+POST /billing/card/start       카드 교체 시작(결제 없음)
+POST /billing/card/complete    새 카드 등록(authKey로 빌링키 발급, 결제 없음)
+DELETE /billing/card           등록한 카드 삭제 + 자동 갱신 끄기
 GET  /billing/refund-quote     지금 환불하면 돌려받는 금액
 POST /billing/refund           환불(남은 기간 해지)
 GET  /billing/referral         친구 초대: 내 초대 코드·현황, 내가 입력한 코드
@@ -37,6 +40,8 @@ from .schemas import (
     AutoCompleteOut,
     AutoRenewIn,
     AutoStartOut,
+    CardCompleteIn,
+    CardStartOut,
     ConfigOut,
     ConfirmIn,
     ConfirmOut,
@@ -336,6 +341,49 @@ def auto_complete(request, payload: AutoCompleteIn):
 )
 def auto_renew(request, payload: AutoRenewIn):
     service.set_auto_renew(request.user, payload.enabled)
+    return me_payload(request.user)
+
+
+@router.post(
+    "/card/start",
+    response=CardStartOut,
+    operation_id="startCardChange",
+    summary="카드 교체 시작",
+    description="이용 중인 유료 등급이 있을 때 카드 등록창에 쓸 customerKey를 돌려줘요. 결제는 하지 않아요.",
+    openapi_extra=docs(UNAUTHORIZED, CSRF_FAILED, IDENTITY, CONFLICT, UNAVAILABLE),
+)
+def card_start(request):
+    _require_enabled()
+    sub = service.start_card_change(request.user)
+    return {"customer_key": sub.customer_key}
+
+
+@router.post(
+    "/card/complete",
+    response=PlanStatusOut,
+    operation_id="completeCardChange",
+    summary="카드 교체 완료",
+    description="등록창 successUrl의 authKey로 새 빌링키를 발급해 카드만 바꿔요. 결제는 하지 않아요.",
+    openapi_extra=docs(
+        UNAUTHORIZED, CSRF_FAILED, BAD_REQUEST, PAYMENT_FAILED, IDENTITY, CONFLICT, UNAVAILABLE
+    ),
+)
+def card_complete(request, payload: CardCompleteIn):
+    _require_enabled()
+    service.replace_card(request.user, auth_key=payload.auth_key, customer_key=payload.customer_key)
+    return me_payload(request.user)
+
+
+@router.delete(
+    "/card",
+    response=PlanStatusOut,
+    operation_id="removeCard",
+    summary="등록한 카드 삭제",
+    description="저장한 카드를 지우고 자동 갱신을 꺼요. 이미 낸 기간은 끝까지 쓸 수 있어요.",
+    openapi_extra=docs(UNAUTHORIZED, CSRF_FAILED),
+)
+def card_remove(request):
+    service.remove_card(request.user)
     return me_payload(request.user)
 
 

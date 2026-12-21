@@ -8,7 +8,7 @@ import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { useCopy } from "@/components/display-preferences";
 import { ApiError } from "@/lib/api";
 import {
-  CATALOG, billingApi, formatDay, normalizeInvite, planOf, refreshPlan, setPlan, won,
+  CATALOG, billingApi, fakePaymentKey, formatDay, loadTossPayments, normalizeInvite, planOf, refreshPlan, returnUrl, setPlan, won,
   type PaymentRecord, type PlanStatus, type RefundQuote,
 } from "@/lib/billing";
 import { useBillingConfig, usePlan } from "./plan-cards";
@@ -110,6 +110,32 @@ export function BillingSettings() {
     } finally { setBusy(false); setTurningOff(false); }
   }
 
+  async function changeCard() {
+    setBusy(true); setNotice("");
+    try {
+      const { customer_key: customerKey } = await billingApi.startCardChange();
+      if (config?.provider === "toss") {
+        const TossPayments = await loadTossPayments();
+        await TossPayments(config.client_keys.billing).payment({ customerKey })
+          .requestBillingAuth({ method: "CARD", successUrl: returnUrl("/checkout/success", { mode: "card" }), failUrl: returnUrl("/checkout/fail", { mode: "card" }) });
+        return;
+      }
+      window.location.assign(returnUrl("/checkout/success", { mode: "card", customerKey, authKey: "fake-auth-" + fakePaymentKey("card").slice(10) }));
+    } catch (cause) {
+      setNotice(cause instanceof ApiError ? cause.detail : t("카드를 바꾸지 못했어요.", "Couldn't change the card."));
+    } finally { setBusy(false); }
+  }
+
+  async function removeCard() {
+    setBusy(true); setNotice("");
+    try {
+      setPlan(await billingApi.removeCard());
+      setNotice(t("카드를 삭제하고 자동 갱신을 껐어요. 이용 기간은 끝까지 쓸 수 있어요.", "Card removed and auto-renewal turned off. Your plan runs to the end of the period."));
+    } catch (cause) {
+      setNotice(cause instanceof ApiError ? cause.detail : t("카드를 삭제하지 못했어요.", "Couldn't remove the card."));
+    } finally { setBusy(false); }
+  }
+
   async function refund() {
     try {
       const result = await billingApi.refund();
@@ -179,7 +205,13 @@ export function BillingSettings() {
             <div className="account-identity"><CreditCard size={20} aria-hidden="true" />
               <div><strong>{t("자동 갱신", "Auto-renewal")}</strong>
                 <p>{me.card ? t(`${me.card.company} ${me.card.number} 카드로 결제해요.`, `Charges ${me.card.company} ${me.card.number}.`)
-                  : t("등록한 카드가 없어요. 결제 화면에서 ‘자동 갱신’을 고르면 카드를 등록해요.", "No card on file. Choose auto-renew at checkout to add one.")}</p></div></div>
+                  : t("등록한 카드가 없어요. 결제 화면에서 ‘자동 갱신’을 고르면 카드를 등록해요.", "No card on file. Choose auto-renew at checkout to add one.")}</p>
+                {me.card && (
+                  <p style={{ display: "flex", gap: ".9rem", marginTop: ".4rem" }}>
+                    <button type="button" className="text-action" disabled={busy} onClick={() => void changeCard()}>{t("카드 바꾸기", "Change card")}</button>
+                    <button type="button" className="text-action" disabled={busy} onClick={() => void removeCard()}>{t("카드 삭제", "Remove card")}</button>
+                  </p>
+                )}</div></div>
             <label className="switch" aria-label={t("자동 갱신", "Auto-renewal")}>
               <input type="checkbox" role="switch" checked={me.auto_renew} disabled={busy || !me.card}
                 onChange={event => { if (event.target.checked) void setAuto(true); else setTurningOff(true); }} />

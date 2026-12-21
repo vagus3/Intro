@@ -187,6 +187,10 @@ export const billingApi = {
     api<{ payment: PaymentRecord | null; me: PlanStatus }>("/billing/auto/complete", { method: "POST", body: JSON.stringify(body) }),
   setAutoRenew: (enabled: boolean) =>
     api<PlanStatus>("/billing/auto-renew", { method: "POST", body: JSON.stringify({ enabled }) }),
+  startCardChange: () => api<{ customer_key: string }>("/billing/card/start", { method: "POST" }),
+  completeCardChange: (body: { auth_key: string; customer_key: string }) =>
+    api<PlanStatus>("/billing/card/complete", { method: "POST", body: JSON.stringify(body) }),
+  removeCard: () => api<PlanStatus>("/billing/card", { method: "DELETE" }),
   refundQuote: () => api<RefundQuote>("/billing/refund-quote"),
   refund: () => api<{ refund: RefundQuote; me: PlanStatus }>("/billing/refund", { method: "POST" }),
   referral: () => api<ReferralStatus>("/billing/referral"),

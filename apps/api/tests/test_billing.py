@@ -549,3 +549,67 @@ def test_export_includes_billing_without_the_billing_key(user, client_for, billi
     assert [p["kind"] for p in data["payments"]] == ["billing_first"]
     assert data["identity"]["birth_year"] == 1999
     assert "fake_bk_" not in json.dumps(data)
+
+
+def delete(client, path):
+    return client.delete(f"/api/v1/billing{path}")
+
+
+def test_first_charge_failure_does_not_keep_the_new_card(user, client_for, billing_on):
+    client = client_for(user)
+    verify(client)
+    start = post(client, "/auto/start", {"plan": "lite", "period": "month"}).json()
+    res = post(
+        client,
+        "/auto/complete",
+        {
+            "auth_key": "fake-auth-decline-charge",
+            "customer_key": start["customer_key"],
+            "plan": "lite",
+            "period": "month",
+        },
+    )
+    assert res.status_code == 402 and res.json()["code"] == "payment_failed"
+    assert get(client, "/me").json()["card"] is None
+    with owner_scope(user.pk):
+        assert Subscription.objects.get(owner_id=user.pk).secret is None
+
+
+def test_replace_card_keeps_period_and_charges_nothing(user, client_for, billing_on):
+    client = client_for(user)
+    verify(client)
+    subscribe_auto(client, "lite", "month")
+    with owner_scope(user.pk):
+        old_key = Subscription.objects.get(owner_id=user.pk).secret["billing_key"]
+        payments_before = Payment.objects.filter(owner_id=user.pk).count()
+    started = post(client, "/card/start").json()
+    res = post(
+        client, "/card/complete", {"auth_key": "fake-auth-new", "customer_key": started["customer_key"]}
+    )
+    assert res.status_code == 200, res.content
+    assert res.json()["auto_renew"] is True and res.json()["card"]
+    with owner_scope(user.pk):
+        assert Subscription.objects.get(owner_id=user.pk).secret["billing_key"] != old_key
+        assert Payment.objects.filter(owner_id=user.pk).count() == payments_before
+
+
+def test_replace_card_rejects_other_customer_key_and_free_members(user, client_for, billing_on):
+    client = client_for(user)
+    verify(client)
+    assert post(client, "/card/start").status_code == 409
+    subscribe_auto(client, "lite", "month")
+    res = post(client, "/card/complete", {"auth_key": "fake-auth-new", "customer_key": "someone-elses-key"})
+    assert res.status_code == 400 and res.json()["code"] == "customer_mismatch"
+
+
+def test_remove_card_turns_off_renewal_but_keeps_the_period(user, client_for, billing_on):
+    client = client_for(user)
+    verify(client)
+    subscribe_auto(client, "lite", "month")
+    res = delete(client, "/card")
+    assert res.status_code == 200, res.content
+    body = res.json()
+    assert body["card"] is None and body["auto_renew"] is False and body["plan"] == "lite"
+    with owner_scope(user.pk):
+        assert Subscription.objects.get(owner_id=user.pk).secret is None
+    assert delete(client, "/card").status_code == 200  # 두 번 불러도 같다

@@ -488,11 +488,8 @@ def complete_auto(
         key = get_gateway().issue_billing_key(auth_key=auth_key, customer_key=sub.customer_key)
     except GatewayError as exc:
         raise BillingError(402, "card_register_failed", exc.message or "카드를 등록하지 못했어요.") from exc
-    sub.secret = {
-        "billing_key": key.billing_key,
-        "card_company": key.card_company,
-        "card_number": key.card_number,
-    }
+    previous = sub.secret if sub.secret_ct is not None else None
+    sub.secret = _card_secret(key)
     sub.save()
     if state.plan == plan_id and not state.trial:
         # 같은 등급을 한 번 결제로 쓰는 중이면, 지금은 카드만 등록하고 기간 끝부터 자동 결제한다.
@@ -504,8 +501,77 @@ def complete_auto(
             "billing.auto.register", actor=user, subject_id=user.pk, meta={"plan": plan_id, "period": period}
         )
         return sub, None
-    payment = _charge(sub, user, plan_id=plan_id, period=period, kind=Payment.Kind.BILLING_FIRST, now=now)
+    try:
+        payment = _charge(sub, user, plan_id=plan_id, period=period, kind=Payment.Kind.BILLING_FIRST, now=now)
+    except BillingError:
+        # 첫 결제가 실패하면 방금 등록한 카드를 남기지 않는다(이전에 쓰던 카드가 있으면 되돌린다).
+        sub.secret = previous
+        sub.save()
+        record("billing.card.discard", actor=user, subject_id=user.pk, meta={"reason": "first_charge_failed"})
+        raise
     return sub, payment
+
+
+def _card_secret(key) -> dict:
+    return {"billing_key": key.billing_key, "card_company": key.card_company, "card_number": key.card_number}
+
+
+def start_card_change(user, now: datetime | None = None) -> Subscription:
+    """카드 교체 등록창을 열 customerKey를 준다. 결제는 하지 않는다."""
+    now = now or timezone.now()
+    require_identity(user, adult=True)
+    sub = subscription_for(user)
+    if sub.status not in (Subscription.Status.ACTIVE, Subscription.Status.PAST_DUE) or (
+        sub.current_period_end is not None and sub.current_period_end <= now
+    ):
+        raise BillingError(
+            409, "no_subscription", "이용 중인 유료 등급이 없어요. 결제 화면에서 카드를 등록하세요."
+        )
+    return sub
+
+
+def replace_card(user, *, auth_key: str, customer_key: str, now: datetime | None = None) -> Subscription:
+    """등록창 결과(authKey)로 새 빌링키를 발급해 카드만 바꾼다. 돈은 받지 않는다."""
+    now = now or timezone.now()
+    sub = start_card_change(user, now)
+    if customer_key != sub.customer_key:
+        raise BillingError(400, "customer_mismatch", "결제 정보가 이 계정과 맞지 않아요. 다시 시도하세요.")
+    try:
+        key = get_gateway().issue_billing_key(auth_key=auth_key, customer_key=sub.customer_key)
+    except GatewayError as exc:
+        raise BillingError(402, "card_register_failed", exc.message or "카드를 등록하지 못했어요.") from exc
+    sub.secret = _card_secret(key)
+    if sub.status == Subscription.Status.PAST_DUE:
+        sub.next_retry_at = now  # 결제를 재시도 중이었다면 새 카드로 바로 다시 시도한다
+    sub.save()
+    sync_clock(sub)
+    record("billing.card.replace", actor=user, subject_id=user.pk, meta={"company": key.card_company})
+    return sub
+
+
+def remove_card(user, *, reason: str = "user") -> Subscription:
+    """저장한 빌링키를 버리고 자동 갱신을 끈다. 이용 기간은 끝까지 유지된다.
+
+    토스페이먼츠에는 빌링키를 폐기하는 공개 API가 없다. 서버에서 키를 지워 다시는 결제에 쓰지 못하게 한다.
+    """
+    sub = subscription_for(user)
+    had_card = sub.secret_ct is not None and bool((sub.secret or {}).get("billing_key"))
+    if not had_card and not sub.auto_renew:
+        return sub
+    sub.secret = None
+    sub.auto_renew = False
+    sub.next_retry_at = None
+    if sub.status == Subscription.Status.PAST_DUE:
+        sub.status = (
+            Subscription.Status.ACTIVE
+            if (sub.current_period_end and sub.current_period_end > timezone.now())
+            else Subscription.Status.EXPIRED
+        )
+        sub.retry_count = 0
+    sub.save()
+    sync_clock(sub)
+    record("billing.card.remove", actor=user, subject_id=user.pk, meta={"reason": reason})
+    return sub
 
 
 def set_auto_renew(user, enabled: bool) -> Subscription:
