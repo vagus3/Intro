@@ -452,7 +452,6 @@ html:has(.confirm-dialog[open]) { overflow: hidden; }
 .language-choice span { display: grid; gap: .15rem; }
 .language-choice strong { font-size: .95rem; font-weight: 600; }
 .language-choice small { color: var(--color-ink-soft); font-size: .86rem; line-height: 1.55; }
-.conversion-problem { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .75rem; margin-top: .6rem; padding: .7rem .85rem; border-radius: .6rem; background: var(--color-over-wash); color: #8a2a1f; font-size: .92rem; line-height: 1.6; }
 .language-switch { display: inline-flex; flex-wrap: wrap; gap: .25rem; margin-bottom: 1.25rem; padding: .25rem; border: 1px solid var(--color-rule); border-radius: .75rem; background: var(--color-sheet); }
 .language-switch button { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem; padding: .45rem .9rem; border-radius: .55rem; color: var(--color-ink-soft); font-size: .93rem; font-weight: 550; }
 .language-switch button:hover { color: var(--color-accent); }
@@ -467,7 +466,7 @@ html:has(.confirm-dialog[open]) { overflow: hidden; }
 .japanese-actions { display: grid; justify-items: end; gap: .55rem; }
 .japanese-actions .action-solid:disabled { color: #566276; background: var(--color-desk); cursor: default; }
 .japanese-ai-note { display: inline-flex; align-items: center; gap: .4rem; color: var(--color-ink-soft); font-size: .82rem; }
-.japanese-status .conversion-problem, .japanese-notice { grid-column: 1 / -1; margin-top: 0; }
+.japanese-status [data-tone], .japanese-notice { grid-column: 1 / -1; margin-top: 0; }
 .japanese-notice { padding: .7rem .85rem; border-radius: .6rem; background: var(--color-grid-wash); color: var(--color-grid-ink); font-size: .92rem; }
 .block-heading h2 small, .translation-target > span small { margin-left: .2rem; color: var(--color-ink-soft); font-size: .8em; font-weight: 500; letter-spacing: 0; }
 .translation-list { display: grid; gap: 1.15rem; }
@@ -486,7 +485,7 @@ html:has(.confirm-dialog[open]) { overflow: hidden; }
 .translation-count { align-self: flex-end; color: var(--color-ink-soft); font-size: .82rem; }
 .translation-note { color: var(--color-ink-soft); font-size: .88rem; line-height: 1.6; }
 .japanese-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-bottom: .9rem; padding: .75rem .95rem; border-radius: .65rem; background: var(--color-accent-wash); font-size: .9rem; }
-.japanese-strip .conversion-problem { flex-basis: 100%; margin-top: 0; }
+.japanese-strip [data-tone] { flex-basis: 100%; margin-top: 0; }
 @media (max-width: 52rem) {
   .translation-row, .japanese-status { grid-template-columns: minmax(0, 1fr); }
   .translation-row { gap: .5rem; }

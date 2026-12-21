@@ -1,12 +1,13 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
 import { Check, CloudOff, LoaderCircle, TriangleAlert } from "lucide-react";
 import type { DocSnapshot } from "@/lib/doc-sync";
 import { hasEntry, type ResumeRecord } from "@/lib/experiences";
 import { englishStore, japaneseStore, resumeStore, useTranslatedSnapshot, useResumeSnapshot } from "@/lib/resume-store";
 import { hasResumeContent } from "./connected-application";
 import { ConfirmationDialog } from "./confirmation-dialog";
+import { Button, LinkButton } from "./ui";
+import { Alert } from "./ui-feedback";
 import { useCopy } from "./display-preferences";
 
 /** 저장 상태 표시(span.index-save). 로그인 여부에 따라 문구가 다르다. */
@@ -68,26 +69,24 @@ export function ResumeSyncNotice() {
     if (en.localCopy !== null) englishStore.discardLocal();
   }
 
-  if (failed) return <section className="sync-notice" data-tone="warn" role="alert">
-    <p>{t("계정에 저장된 이력서를 불러오지 못했어요. 빈 이력서로 덮어쓰지 않도록 편집을 잠시 막았어요.",
-      "We couldn't load the résumé saved to your account. Editing is paused so nothing gets overwritten.")}</p>
-    <div className="sync-actions"><button type="button" className="action-solid" onClick={retryAll}>{t("다시 시도", "Try again")}</button></div>
-  </section>;
+  if (failed) return <Alert tone="warning" className="my-4"
+    title={t("계정에 저장된 이력서를 불러오지 못했어요.", "We couldn't load the résumé saved to your account.")}
+    action={<Button variant="primary" onClick={retryAll}>{t("다시 시도", "Try again")}</Button>}>
+    {t("빈 이력서로 덮어쓰지 않도록 편집을 잠시 막았어요.", "Editing is paused so nothing gets overwritten.")}
+  </Alert>;
 
   if (conflicted) {
     const latest = conflictSnapshot.conflict;
     return <>
-      <section className="sync-notice" data-tone="warn" role="alert">
-        <p><strong>{t("다른 기기나 탭에서 이력서가 먼저 바뀌었어요", "Your résumé changed on another device or tab")}</strong></p>
-        <p>{t("이 화면에서 고친 내용은 아직 저장하지 않았어요. 어느 쪽을 남길지 고르세요.",
-          "Your edits on this screen haven't been saved yet. Choose which version to keep.")}</p>
-        <div className="sync-actions">
-          {latest ? <>
-            <button type="button" className="action-solid" onClick={() => setConfirm("mine")}>{t("이 화면 내용으로 저장", "Keep this screen's version")}</button>
-            <button type="button" className="text-action" onClick={() => setConfirm("theirs")}>{t("계정의 최신 내용 불러오기", "Load the latest version")}</button>
-          </> : <button type="button" className="action-solid" onClick={() => conflicted.retry()}>{t("다시 시도", "Try again")}</button>}
-        </div>
-      </section>
+      <Alert tone="warning" className="my-4"
+        title={t("다른 기기나 탭에서 이력서가 먼저 바뀌었어요", "Your résumé changed on another device or tab")}
+        action={latest ? <>
+          <Button variant="primary" onClick={() => setConfirm("mine")}>{t("이 화면 내용으로 저장", "Keep this screen's version")}</Button>
+          <Button variant="quiet" onClick={() => setConfirm("theirs")}>{t("계정의 최신 내용 불러오기", "Load the latest version")}</Button>
+        </> : <Button variant="primary" onClick={() => conflicted.retry()}>{t("다시 시도", "Try again")}</Button>}>
+        {t("이 화면에서 고친 내용은 아직 저장하지 않았어요. 어느 쪽을 남길지 고르세요.",
+          "Your edits on this screen haven't been saved yet. Choose which version to keep.")}
+      </Alert>
       {confirm === "mine" && <ConfirmationDialog destructive
         title={t("이 화면 내용으로 저장할까요?", "Keep this screen's version?")}
         description={t("다른 기기나 탭에서 바꾼 내용은 사라지고 지금 화면의 이력서가 계정에 저장돼요.",
@@ -102,22 +101,25 @@ export function ResumeSyncNotice() {
     </>;
   }
 
-  if ([resume, ja, en].some(item => item.sync === "signed-out")) return <section className="sync-notice" data-tone="warn" role="alert">
-    <p>{t("로그인이 만료돼 이력서를 저장하지 못했어요. 다시 로그인하면 이어서 저장해요. 그 전에 이 탭을 닫으면 저장하지 않은 변경은 사라져요.",
-      "Your sign-in expired, so your résumé wasn't saved. Sign in again to keep saving. Closing this tab first discards unsaved edits.")}</p>
-    <div className="sync-actions"><Link className="action-solid" href="/auth/login?next=%2Fdashboard">{t("다시 로그인", "Sign in again")}</Link></div>
-  </section>;
+  if ([resume, ja, en].some(item => item.sync === "signed-out")) return <Alert tone="warning" className="my-4"
+    title={t("로그인이 만료돼 이력서를 저장하지 못했어요.", "Your sign-in expired, so your résumé wasn't saved.")}
+    action={<LinkButton variant="primary" href="/auth/login?next=%2Fdashboard">{t("다시 로그인", "Sign in again")}</LinkButton>}>
+    {t("다시 로그인하면 이어서 저장해요. 그 전에 이 탭을 닫으면 저장하지 않은 변경은 사라져요.",
+      "Sign in again to keep saving. Closing this tab first discards unsaved edits.")}
+  </Alert>;
 
-  if ([resume, ja, en].some(item => item.sync === "offline")) return <section className="sync-notice" role="status">
-    <p>{t("연결이 끊겨 아직 저장하지 못했어요. 연결되면 자동으로 다시 저장해요.", "You're offline, so changes aren't saved yet. We'll retry automatically.")}</p>
-    <div className="sync-actions"><button type="button" className="action-solid" onClick={retryAll}>{t("지금 다시 저장", "Save now")}</button></div>
-  </section>;
+  if ([resume, ja, en].some(item => item.sync === "offline")) return <Alert tone="info" className="my-4"
+    title={t("연결이 끊겨 아직 저장하지 못했어요.", "You're offline, so changes aren't saved yet.")}
+    action={<Button variant="primary" onClick={retryAll}>{t("지금 다시 저장", "Save now")}</Button>}>
+    {t("연결되면 자동으로 다시 저장해요.", "We'll retry automatically.")}
+  </Alert>;
 
-  if ([resume, ja, en].some(item => item.sync === "rejected")) return <section className="sync-notice" data-tone="warn" role="alert">
-    <p>{t("서버가 이력서를 저장하지 않았어요. 아주 긴 항목이 있는지 확인하세요(자기소개서 본문 20,000자, 그 밖의 글 칸 4,000자까지).",
-      "The server didn't accept your résumé. Check for very long fields (statement up to 20,000 characters, other text fields up to 4,000).")}</p>
-    <div className="sync-actions"><button type="button" className="action-solid" onClick={retryAll}>{t("다시 저장", "Save again")}</button></div>
-  </section>;
+  if ([resume, ja, en].some(item => item.sync === "rejected")) return <Alert tone="warning" className="my-4"
+    title={t("서버가 이력서를 저장하지 않았어요.", "The server didn't accept your résumé.")}
+    action={<Button variant="primary" onClick={retryAll}>{t("다시 저장", "Save again")}</Button>}>
+    {t("아주 긴 항목이 있는지 확인하세요(자기소개서 본문 20,000자, 그 밖의 글 칸 4,000자까지).",
+      "Check for very long fields (statement up to 20,000 characters, other text fields up to 4,000).")}
+  </Alert>;
 
   if (!hasLocalCopy) return null;
 

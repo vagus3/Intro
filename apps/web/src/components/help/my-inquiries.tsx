@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { useCopy, useDisplayPreference } from "@/components/display-preferences";
 import { Chip } from "@/components/ui";
+import { Alert } from "@/components/ui-feedback";
 import { pick } from "@/lib/help-faq";
 import { INQUIRY_CATEGORIES } from "@/lib/help-mail";
 import { deleteInquiry, type Inquiry } from "@/lib/inquiries";
@@ -40,12 +41,11 @@ export function MyInquiries({ status, items, onRetry, onRemove }: Props) {
 
       {status === "loading" && <p role="status">{t("불러오는 중…", "Loading…")}</p>}
       {status === "error" && (
-        <div role="alert" className="conversion-problem">
-          <span>{t("문의 내역을 불러오지 못했어요.", "Couldn't load your inquiries.")}</span>
-          <button type="button" className="text-action" onClick={onRetry}>
-            {t("다시 시도", "Try again")}
-          </button>
-        </div>
+        <Alert
+          tone="danger"
+          title={t("문의 내역을 불러오지 못했어요.", "Couldn't load your inquiries.")}
+          action={<button type="button" className="text-action" onClick={onRetry}>{t("다시 시도", "Try again")}</button>}
+        />
       )}
       {status === "ready" && items.length === 0 && (
         <p className="field-hint">{t("아직 보낸 문의가 없어요.", "You haven't sent any inquiries yet.")}</p>
