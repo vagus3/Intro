@@ -7,6 +7,7 @@ from ninja import NinjaAPI
 from ninja.security import SessionAuth
 
 from intro.accounts.api import router as accounts_router
+from intro.agents.api import router as agents_router
 from intro.applications.api import router as applications_router
 from intro.billing.api import router as billing_router
 from intro.billing.service import BillingError
@@ -76,6 +77,7 @@ api.add_router("/", applications_router)
 api.add_router("/push", notify_router)
 api.add_router("/support", support_router)
 api.add_router("/billing", billing_router)
+api.add_router("/", agents_router)
 
 
 @api.exception_handler(BillingError)

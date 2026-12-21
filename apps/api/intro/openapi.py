@@ -39,6 +39,7 @@ TAG_AI = "AI"
 TAG_PUSH = "푸시 알림"
 TAG_SUPPORT = "고객센터"
 TAG_BILLING = "구독·결제"
+TAG_AGENT = "에이전트 연결"
 
 API_TAGS = [
     {"name": TAG_ACCOUNT, "description": "로그인한 계정 정보, AI 학습 동의, 내 데이터 내보내기와 탈퇴."},
@@ -79,6 +80,13 @@ API_TAGS = [
             "요금제(Free·Lite·Frontier), 토스페이먼츠 결제·자동 갱신, 휴대폰 본인확인, 환불, "
             "내 등급과 AI 사용량. "
             "오류 본문에는 `detail`과 함께 `code`가 있습니다. 설계: docs/design/billing.md."
+        ),
+    },
+    {
+        "name": TAG_AGENT,
+        "description": (
+            "AI 에이전트에게 줄 읽기 전용 토큰의 발급·목록·폐기. 에이전트는 이 토큰으로 `/api/agent/v1`을 "
+            "씁니다. 설계: docs/design/agent-access.md."
         ),
     },
 ]

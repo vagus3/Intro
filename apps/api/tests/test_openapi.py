@@ -64,6 +64,9 @@ EXPECTED_OPERATION_IDS = [
     "refund",
     "getReferral",
     "redeemReferral",
+    "listAgentTokens",
+    "createAgentToken",
+    "revokeAgentToken",
 ]
 
 EXPECTED_TAGS = [
@@ -76,6 +79,7 @@ EXPECTED_TAGS = [
     "푸시 알림",
     "고객센터",
     "구독·결제",
+    "에이전트 연결",
 ]
 
 AI_PATHS = {
