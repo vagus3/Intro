@@ -12,6 +12,7 @@ from intro import textrules
 from intro.applications.models import JobPosting
 from intro.audit.service import record
 from intro.billing.service import export_data as billing_export
+from intro.billing.service import remove_card as billing_remove_card
 from intro.openapi import CSRF_FAILED, REAUTH, TAG_ACCOUNT, UNAUTHORIZED, docs
 from intro.security.crypto import vault
 from intro.support.models import Inquiry
@@ -189,6 +190,7 @@ def delete_account(request):
     user = request.user
     user_id = user.pk
     record("account.delete", actor=user, subject_id=user_id)
+    billing_remove_card(user, reason="account_delete")  # 빌링키를 지우고 자동 갱신을 끈다
     vault.shred(user_id)
     user.delete()
     logout(request)

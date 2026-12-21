@@ -30,7 +30,11 @@ export function CheckoutSuccess() {
   useEffect(() => {
     if (!query || started.current || session.status !== "authenticated") return;
     started.current = true;
-    const run = query.get("mode") === "auto"
+    const isCard = query.get("mode") === "card";
+    const run = isCard
+      ? billingApi.completeCardChange({ auth_key: query.get("authKey") ?? "", customer_key: query.get("customerKey") ?? "" })
+        .then(me => ({ me, payment: null }))
+      : query.get("mode") === "auto"
       ? (isPaidPlan(plan) && isPeriod(period)
         ? billingApi.completeAuto({ auth_key: query.get("authKey") ?? "", customer_key: query.get("customerKey") ?? "", plan, period })
         : Promise.reject(new ApiError(400, t("요금제 정보가 없어요.", "Missing plan details."))))
@@ -92,6 +96,18 @@ export function CheckoutSuccess() {
   }
   const { me, payment } = state;
   const current = planOf(me.plan);
+  if (query?.get("mode") === "card") {
+    return (
+      <main className="checkout-result">
+        <CircleCheck size={40} aria-hidden="true" />
+        <h1>{t("카드를 바꿨어요", "Card updated")}</h1>
+        <p>{t("돈은 나가지 않았어요. 다음 결제부터 새 카드로 청구돼요.", "You weren't charged. The next payment uses the new card.")}</p>
+        <div className="checkout-actions">
+          <Link href="/settings/billing" className="action-solid">{t("구독·사용량 보기", "View plan & usage")}</Link>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="checkout-result">
       <CircleCheck size={40} aria-hidden="true" />
@@ -118,7 +134,9 @@ export function CheckoutFail() {
   const query = useQuery();
   const plan = query?.get("plan");
   const period = query?.get("period");
-  const retry = `/checkout?plan=${isPaidPlan(plan) ? plan : "lite"}&period=${isPeriod(period) ? period : "month"}${query?.get("mode") === "auto" ? "&mode=auto" : ""}`;
+  const retry = query?.get("mode") === "card"
+    ? "/settings/billing"
+    : `/checkout?plan=${isPaidPlan(plan) ? plan : "lite"}&period=${isPeriod(period) ? period : "month"}${query?.get("mode") === "auto" ? "&mode=auto" : ""}`;
   const cancelled = query?.get("code") === "PAY_PROCESS_CANCELED" || query?.get("code") === "USER_CANCEL";
   const detail = (query?.get("message") ?? "").slice(0, 160);
   return (

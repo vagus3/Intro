@@ -948,6 +948,28 @@
         "title": "BankDocOut",
         "type": "object"
       },
+      "CardCompleteIn": {
+        "properties": {
+          "auth_key": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Auth Key",
+            "type": "string"
+          },
+          "customer_key": {
+            "maxLength": 300,
+            "minLength": 2,
+            "title": "Customer Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "auth_key",
+          "customer_key"
+        ],
+        "title": "CardCompleteIn",
+        "type": "object"
+      },
       "CardOut": {
         "properties": {
           "company": {
@@ -965,6 +987,20 @@
           "number"
         ],
         "title": "CardOut",
+        "type": "object"
+      },
+      "CardStartOut": {
+        "properties": {
+          "customer_key": {
+            "description": "requestBillingAuth의 customerKey.",
+            "title": "Customer Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_key"
+        ],
+        "title": "CardStartOut",
         "type": "object"
       },
       "ClientKeys": {
@@ -4687,6 +4723,220 @@
           }
         ],
         "summary": "자동 갱신 시작(카드 등록)",
+        "tags": [
+          "구독·결제"
+        ]
+      }
+    },
+    "/api/v1/billing/card": {
+      "delete": {
+        "description": "저장한 카드를 지우고 자동 갱신을 꺼요. 이미 낸 기간은 끝까지 쓸 수 있어요.",
+        "operationId": "removeCard",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanStatusOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "로그인하지 않았거나 세션이 만료됨. 본문 `{\"detail\": \"Unauthorized\"}`."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "상태를 바꾸는 요청에서 `X-CSRFToken` 헤더가 없거나 `csrftoken` 쿠키 값과 다름. 본문 `{\"detail\": \"CSRF check Failed\"}`."
+          }
+        },
+        "security": [
+          {
+            "OwnerSessionAuth": []
+          }
+        ],
+        "summary": "등록한 카드 삭제",
+        "tags": [
+          "구독·결제"
+        ]
+      }
+    },
+    "/api/v1/billing/card/complete": {
+      "post": {
+        "description": "등록창 successUrl의 authKey로 새 빌링키를 발급해 카드만 바꿔요. 결제는 하지 않아요.",
+        "operationId": "completeCardChange",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardCompleteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanStatusOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "금액이 주문과 다름(`amount_mismatch`), 잘못된 요금제(`invalid_plan`) 등."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "로그인하지 않았거나 세션이 만료됨. 본문 `{\"detail\": \"Unauthorized\"}`."
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "대행사가 결제를 거절함(`payment_failed`, `card_register_failed`)."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "처음 결제 전 본인확인이 필요함(`identity_required`) 또는 만 19세 미만(`minor`). 본문에 `code`가 있음."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "다른 등급 이용 중(`plan_conflict`), 체험을 이미 씀(`trial_used`), 처리된 주문(`order_closed`), 환불할 수 없음(`not_refundable`) 등. 본문에 `code`가 있음."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "결제가 꺼져 있음. 본문 `{\"detail\": ..., \"code\": \"billing_unavailable\"}`."
+          }
+        },
+        "security": [
+          {
+            "OwnerSessionAuth": []
+          }
+        ],
+        "summary": "카드 교체 완료",
+        "tags": [
+          "구독·결제"
+        ]
+      }
+    },
+    "/api/v1/billing/card/start": {
+      "post": {
+        "description": "이용 중인 유료 등급이 있을 때 카드 등록창에 쓸 customerKey를 돌려줘요. 결제는 하지 않아요.",
+        "operationId": "startCardChange",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardStartOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "로그인하지 않았거나 세션이 만료됨. 본문 `{\"detail\": \"Unauthorized\"}`."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "처음 결제 전 본인확인이 필요함(`identity_required`) 또는 만 19세 미만(`minor`). 본문에 `code`가 있음."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "다른 등급 이용 중(`plan_conflict`), 체험을 이미 씀(`trial_used`), 처리된 주문(`order_closed`), 환불할 수 없음(`not_refundable`) 등. 본문에 `code`가 있음."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "결제가 꺼져 있음. 본문 `{\"detail\": ..., \"code\": \"billing_unavailable\"}`."
+          }
+        },
+        "security": [
+          {
+            "OwnerSessionAuth": []
+          }
+        ],
+        "summary": "카드 교체 시작",
         "tags": [
           "구독·결제"
         ]

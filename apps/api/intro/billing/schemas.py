@@ -162,6 +162,15 @@ class AutoCompleteOut(Schema):
     me: PlanStatusOut
 
 
+class CardStartOut(Schema):
+    customer_key: str = Field(description="requestBillingAuth의 customerKey.")
+
+
+class CardCompleteIn(Schema):
+    auth_key: str = Field(min_length=1, max_length=300)
+    customer_key: str = Field(min_length=2, max_length=300)
+
+
 class AutoRenewIn(Schema):
     enabled: bool
 
