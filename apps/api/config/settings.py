@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     "intro.notify",
     "intro.support",
     "intro.billing",
+    "intro.agents",
 ]
 
 MIDDLEWARE = [
