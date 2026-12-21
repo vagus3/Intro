@@ -37,15 +37,17 @@ cd apps/web && npm install && npm run dev   # http://localhost:3000
 
 | 이름 | 값 | 쓰임 |
 |---|---|---|
-| `desk` | `#EEF1EB` | 배경 |
-| `sheet` | `#FFFFFF` | 종이(카드·에디터) |
-| `ink` | `#1B2440` | 본문·주요 버튼(블루블랙 잉크) |
-| `ink-soft` | `#545D74` | 보조 텍스트 |
-| `rule` | `#DCE1D8` | 가는 선 |
-| `grid` / `grid-ink` | `#A8CDB1` / `#2E7550` | 원고지 칸 선 / 채운 칸, 정상 상태 |
-| `over` | `#C0392B` | 제한 초과 |
-| `mark` | `#FFE36E` | 형광펜(공고 키워드) |
+| `desk` | `#F4F6FA` | 배경 |
+| `canvas` / `sheet` | `#FFFFFF` | 페이지 / 종이(카드·에디터) |
+| `ink` | `#17243A` | 본문(블루블랙 잉크) |
+| `ink-soft` / `ink-faint` | `#536075` / `#657188` | 보조 텍스트 / 자리표시·힌트 |
+| `accent` / `accent-wash` | `#344DBE` / `#EDF1FF` | 주요 동작·링크 / 선택 배경 |
+| `rule` / `rule-strong` | `#DCE2EB` / `#BDC7D7` | 가는 선 / 입력창 테두리 |
+| `grid` / `grid-ink` / `grid-wash` | `#A8CDB1` / `#2E7550` / `#E7F1E9` | 원고지 칸(글자수 전용) |
+| `over` / `over-wash` | `#C0392B` / `#FBE9E6` | 글자수 제한 초과 |
+| `mark` | `#CDE2FF` | 형광펜(공고 키워드) |
 | `soon` | `#8F5600` | 마감 3일 이내 D-day |
+| `danger` / `warn` / `ok` / `info` (+ `-wash`) | `#B3321F` / `#8F5600` / `#2E7550` / `#344DBE` | 알림·입력 오류 등 상태색 |
 
 - 글꼴: IBM Plex Sans KR(UI, 15px 기본), Hahmlet Variable(사용자 글, 17px, 행간 1.95). 둘 다 npm 패키지로 셀프 호스팅해서 외부 CDN이 없습니다(CSP `font-src 'self'`).
 - 한국어 줄바꿈: `word-break: keep-all`(어절 단위) + `overflow-wrap: anywhere`.
