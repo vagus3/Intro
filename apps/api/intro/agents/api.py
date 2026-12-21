@@ -2,6 +2,7 @@
 
 from uuid import UUID
 
+from django.db import transaction
 from django.utils import timezone
 from ninja import Router, Status
 from ninja.errors import HttpError
@@ -10,9 +11,9 @@ from intro.accounts import api as accounts_api
 from intro.audit.service import record
 from intro.openapi import CSRF_FAILED, INVALID_ID, REAUTH, TAG_AGENT, UNAUTHORIZED, docs
 
-from . import tokens
-from .models import AgentToken
-from .schemas import TokenCreatedOut, TokenCreateIn, TokenOut
+from . import backups, tokens
+from .models import AgentBackup, AgentToken
+from .schemas import BackupOut, TokenCreatedOut, TokenCreateIn, TokenOut
 
 router = Router()
 
@@ -83,3 +84,49 @@ def revoke_token(request, token_id: UUID):
         row.save(update_fields=["revoked_at", "updated_at"])
         record("agent.token.revoke", actor=request.user, subject_id=request.user.pk, target=row)
     return Status(204, None)
+
+
+@router.get(
+    "/agent-backups",
+    response=list[BackupOut],
+    operation_id="listAgentBackups",
+    summary="에이전트 변경 전 백업 목록",
+    description=(
+        "에이전트가 문서를 바꾸기 직전(또는 되돌리기 직전)의 내용을 최근 순으로 20개까지 돌려줍니다. "
+        "목록에는 내용이 없고, 되돌리기로만 복원합니다."
+    ),
+    tags=[TAG_AGENT],
+    openapi_extra=docs(UNAUTHORIZED),
+)
+def list_backups(request):
+    return list(AgentBackup.objects.for_owner(request.user)[: AgentBackup.KEEP])
+
+
+@router.post(
+    "/agent-backups/{backup_id}/restore",
+    response=BackupOut,
+    operation_id="restoreAgentBackup",
+    summary="에이전트 변경 되돌리기",
+    description=(
+        "백업 내용을 현재 문서로 되돌립니다(문서 version은 1 올라갑니다). 되돌리기 전 내용도 백업되므로 "
+        "다시 되돌릴 수 있습니다. 최근 5분 안에 재인증해야 합니다."
+    ),
+    tags=[TAG_AGENT],
+    openapi_extra=docs(REAUTH, CSRF_FAILED, INVALID_ID, (404, "내 백업이 아니거나 없음.")),
+)
+def restore_backup(request, backup_id: UUID):
+    accounts_api.require_recent_auth(request)
+    user = request.user
+    with transaction.atomic():
+        backup = AgentBackup.objects.for_owner(user).filter(pk=backup_id).first()
+        if backup is None:
+            raise HttpError(404, "not_found")
+        backups.restore(user, backup)
+        record(
+            "agent.restore",
+            actor=user,
+            subject_id=user.pk,
+            target=backup,
+            meta={"doc": backup.doc_type, "version_before": backup.version_before},
+        )
+    return backup

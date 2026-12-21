@@ -10,13 +10,19 @@ from django.db import models
 from django.utils import timezone
 
 from intro.common.models import OwnedModel
+from intro.security.sealed import SealedJSON
 
-# 1단계는 읽기 범위만 있다. 쓰기·초안 생성 범위는 뒤 단계에서 따로 추가한다.
 SCOPE_RESUME_READ = "resume:read"
 SCOPE_BANK_READ = "bank:read"
 SCOPE_POSTINGS_READ = "postings:read"
+# 쓰기 범위는 문서를 통째로 바꾼다. 바꾸기 전 내용은 AgentBackup에 남겨 사용자가 되돌릴 수 있게 한다.
+# 답변 초안 생성(drafts:generate)은 열지 않는다: 에이전트가 직접 쓰면 되고,
+# 사용자의 AI 한도를 쓰게 되기 때문이다.
+SCOPE_RESUME_WRITE = "resume:write"
+SCOPE_BANK_WRITE = "bank:write"
 READ_SCOPES = (SCOPE_RESUME_READ, SCOPE_BANK_READ, SCOPE_POSTINGS_READ)
-ALL_SCOPES = READ_SCOPES
+WRITE_SCOPES = (SCOPE_RESUME_WRITE, SCOPE_BANK_WRITE)
+ALL_SCOPES = READ_SCOPES + WRITE_SCOPES
 
 
 class AgentToken(OwnedModel):
@@ -34,3 +40,24 @@ class AgentToken(OwnedModel):
     @property
     def is_active(self) -> bool:
         return self.revoked_at is None and self.expires_at > timezone.now()
+
+
+class AgentBackup(OwnedModel):
+    """에이전트가 문서를 바꾸기 직전(또는 되돌리기 직전)의 내용. 사용자가 "되돌리기"로 복원한다.
+
+    내용은 원본 문서와 같이 사용자별 키로 봉인한다. 계정당 최근 20개만 남긴다.
+    """
+
+    SEAL_NAMESPACE = "agents.backup"
+    KEEP = 20
+
+    class Reason(models.TextChoices):
+        AGENT = "agent", "에이전트가 바꾸기 전"
+        RESTORE = "restore", "되돌리기 전"
+
+    doc_type = models.CharField(max_length=32, help_text="resume:source|ja|en 또는 bank:items|variants")
+    version_before = models.PositiveIntegerField()
+    reason = models.CharField(max_length=10, choices=Reason.choices, default=Reason.AGENT)
+    token_name = models.CharField(max_length=60, blank=True)
+    data_ct = models.BinaryField(editable=False)
+    data = SealedJSON("data_ct")

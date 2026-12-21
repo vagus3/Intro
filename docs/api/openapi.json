@@ -856,6 +856,50 @@
         "title": "AutoStartOut",
         "type": "object"
       },
+      "BackupOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "doc_type": {
+            "description": "문서 종류: resume:source, resume:ja, resume:en, bank:items, bank:variants.",
+            "title": "Doc Type",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "description": "agent(에이전트가 바꾸기 전) 또는 restore(되돌리기 전).",
+            "title": "Reason",
+            "type": "string"
+          },
+          "token_name": {
+            "description": "바꾼 토큰의 이름. 되돌리기 전 백업은 빈 값.",
+            "title": "Token Name",
+            "type": "string"
+          },
+          "version_before": {
+            "description": "바뀌기 전 문서의 version.",
+            "title": "Version Before",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "doc_type",
+          "version_before",
+          "reason",
+          "token_name",
+          "created_at"
+        ],
+        "title": "BackupOut",
+        "type": "object"
+      },
       "BankDocOut": {
         "properties": {
           "data": {
@@ -2978,16 +3022,18 @@
             "type": "string"
           },
           "scopes": {
-            "description": "허용할 범위. 읽기 범위만 있습니다.",
+            "description": "허용할 범위. 쓰기 범위(resume:write, bank:write)는 문서를 바꿀 수 있습니다.",
             "items": {
               "enum": [
                 "resume:read",
                 "bank:read",
-                "postings:read"
+                "postings:read",
+                "resume:write",
+                "bank:write"
               ],
               "type": "string"
             },
-            "maxItems": 3,
+            "maxItems": 5,
             "minItems": 1,
             "title": "Scopes",
             "type": "array"
@@ -3432,6 +3478,127 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/agent-backups": {
+      "get": {
+        "description": "에이전트가 문서를 바꾸기 직전(또는 되돌리기 직전)의 내용을 최근 순으로 20개까지 돌려줍니다. 목록에는 내용이 없고, 되돌리기로만 복원합니다.",
+        "operationId": "listAgentBackups",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BackupOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "로그인하지 않았거나 세션이 만료됨. 본문 `{\"detail\": \"Unauthorized\"}`."
+          }
+        },
+        "security": [
+          {
+            "OwnerSessionAuth": []
+          }
+        ],
+        "summary": "에이전트 변경 전 백업 목록",
+        "tags": [
+          "에이전트 연결"
+        ]
+      }
+    },
+    "/api/v1/agent-backups/{backup_id}/restore": {
+      "post": {
+        "description": "백업 내용을 현재 문서로 되돌립니다(문서 version은 1 올라갑니다). 되돌리기 전 내용도 백업되므로 다시 되돌릴 수 있습니다. 최근 5분 안에 재인증해야 합니다.",
+        "operationId": "restoreAgentBackup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "backup_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Backup Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "로그인하지 않음(본문 `Unauthorized`) 또는 최근 5분 안에 재인증하지 않음(본문 `reauthentication_required`)."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "상태를 바꾸는 요청에서 `X-CSRFToken` 헤더가 없거나 `csrftoken` 쿠키 값과 다름. 본문 `{\"detail\": \"CSRF check Failed\"}`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "내 백업이 아니거나 없음."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "경로의 ID가 UUID 형식이 아님."
+          }
+        },
+        "security": [
+          {
+            "OwnerSessionAuth": []
+          }
+        ],
+        "summary": "에이전트 변경 되돌리기",
+        "tags": [
+          "에이전트 연결"
+        ]
+      }
+    },
     "/api/v1/agent-tokens": {
       "get": {
         "description": "내가 발급한 토큰을 최근 순으로 돌려줍니다. 폐기·만료된 토큰도 포함합니다. 토큰 원문은 없습니다.",
