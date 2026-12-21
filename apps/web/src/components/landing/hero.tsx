@@ -64,7 +64,7 @@ export function LandingHero() {
         <div className="hero-center wrap" ref={copy}>
           <p className="product-label"><span className="label-rule" aria-hidden="true" /> 이력서 · 자기소개서 작성 도구</p>
           <h1 id="hero-title">
-            <span className="sr-only">한 번 쓴 내 이력, 지원 양식에 맞게.</span>
+            <span className="sr-only">한 번 쓴 내 이력, 지원 양식에 맞게. 이력서와 자기소개서 자동 작성 도구 intro</span>
             <span aria-hidden="true">한 번 쓴 내 이력,<br /><Swap word={word} /> 양식에 맞게.</span>
           </h1>
           <p className="hero-intro">이력서는 Intro에 한 번 작성하세요. 로그인한 채용 지원서를 연결하면 버튼 한 번으로 내 경험과 지원 동기를 각 문항에 채워요.</p>
