@@ -123,6 +123,7 @@ export function AgentAccess() {
         <p>{t("토큰으로는 고른 범위의 정보를 읽기만 해요. 수정, 지원서 제출, 약관 동의, 결제, 계정 삭제는 에이전트가 할 수 없어요. 토큰은 비밀번호처럼 다루고, 쓰지 않으면 바로 폐기하세요.",
           "A token can only read the scopes you choose. Agents cannot edit, submit applications, accept terms, pay, or delete your account. Treat a token like a password and revoke it when you stop using it.")}</p>
         <p>{t("에이전트에게는 이 주소와 토큰을 알려 주세요: ", "Give your agent this address and the token: ")}<code>{origin}/api/agent/v1</code></p>
+        <p>{t("MCP를 지원하는 에이전트(Claude 등)에는 이 주소를 원격 MCP 서버로 등록하세요: ", "For MCP-capable agents such as Claude, register this as a remote MCP server: ")}<code>{origin}/api/agent/mcp</code></p>
       </div></div></div>
     </section>
 
