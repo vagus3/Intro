@@ -90,6 +90,10 @@ const nextConfig: NextConfig = {
             { source: "/api/v1/:path*", destination: `${API_ORIGIN}/api/v1/:path*` },
             // AI 에이전트용 API(Bearer 토큰). 사용자가 에이전트에게 알려 주는 주소가 웹과 같은 출처다
             { source: "/api/agent/:path*", destination: `${API_ORIGIN}/api/agent/:path*` },
+            // OAuth 연결용 메타데이터(MCP 클라이언트가 인가 서버를 찾는 주소)
+            { source: "/.well-known/oauth-protected-resource/:path*", destination: `${API_ORIGIN}/.well-known/oauth-protected-resource/:path*` },
+            { source: "/.well-known/oauth-protected-resource", destination: `${API_ORIGIN}/.well-known/oauth-protected-resource` },
+            { source: "/.well-known/oauth-authorization-server", destination: `${API_ORIGIN}/.well-known/oauth-authorization-server` },
             { source: "/_allauth/:path*", destination: `${API_ORIGIN}/_allauth/:path*` },
             { source: "/accounts/:path*", destination: `${API_ORIGIN}/accounts/:path*` },
           ];

@@ -9,6 +9,7 @@
 from django.db import models
 from django.utils import timezone
 
+from intro.common.ids import uuid7
 from intro.common.models import OwnedModel
 from intro.security.sealed import SealedJSON
 
@@ -61,3 +62,19 @@ class AgentBackup(OwnedModel):
     token_name = models.CharField(max_length=60, blank=True)
     data_ct = models.BinaryField(editable=False)
     data = SealedJSON("data_ct")
+
+
+class OAuthClient(models.Model):
+    """OAuth로 연결하려는 MCP 클라이언트(공개 클라이언트, 비밀 없음). 동적 등록(RFC 7591)으로 만든다.
+
+    사용자 소유 데이터가 아니라서(이름·리다이렉트 주소뿐) RLS를 걸지 않는다.
+    이름은 등록한 쪽이 정한 값이라 검증된 것이 아니다. 동의 화면에서 그렇게 안내한다.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    name = models.CharField(max_length=60)
+    redirect_uris = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"oauth-client:{self.name}"

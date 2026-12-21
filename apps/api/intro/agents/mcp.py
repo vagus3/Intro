@@ -20,6 +20,7 @@ from intro.vault.bank_schemas import ItemsPut, VariantsPut
 from intro.vault.schemas import ResumeDocIn
 
 from . import agent_api as rest
+from . import oauth
 from .auth import AgentTokenAuth
 from .models import (
     SCOPE_BANK_READ,
@@ -247,7 +248,10 @@ def _handle(request, message) -> dict | None:
 def _unauthorized(detail: str = "Unauthorized", status: int = 401) -> JsonResponse:
     response = JsonResponse({"detail": detail}, status=status)
     if status == 401:
-        response["WWW-Authenticate"] = 'Bearer realm="intro"'
+        # MCP 클라이언트가 이 주소로 인가 서버를 찾아 OAuth 연결을 시작한다
+        response["WWW-Authenticate"] = (
+            f'Bearer realm="intro", resource_metadata="{oauth.issuer()}/.well-known/oauth-protected-resource"'
+        )
     return response
 
 
