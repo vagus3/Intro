@@ -6,6 +6,7 @@
   개인정보는 없고(이름·범위·해시), 목록·폐기는 항상 소유자 필터(`for_owner`)로 한다.
 """
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
@@ -34,6 +35,10 @@ class AgentToken(OwnedModel):
     expires_at = models.DateTimeField()
     revoked_at = models.DateTimeField(null=True, blank=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
+    # OAuth로 연결된 토큰이면 어느 앱인지. 직접 발급한 토큰은 비어 있다.
+    client = models.ForeignKey(
+        "agents.OAuthClient", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
 
     def __str__(self) -> str:
         return f"agent-token:{self.prefix}"
@@ -78,3 +83,27 @@ class OAuthClient(models.Model):
 
     def __str__(self) -> str:
         return f"oauth-client:{self.name}"
+
+
+class OAuthCode(models.Model):
+    """인가 코드: 동의 직후 한 번만 토큰으로 바꿀 수 있는 짧은 수명의 값. 해시만 저장한다.
+
+    인증 전에(토큰 엔드포인트에서) 해시로 찾으므로 RLS를 걸지 않는다. 개인정보는 없다.
+    """
+
+    TTL_SECONDS = 60
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    code_hash = models.CharField(max_length=64, unique=True)
+    client = models.ForeignKey(OAuthClient, on_delete=models.CASCADE, related_name="+")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    scopes = models.JSONField(default=list)
+    redirect_uri = models.CharField(max_length=300)
+    code_challenge = models.CharField(max_length=64)
+    resource = models.CharField(max_length=300, blank=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"oauth-code:{self.client_id}"

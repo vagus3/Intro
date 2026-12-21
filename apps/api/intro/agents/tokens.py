@@ -22,7 +22,9 @@ def active_tokens(owner):
     return AgentToken.objects.for_owner(owner).filter(revoked_at__isnull=True, expires_at__gt=timezone.now())
 
 
-def issue(owner, *, name: str, scopes: list[str], days: int) -> tuple[AgentToken, str]:
+def issue(
+    owner, *, name: str, scopes: list[str], days: int = 0, seconds: int = 0, client=None
+) -> tuple[AgentToken, str]:
     """토큰을 만들고 (행, 원문)을 돌려준다. 원문은 이 값으로만 얻을 수 있다."""
     raw = TOKEN_PREFIX + secrets.token_urlsafe(32)
     row = AgentToken.objects.create(
@@ -31,7 +33,8 @@ def issue(owner, *, name: str, scopes: list[str], days: int) -> tuple[AgentToken
         prefix=raw[: len(TOKEN_PREFIX) + 6],
         token_hash=hash_token(raw),
         scopes=sorted(set(scopes)),
-        expires_at=timezone.now() + timedelta(days=days),
+        expires_at=timezone.now() + timedelta(days=days, seconds=seconds),
+        client=client,
     )
     return row, raw
 

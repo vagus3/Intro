@@ -1,5 +1,6 @@
 """에이전트 토큰 관리(사용자 화면용, 세션 + CSRF): 목록, 발급, 폐기."""
 
+from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
 from django.db import transaction
@@ -11,9 +12,17 @@ from intro.accounts import api as accounts_api
 from intro.audit.service import record
 from intro.openapi import CSRF_FAILED, INVALID_ID, REAUTH, TAG_AGENT, UNAUTHORIZED, docs
 
-from . import backups, tokens
+from . import backups, oauth, tokens
 from .models import AgentBackup, AgentToken
-from .schemas import BackupOut, TokenCreatedOut, TokenCreateIn, TokenOut
+from .schemas import (
+    BackupOut,
+    OAuthAuthorizeIn,
+    OAuthAuthorizeOut,
+    OAuthClientOut,
+    TokenCreatedOut,
+    TokenCreateIn,
+    TokenOut,
+)
 
 router = Router()
 
@@ -130,3 +139,65 @@ def restore_backup(request, backup_id: UUID):
             meta={"doc": backup.doc_type, "version_before": backup.version_before},
         )
     return backup
+
+
+@router.get(
+    "/oauth/client",
+    response=OAuthClientOut,
+    operation_id="getOAuthClient",
+    summary="연결하려는 앱 확인",
+    description=(
+        "동의 화면이 보여 줄 앱 이름과 돌아갈 도메인을 돌려줍니다. 등록된 앱이 아니거나 "
+        "리다이렉트 주소가 등록된 값과 정확히 같지 않으면 404입니다(이 경우 앱으로 돌려보내지 않습니다)."
+    ),
+    tags=[TAG_AGENT],
+    openapi_extra=docs(UNAUTHORIZED, (404, "등록되지 않은 앱이거나 리다이렉트 주소가 다름.")),
+)
+def get_oauth_client(request, client_id: str, redirect_uri: str):
+    client = oauth.check_request(client_id, redirect_uri)
+    if client is None:
+        raise HttpError(404, "not_found")
+    return {"client_id": str(client.pk), "name": client.name, "redirect_host": urlsplit(redirect_uri).netloc}
+
+
+@router.post(
+    "/oauth/authorize",
+    response=OAuthAuthorizeOut,
+    operation_id="authorizeOAuthClient",
+    summary="앱 연결 동의",
+    description=(
+        "사용자가 동의하면 1회용 인가 코드(60초)를 만들고, 앱으로 돌아갈 주소를 돌려줍니다. "
+        "최근 5분 안에 재인증해야 합니다."
+    ),
+    tags=[TAG_AGENT],
+    openapi_extra=docs(
+        REAUTH,
+        CSRF_FAILED,
+        (404, "등록되지 않은 앱이거나 리다이렉트 주소가 다름."),
+        (422, "범위·PKCE·resource 값이 규칙에 맞지 않음."),
+    ),
+)
+def authorize_oauth_client(request, payload: OAuthAuthorizeIn):
+    client = oauth.check_request(payload.client_id, payload.redirect_uri)
+    if client is None:
+        raise HttpError(404, "not_found")
+    if not oauth.valid_challenge(payload.code_challenge) or not oauth.resource_ok(payload.resource):
+        raise HttpError(422, "invalid_request")
+    accounts_api.require_recent_auth(request)
+    code = oauth.issue_code(
+        request.user,
+        client,
+        scopes=list(payload.scopes),
+        redirect_uri=payload.redirect_uri,
+        code_challenge=payload.code_challenge,
+        resource=payload.resource,
+    )
+    record(
+        "agent.oauth.authorize",
+        actor=request.user,
+        subject_id=request.user.pk,
+        target=client,
+        meta={"client": client.name, "scopes": sorted(set(payload.scopes))},
+    )
+    sep = "&" if urlsplit(payload.redirect_uri).query else "?"
+    return {"redirect_to": payload.redirect_uri + sep + urlencode({"code": code})}

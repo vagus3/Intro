@@ -36,6 +36,7 @@ urlpatterns = [
     path("api/v1/billing/webhook", toss_webhook, name="billing-webhook"),
     path("api/agent/mcp", mcp_endpoint, name="agent-mcp"),
     path("api/agent/oauth/register", oauth.register_client, name="oauth-register"),
+    path("api/agent/oauth/token", oauth.token_endpoint, name="oauth-token"),
     path(".well-known/oauth-protected-resource", oauth.protected_resource_metadata),
     path(".well-known/oauth-protected-resource/api/agent/mcp", oauth.protected_resource_metadata),
     path(".well-known/oauth-authorization-server", oauth.authorization_server_metadata),

@@ -125,3 +125,157 @@ def test_mcp_401_points_to_resource_metadata():
     assert res.status_code == 401
     assert 'resource_metadata="' in res["WWW-Authenticate"]
     assert res["WWW-Authenticate"].endswith('/.well-known/oauth-protected-resource"')
+
+
+# ---- 인가 코드 + 토큰 교환 ----------------------------------------------------------------
+
+import base64  # noqa: E402
+import hashlib  # noqa: E402
+from datetime import timedelta  # noqa: E402
+from urllib.parse import parse_qs, urlsplit  # noqa: E402
+
+from django.utils import timezone  # noqa: E402
+
+from intro.agents.models import AgentToken, OAuthCode  # noqa: E402
+from intro.audit.models import AuditEvent  # noqa: E402
+
+VERIFIER = "v" * 50
+CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).rstrip(b"=").decode()
+CB = "https://claude.ai/api/mcp/auth_callback"
+
+
+@pytest.fixture
+def allow_reauth(monkeypatch):
+    monkeypatch.setattr("intro.accounts.api.require_recent_auth", lambda request: None)
+
+
+@pytest.fixture
+def app():
+    return OAuthClient.objects.create(name="Claude", redirect_uris=[CB])
+
+
+def authorize(c, app, **over):
+    body = {
+        "client_id": str(app.pk),
+        "redirect_uri": CB,
+        "scopes": ["resume:read", "bank:read"],
+        "code_challenge": CHALLENGE,
+        **over,
+    }
+    return c.post("/api/v1/oauth/authorize", body, content_type="application/json")
+
+
+def code_from(res):
+    return parse_qs(urlsplit(res.json()["redirect_to"]).query)["code"][0]
+
+
+def exchange(app, code, **over):
+    form = {
+        "grant_type": "authorization_code",
+        "code": code,
+        "client_id": str(app.pk),
+        "redirect_uri": CB,
+        "code_verifier": VERIFIER,
+        **over,
+    }
+    return Client().post("/api/agent/oauth/token", form)
+
+
+def test_client_info_requires_exact_registered_redirect(user, client_for, app):
+    c = client_for(user)
+    ok = c.get("/api/v1/oauth/client", {"client_id": str(app.pk), "redirect_uri": CB})
+    assert ok.status_code == 200
+    assert ok.json() == {"client_id": str(app.pk), "name": "Claude", "redirect_host": "claude.ai"}
+    for bad in (CB + "/", "https://evil.test/cb"):
+        assert (
+            c.get("/api/v1/oauth/client", {"client_id": str(app.pk), "redirect_uri": bad}).status_code == 404
+        )
+    assert c.get("/api/v1/oauth/client", {"client_id": "nope", "redirect_uri": CB}).status_code == 404
+
+
+def test_full_flow_issues_one_hour_token_that_works_on_mcp(user, client_for, app, allow_reauth):
+    res = authorize(client_for(user), app)
+    assert res.status_code == 200 and res.json()["redirect_to"].startswith(CB + "?code=")
+    tok = exchange(app, code_from(res))
+    assert tok.status_code == 200
+    body = tok.json()
+    assert body["token_type"] == "Bearer" and body["expires_in"] == 3600
+    assert set(body["scope"].split()) == {"resume:read", "bank:read"}
+    assert tok["Cache-Control"] == "no-store"
+    row = AgentToken.objects.get(owner=user)
+    assert row.client_id == app.pk and row.name == "Claude"
+    assert timedelta(minutes=59) < row.expires_at - timezone.now() <= timedelta(hours=1)
+    me = Client().post(
+        "/api/agent/mcp",
+        json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {body['access_token']}",
+    )
+    assert me.status_code == 200
+    assert AuditEvent.objects.filter(action="agent.oauth.authorize", subject_id=user.pk).exists()
+    assert AuditEvent.objects.filter(action="agent.oauth.token", subject_id=user.pk).exists()
+
+
+def test_authorize_needs_recent_reauth(user, client_for, app):
+    res = authorize(client_for(user), app)
+    assert res.status_code == 401 and res.json()["detail"] == "reauthentication_required"
+    assert not OAuthCode.objects.exists()
+
+
+def test_authorize_rejects_unregistered_redirect_and_bad_pkce(user, client_for, app, allow_reauth):
+    c = client_for(user)
+    assert authorize(c, app, redirect_uri="https://evil.test/cb").status_code == 404
+    assert authorize(c, app, code_challenge="short").status_code == 422
+    assert authorize(c, app, resource="https://evil.test/mcp").status_code == 422
+    assert authorize(c, app, scopes=["drafts:generate"]).status_code == 422
+    assert not OAuthCode.objects.exists()
+
+
+def test_code_is_single_use_and_replay_revokes_the_token(user, client_for, app, allow_reauth):
+    code = code_from(authorize(client_for(user), app))
+    first = exchange(app, code)
+    assert first.status_code == 200
+    again = exchange(app, code)
+    assert again.status_code == 400 and again.json()["error"] == "invalid_grant"
+    assert AgentToken.objects.get(owner=user).revoked_at is not None
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"code_verifier": "w" * 50},
+        {"redirect_uri": "https://claude.ai/other"},
+        {"client_id": "00000000-0000-0000-0000-000000000000"},
+        {"resource": "https://evil.test/mcp"},
+        {"code_verifier": "short"},
+        {"grant_type": "password"},
+    ],
+)
+def test_exchange_rejects_mismatches(user, client_for, app, allow_reauth, over):
+    code = code_from(authorize(client_for(user), app))
+    res = exchange(app, code, **over)
+    assert res.status_code == 400
+    assert not AgentToken.objects.exists()
+    # 틀린 시도가 코드를 소모하지는 않는다: 올바른 값으로는 아직 교환된다
+    assert exchange(app, code).status_code == 200
+
+
+def test_expired_code_is_rejected(user, client_for, app, allow_reauth):
+    code = code_from(authorize(client_for(user), app))
+    OAuthCode.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+    assert exchange(app, code).json()["error"] == "invalid_grant"
+
+
+def test_new_connection_replaces_the_previous_one_for_the_same_app(user, client_for, app, allow_reauth):
+    c = client_for(user)
+    first = exchange(app, code_from(authorize(c, app))).json()["access_token"]
+    second = exchange(app, code_from(authorize(c, app))).json()["access_token"]
+    active = AgentToken.objects.filter(owner=user, revoked_at__isnull=True)
+    assert active.count() == 1 and tokens_hash(second) == active.get().token_hash
+    assert AgentToken.objects.count() == 2 and tokens_hash(first) != active.get().token_hash
+
+
+def tokens_hash(raw):
+    from intro.agents.tokens import hash_token
+
+    return hash_token(raw)
