@@ -617,3 +617,11 @@ html:has(.confirm-dialog[open]) { overflow: hidden; }
 .graph-canvas[data-focus] .gedge[data-near] { stroke: var(--color-accent); }
 .graph-canvas .gnode[data-near] .glabel, .graph-canvas .gnode[aria-pressed="true"] .glabel { opacity: 1; fill: var(--color-ink); }
 .graph-canvas .gnode:focus-visible circle:first-child { stroke: var(--color-ink); stroke-width: 3px; }
+.agent-form { display: grid; gap: 1rem; width: 100%; max-width: 38rem; }
+.agent-scopes { display: grid; gap: .6rem; border: 0; padding: 0; margin: 0; }
+.agent-scopes legend { font-weight: 600; margin-bottom: .4rem; }
+.agent-form select { min-height: 2.85rem; padding: .5rem .7rem; border: 1px solid #c7d1e0; border-radius: .55rem; background: #fbfcff; color: var(--color-ink); font: inherit; }
+.agent-created code { overflow-wrap: anywhere; user-select: all; }
+.agent-created-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.agent-status { margin-left: .4rem; font-size: .85rem; color: var(--color-ink-soft); }
+.setting-row[data-status="revoked"], .setting-row[data-status="expired"] { opacity: .65; }

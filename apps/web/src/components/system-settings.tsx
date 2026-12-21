@@ -1,7 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, FileText, ShieldCheck, UserRound } from "lucide-react";
+import { Bot, ChevronRight, FileText, ShieldCheck, UserRound } from "lucide-react";
 import { type setDisplayPreference, useCopy } from "./display-preferences";
 import { PreferenceSelect, useSystemPreferences } from "./preference-select";
 import { PushAlertRow } from "./push-notifications";
@@ -47,6 +47,9 @@ export function SystemSettings({editor = false}: {editor?:boolean}) {
       </SettingsGroup>
       <SettingsGroup title={t("계정","Account")}>
         <Link href="/settings/account" className="policy-link"><UserRound size={18}/>{t("로그인·로그아웃·탈퇴","Sign in, sign out and delete account")}<ChevronRight size={17}/></Link>
+      </SettingsGroup>
+      <SettingsGroup title={t("AI 에이전트","AI agents")}>
+        <Link href="/settings/agent" className="policy-link"><Bot size={18}/>{t("에이전트 연결 (읽기 전용 토큰)","Agent access (read-only tokens)")}<ChevronRight size={17}/></Link>
       </SettingsGroup>
       <SettingsGroup title={t("약관 및 정책","Terms and policies")}>
         <Link href="/settings/terms" className="policy-link"><FileText size={18}/>{t("이용약관","Terms of use")}<ChevronRight size={17}/></Link>

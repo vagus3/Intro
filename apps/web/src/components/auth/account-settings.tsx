@@ -31,7 +31,7 @@ function failure(cause: unknown, t: T) {
 }
 
 /** 확인 대화상자와 같은 모양의 모달. 단계가 있는 작업(본인 확인, 탈퇴)에 쓴다. */
-function AuthDialog({ title, destructive, onDismiss, busy, children }: {
+export function AuthDialog({ title, destructive, onDismiss, busy, children }: {
   title: string; destructive?: boolean; onDismiss: () => void; busy: boolean; children: ReactNode;
 }) {
   const id = useId();
@@ -56,7 +56,7 @@ function AuthDialog({ title, destructive, onDismiss, busy, children }: {
 }
 
 /** 민감한 작업 전 본인 확인: 이메일로 받은 코드 또는 등록한 패스키. */
-function ReauthStep({ user, hasPasskey, onDone, onCancel, t }: {
+export function ReauthStep({ user, hasPasskey, onDone, onCancel, t }: {
   user: AuthUser; hasPasskey: boolean; onDone: () => void; onCancel: () => void; t: T;
 }) {
   const [sent, setSent] = useState(false);
