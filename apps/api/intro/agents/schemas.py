@@ -52,3 +52,25 @@ class BackupOut(Schema):
     reason: str = Field(description="agent(에이전트가 바꾸기 전) 또는 restore(되돌리기 전).")
     token_name: str = Field(description="바꾼 토큰의 이름. 되돌리기 전 백업은 빈 값.")
     created_at: datetime
+
+
+class OAuthAuthorizeIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
+    client_id: str = Field(max_length=64)
+    redirect_uri: str = Field(max_length=300, description="등록된 주소와 정확히 같아야 합니다.")
+    scopes: list[ScopeValue] = Field(
+        min_length=1, max_length=5, description="사용자가 동의 화면에서 고른 범위."
+    )
+    code_challenge: str = Field(max_length=64, description="PKCE S256 challenge(43자 base64url).")
+    resource: str = Field(default="", max_length=300)
+
+
+class OAuthClientOut(Schema):
+    client_id: str
+    name: str = Field(description="등록한 쪽이 정한 이름. 검증된 이름이 아닙니다.")
+    redirect_host: str = Field(description="연결이 끝나면 돌아갈 주소의 도메인.")
+
+
+class OAuthAuthorizeOut(Schema):
+    redirect_to: str = Field(description="브라우저를 보낼 주소. 인가 코드가 query에 붙습니다.")

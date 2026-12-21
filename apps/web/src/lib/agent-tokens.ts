@@ -34,3 +34,12 @@ export const agentTokens = {
   backups: () => api<AgentBackup[]>("/agent-backups"),
   restore: (id: string) => api<AgentBackup>(`/agent-backups/${id}/restore`, { method: "POST" }),
 };
+
+export type OAuthClientInfo = { client_id: string; name: string; redirect_host: string };
+
+export const oauthConsent = {
+  client: (clientId: string, redirectUri: string) =>
+    api<OAuthClientInfo>(`/oauth/client?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}`),
+  authorize: (body: { client_id: string; redirect_uri: string; scopes: AgentScope[]; code_challenge: string; resource: string }) =>
+    api<{ redirect_to: string }>("/oauth/authorize", { method: "POST", body: JSON.stringify(body) }),
+};

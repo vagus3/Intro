@@ -1936,6 +1936,98 @@
         "title": "NextPaymentOut",
         "type": "object"
       },
+      "OAuthAuthorizeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "client_id": {
+            "maxLength": 64,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "code_challenge": {
+            "description": "PKCE S256 challenge(43자 base64url).",
+            "maxLength": 64,
+            "title": "Code Challenge",
+            "type": "string"
+          },
+          "redirect_uri": {
+            "description": "등록된 주소와 정확히 같아야 합니다.",
+            "maxLength": 300,
+            "title": "Redirect Uri",
+            "type": "string"
+          },
+          "resource": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Resource",
+            "type": "string"
+          },
+          "scopes": {
+            "description": "사용자가 동의 화면에서 고른 범위.",
+            "items": {
+              "enum": [
+                "resume:read",
+                "bank:read",
+                "postings:read",
+                "resume:write",
+                "bank:write"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client_id",
+          "redirect_uri",
+          "scopes",
+          "code_challenge"
+        ],
+        "title": "OAuthAuthorizeIn",
+        "type": "object"
+      },
+      "OAuthAuthorizeOut": {
+        "properties": {
+          "redirect_to": {
+            "description": "브라우저를 보낼 주소. 인가 코드가 query에 붙습니다.",
+            "title": "Redirect To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirect_to"
+        ],
+        "title": "OAuthAuthorizeOut",
+        "type": "object"
+      },
+      "OAuthClientOut": {
+        "properties": {
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "name": {
+            "description": "등록한 쪽이 정한 이름. 검증된 이름이 아닙니다.",
+            "title": "Name",
+            "type": "string"
+          },
+          "redirect_host": {
+            "description": "연결이 끝나면 돌아갈 주소의 도메인.",
+            "title": "Redirect Host",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "name",
+          "redirect_host"
+        ],
+        "title": "OAuthClientOut",
+        "type": "object"
+      },
       "OrderIn": {
         "properties": {
           "period": {
@@ -5517,6 +5609,151 @@
         "summary": "내 데이터 내보내기",
         "tags": [
           "계정"
+        ]
+      }
+    },
+    "/api/v1/oauth/authorize": {
+      "post": {
+        "description": "사용자가 동의하면 1회용 인가 코드(60초)를 만들고, 앱으로 돌아갈 주소를 돌려줍니다. 최근 5분 안에 재인증해야 합니다.",
+        "operationId": "authorizeOAuthClient",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthAuthorizeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthAuthorizeOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "로그인하지 않음(본문 `Unauthorized`) 또는 최근 5분 안에 재인증하지 않음(본문 `reauthentication_required`)."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "상태를 바꾸는 요청에서 `X-CSRFToken` 헤더가 없거나 `csrftoken` 쿠키 값과 다름. 본문 `{\"detail\": \"CSRF check Failed\"}`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "등록되지 않은 앱이거나 리다이렉트 주소가 다름."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "범위·PKCE·resource 값이 규칙에 맞지 않음."
+          }
+        },
+        "security": [
+          {
+            "OwnerSessionAuth": []
+          }
+        ],
+        "summary": "앱 연결 동의",
+        "tags": [
+          "에이전트 연결"
+        ]
+      }
+    },
+    "/api/v1/oauth/client": {
+      "get": {
+        "description": "동의 화면이 보여 줄 앱 이름과 돌아갈 도메인을 돌려줍니다. 등록된 앱이 아니거나 리다이렉트 주소가 등록된 값과 정확히 같지 않으면 404입니다(이 경우 앱으로 돌려보내지 않습니다).",
+        "operationId": "getOAuthClient",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "redirect_uri",
+            "required": true,
+            "schema": {
+              "title": "Redirect Uri",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthClientOut"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "로그인하지 않았거나 세션이 만료됨. 본문 `{\"detail\": \"Unauthorized\"}`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "등록되지 않은 앱이거나 리다이렉트 주소가 다름."
+          }
+        },
+        "security": [
+          {
+            "OwnerSessionAuth": []
+          }
+        ],
+        "summary": "연결하려는 앱 확인",
+        "tags": [
+          "에이전트 연결"
         ]
       }
     },
