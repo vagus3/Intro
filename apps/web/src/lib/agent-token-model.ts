@@ -1,4 +1,13 @@
-export type AgentScope = "resume:read" | "bank:read" | "postings:read";
+export type AgentScope = "resume:read" | "bank:read" | "postings:read" | "resume:write" | "bank:write";
+
+export type AgentBackup = {
+  id: string;
+  doc_type: string;
+  version_before: number;
+  reason: "agent" | "restore";
+  token_name: string;
+  created_at: string;
+};
 
 export type AgentToken = {
   id: string;
