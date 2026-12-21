@@ -22,7 +22,12 @@ AI 에이전트가 화면 없이 내 이력서·보관함·공고를 읽도록, 
 - 쓰기 메서드는 없다. 에이전트 명세(`/api/agent/v1/docs`, `openapi.json`)는 개인정보가 없어서 `INTRO_API_DOCS`와 상관없이 공개하고, 사본은 `docs/api/agent-openapi.json`이다.
 - `llms.txt`에 토큰 안내와 에이전트 API 주소를 넣었다.
 
+## 4단계: 원격 MCP 서버
+- `POST /api/agent/mcp`(Streamable HTTP, 상태 없음): `initialize`, `ping`, `tools/list`, `tools/call`을 JSON으로 처리한다. GET은 405(서버가 먼저 보내는 스트림 없음), 알림은 202.
+- 같은 Bearer 토큰·범위·레이트리밋·감사 기록. 도구는 에이전트용 REST 함수를 그대로 부르고, 토큰 범위에 없는 도구는 목록에 나오지 않는다. 읽기 도구만 있다(`readOnlyHint`).
+- 도구: `get_token_info`, `get_resume`, `get_bank_items`, `get_bank_variants`, `list_postings`, `get_posting`.
+- 설정 화면과 `llms.txt`에 MCP 주소를 안내한다. OAuth 위임이 생기면 같은 서버 앞에 인가 서버를 붙인다.
+
 ## 다음 단계
 4. 쓰기·초안 생성 범위
-5. 원격 MCP 서버(`/mcp`, 같은 토큰)
 6. (선택) OAuth 위임
