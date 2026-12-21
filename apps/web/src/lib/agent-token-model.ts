@@ -18,6 +18,7 @@ export type AgentToken = {
   expires_at: string;
   last_used_at: string | null;
   revoked_at: string | null;
+  client_name?: string | null;
 };
 
 export type CreatedAgentToken = AgentToken & { token: string };

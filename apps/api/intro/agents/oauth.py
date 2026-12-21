@@ -17,15 +17,16 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
+from intro.audit.service import record
 from intro.common.ratelimit import hit
 
 from . import tokens
-from .models import ALL_SCOPES, AgentToken, OAuthClient, OAuthCode
+from .models import ALL_SCOPES, AgentToken, OAuthClient, OAuthCode, OAuthRefresh
 
 MAX_REDIRECTS = 5
 MAX_NAME = 60
@@ -213,16 +214,59 @@ def _pkce_ok(verifier: str, challenge: str) -> bool:
     return secrets.compare_digest(expected, challenge)
 
 
+def _revoke_connection(client, owner, now) -> None:
+    AgentToken.objects.filter(client=client, owner=owner, revoked_at__isnull=True).update(revoked_at=now)
+
+
+def _issue_pair(client, owner, scopes, now) -> tuple[AgentToken, str, str]:
+    """같은 앱의 이전 연결을 대체하고 (접근 토큰 행, 접근 토큰, 갱신 토큰)을 만든다."""
+    _revoke_connection(client, owner, now)
+    token, raw = tokens.issue(
+        owner, name=client.name, scopes=scopes, seconds=ACCESS_TOKEN_SECONDS, client=client
+    )
+    refresh = secrets.token_urlsafe(32)
+    OAuthRefresh.objects.create(
+        refresh_hash=tokens.hash_token(refresh),
+        client=client,
+        owner=owner,
+        token=token,
+        scopes=token.scopes,
+        expires_at=now + timedelta(days=OAuthRefresh.TTL_DAYS),
+    )
+    return token, raw, refresh
+
+
+def _token_response(token: AgentToken, raw: str, refresh: str) -> JsonResponse:
+    response = JsonResponse(
+        {
+            "access_token": raw,
+            "token_type": "Bearer",
+            "expires_in": ACCESS_TOKEN_SECONDS,
+            "refresh_token": refresh,
+            "scope": " ".join(token.scopes),
+        }
+    )
+    response["Cache-Control"] = "no-store"
+    response["Pragma"] = "no-cache"
+    return response
+
+
 @csrf_exempt
 @require_POST
 def token_endpoint(request):
-    """인가 코드를 접근 토큰으로 바꾼다(RFC 6749 4.1.3, PKCE 필수). 공개 클라이언트라 비밀은 없다."""
+    """인가 코드 또는 갱신 토큰을 접근 토큰으로 바꾼다(RFC 6749, PKCE 필수). 공개 클라이언트라 비밀은 없다."""
     ip = request.META.get("REMOTE_ADDR", "")
     if not hit(f"oauth-token:{ip}", limit=60, window_seconds=60):
         return _token_error("temporarily_unavailable", "too many requests", 429)
-    form = request.POST
-    if form.get("grant_type") != "authorization_code":
-        return _token_error("unsupported_grant_type", "authorization_code only")
+    grant = request.POST.get("grant_type")
+    if grant == "authorization_code":
+        return _exchange_code(request.POST)
+    if grant == "refresh_token":
+        return _refresh(request.POST)
+    return _token_error("unsupported_grant_type", "authorization_code or refresh_token")
+
+
+def _exchange_code(form):
     code, verifier = form.get("code", ""), form.get("code_verifier", "")
     if not code or not 43 <= len(verifier) <= 128 or len(code) > 200:
         return _token_error("invalid_request", "code and code_verifier (43-128 chars) are required")
@@ -235,11 +279,9 @@ def token_endpoint(request):
             .filter(code_hash=tokens.hash_token(code))
             .first()
         )
-        # 한 번만 쓸 수 있다. 이미 쓴 코드가 다시 오면 그 코드로 만든 토큰도 폐기한다(탈취 의심).
+        # 한 번만 쓸 수 있다. 이미 쓴 코드가 다시 오면 그 코드로 만든 연결도 폐기한다(탈취 의심).
         if row is not None and row.used_at is not None:
-            AgentToken.objects.filter(client=row.client, owner=row.owner, revoked_at__isnull=True).update(
-                revoked_at=now
-            )
+            _revoke_connection(row.client, row.owner, now)
             return _token_error("invalid_grant", "code already used")
         if (
             row is None
@@ -253,19 +295,7 @@ def token_endpoint(request):
             return _token_error("invalid_grant", "invalid, expired or mismatched code")
         row.used_at = now
         row.save(update_fields=["used_at"])
-        # 같은 앱의 이전 연결은 새 연결로 대체한다(앱당 하나).
-        AgentToken.objects.filter(client=row.client, owner=row.owner, revoked_at__isnull=True).update(
-            revoked_at=now
-        )
-        token, raw = tokens.issue(
-            row.owner,
-            name=row.client.name,
-            scopes=row.scopes,
-            seconds=ACCESS_TOKEN_SECONDS,
-            client=row.client,
-        )
-    from intro.audit.service import record
-
+        token, raw, refresh = _issue_pair(row.client, row.owner, row.scopes, now)
     record(
         "agent.oauth.token",
         actor=row.owner,
@@ -273,14 +303,64 @@ def token_endpoint(request):
         target=token,
         meta={"client": row.client.name, "scopes": token.scopes},
     )
-    response = JsonResponse(
-        {
-            "access_token": raw,
-            "token_type": "Bearer",
-            "expires_in": ACCESS_TOKEN_SECONDS,
-            "scope": " ".join(token.scopes),
-        }
+    return _token_response(token, raw, refresh)
+
+
+def _refresh(form):
+    raw_refresh = form.get("refresh_token", "")
+    if not raw_refresh or len(raw_refresh) > 200:
+        return _token_error("invalid_request", "refresh_token is required")
+    now = timezone.now()
+    with transaction.atomic():
+        row = (
+            OAuthRefresh.objects.select_for_update()
+            .select_related("client", "owner", "token")
+            .filter(refresh_hash=tokens.hash_token(raw_refresh))
+            .first()
+        )
+        if row is None or form.get("client_id") != str(row.client_id):
+            return _token_error("invalid_grant", "invalid refresh token")
+        # 이미 쓴 갱신 토큰이 다시 오면 탈취로 보고 이 앱의 연결을 모두 폐기한다.
+        if row.used_at is not None:
+            _revoke_connection(row.client, row.owner, now)
+            return _token_error("invalid_grant", "refresh token already used")
+        if row.expires_at <= now or row.token.revoked_at is not None or not row.owner.is_active:
+            return _token_error("invalid_grant", "invalid refresh token")
+        row.used_at = now
+        row.save(update_fields=["used_at"])
+        token, raw, refresh = _issue_pair(row.client, row.owner, row.scopes, now)
+    record(
+        "agent.oauth.refresh",
+        actor=row.owner,
+        subject_id=row.owner.pk,
+        target=token,
+        meta={"client": row.client.name},
     )
+    return _token_response(token, raw, refresh)
+
+
+@csrf_exempt
+@require_POST
+def revoke_endpoint(request):
+    """RFC 7009: 앱이 스스로 연결을 끊는다. 모르는 값이어도 200(존재 여부를 알려 주지 않는다)."""
+    ip = request.META.get("REMOTE_ADDR", "")
+    if not hit(f"oauth-revoke:{ip}", limit=60, window_seconds=60):
+        return _token_error("temporarily_unavailable", "too many requests", 429)
+    raw, client_id = request.POST.get("token", ""), request.POST.get("client_id", "")
+    if raw and len(raw) <= 200:
+        digest = tokens.hash_token(raw)
+        now = timezone.now()
+        token = AgentToken.objects.filter(token_hash=digest, client_id=client_id or None).first()
+        if token is None:
+            refresh = (
+                OAuthRefresh.objects.select_related("token")
+                .filter(refresh_hash=digest, client_id=client_id or None)
+                .first()
+            )
+            token = refresh.token if refresh else None
+        if token is not None and token.revoked_at is None:
+            AgentToken.objects.filter(pk=token.pk).update(revoked_at=now)
+            record("agent.oauth.revoke", actor=token.owner, subject_id=token.owner_id, target=token)
+    response = HttpResponse(status=200)
     response["Cache-Control"] = "no-store"
-    response["Pragma"] = "no-cache"
     return response

@@ -39,7 +39,7 @@ router = Router()
     openapi_extra=docs(UNAUTHORIZED),
 )
 def list_tokens(request):
-    return list(AgentToken.objects.for_owner(request.user))
+    return list(AgentToken.objects.for_owner(request.user).select_related("client"))
 
 
 @router.post(
@@ -62,7 +62,7 @@ def list_tokens(request):
 def create_token(request, payload: TokenCreateIn):
     accounts_api.require_recent_auth(request)
     user = request.user
-    if tokens.active_tokens(user).count() >= tokens.MAX_ACTIVE_TOKENS:
+    if tokens.active_tokens(user).filter(client__isnull=True).count() >= tokens.MAX_ACTIVE_TOKENS:
         raise HttpError(409, "too_many_tokens")
     row, raw = tokens.issue(user, name=payload.name.strip(), scopes=list(payload.scopes), days=payload.days)
     record(

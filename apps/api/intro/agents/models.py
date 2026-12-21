@@ -44,6 +44,10 @@ class AgentToken(OwnedModel):
         return f"agent-token:{self.prefix}"
 
     @property
+    def client_name(self) -> str | None:
+        return self.client.name if self.client_id else None
+
+    @property
     def is_active(self) -> bool:
         return self.revoked_at is None and self.expires_at > timezone.now()
 
@@ -107,3 +111,26 @@ class OAuthCode(models.Model):
 
     def __str__(self) -> str:
         return f"oauth-code:{self.client_id}"
+
+
+class OAuthRefresh(models.Model):
+    """갱신 토큰: 만료된 접근 토큰을 다시 받는 데 한 번만 쓴다(쓸 때마다 새 것으로 회전). 해시만 저장한다.
+
+    접근 토큰(`token`)에 매여 있어서, 사용자가 그 토큰(연결)을 폐기하면 갱신도 못 쓴다.
+    이미 쓴 갱신 토큰이 다시 오면 탈취로 보고 그 앱의 연결을 모두 폐기한다.
+    """
+
+    TTL_DAYS = 30
+
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    refresh_hash = models.CharField(max_length=64, unique=True)
+    client = models.ForeignKey(OAuthClient, on_delete=models.CASCADE, related_name="+")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    token = models.ForeignKey(AgentToken, on_delete=models.CASCADE, related_name="+")
+    scopes = models.JSONField(default=list)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"oauth-refresh:{self.client_id}"

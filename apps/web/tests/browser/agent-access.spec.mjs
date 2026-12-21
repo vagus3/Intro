@@ -113,3 +113,9 @@ test("되돌릴 때 최근 본인 확인이 없으면 확인 창을 띄운다", 
   await page.getByRole("dialog").getByRole("button", {name:"되돌리기"}).click();
   await expect(page.getByRole("dialog", {name:"본인 확인"})).toBeVisible();
 });
+
+test("앱으로 연결된 토큰은 앱 이름을 보여 준다", async ({page}) => {
+  await mock(page, {tokens:[row({id:"t-9", name:"Claude", client_name:"Claude", prefix:"intro_at_oauth1"})]});
+  await page.goto("/settings/agent");
+  await expect(page.getByText(/앱 연결\(Claude\)/)).toBeVisible();
+});

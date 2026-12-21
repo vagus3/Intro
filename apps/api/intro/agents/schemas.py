@@ -31,6 +31,9 @@ class TokenOut(Schema):
     expires_at: datetime
     last_used_at: datetime | None = None
     revoked_at: datetime | None = None
+    client_name: str | None = Field(
+        default=None, description="OAuth로 연결한 앱의 이름. 직접 발급한 토큰이면 null."
+    )
 
 
 class TokenCreatedOut(TokenOut):

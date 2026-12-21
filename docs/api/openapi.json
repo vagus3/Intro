@@ -3140,6 +3140,18 @@
       },
       "TokenCreatedOut": {
         "properties": {
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "OAuth로 연결한 앱의 이름. 직접 발급한 토큰이면 null.",
+            "title": "Client Name"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3215,6 +3227,18 @@
       },
       "TokenOut": {
         "properties": {
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "OAuth로 연결한 앱의 이름. 직접 발급한 토큰이면 null.",
+            "title": "Client Name"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",

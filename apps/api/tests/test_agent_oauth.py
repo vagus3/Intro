@@ -279,3 +279,106 @@ def tokens_hash(raw):
     from intro.agents.tokens import hash_token
 
     return hash_token(raw)
+
+
+# ---- 갱신 토큰 ------------------------------------------------------------------------------
+
+
+def connect(user, client_for, app):
+    return exchange(app, code_from(authorize(client_for(user), app))).json()
+
+
+def refresh(app, token, **over):
+    return Client().post(
+        "/api/agent/oauth/token",
+        {"grant_type": "refresh_token", "refresh_token": token, "client_id": str(app.pk), **over},
+    )
+
+
+def test_refresh_rotates_and_replaces_the_access_token(user, client_for, app, allow_reauth):
+    first = connect(user, client_for, app)
+    assert first["refresh_token"] and first["refresh_token"] != first["access_token"]
+    res = refresh(app, first["refresh_token"])
+    assert res.status_code == 200
+    second = res.json()
+    assert (
+        second["access_token"] != first["access_token"] and second["refresh_token"] != first["refresh_token"]
+    )
+    assert set(second["scope"].split()) == set(first["scope"].split())
+    active = AgentToken.objects.filter(owner=user, revoked_at__isnull=True)
+    assert [tokens_hash(second["access_token"])] == [t.token_hash for t in active]
+    assert AuditEvent.objects.filter(action="agent.oauth.refresh", subject_id=user.pk).exists()
+    # 이전 접근 토큰은 더 못 쓴다
+    old = Client().post(
+        "/api/agent/mcp",
+        "{}",
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {first['access_token']}",
+    )
+    assert old.status_code == 401
+
+
+def test_reusing_a_refresh_token_revokes_the_whole_connection(user, client_for, app, allow_reauth):
+    first = connect(user, client_for, app)
+    second = refresh(app, first["refresh_token"]).json()
+    replay = refresh(app, first["refresh_token"])
+    assert replay.status_code == 400 and replay.json()["error"] == "invalid_grant"
+    assert not AgentToken.objects.filter(owner=user, revoked_at__isnull=True).exists()
+    assert refresh(app, second["refresh_token"]).status_code == 400
+
+
+def test_refresh_fails_when_the_user_revoked_the_connection(user, client_for, app, allow_reauth):
+    first = connect(user, client_for, app)
+    token = AgentToken.objects.get(owner=user)
+    assert client_for(user).delete(f"/api/v1/agent-tokens/{token.pk}").status_code == 204
+    assert refresh(app, first["refresh_token"]).status_code == 400
+
+
+def test_refresh_rejects_wrong_client_expired_and_unknown(user, client_for, app, allow_reauth):
+    other = OAuthClient.objects.create(name="Other", redirect_uris=[CB])
+    first = connect(user, client_for, app)
+    assert refresh(other, first["refresh_token"]).status_code == 400
+    assert refresh(app, "nope").status_code == 400
+    assert refresh(app, "").status_code == 400
+    from intro.agents.models import OAuthRefresh
+
+    OAuthRefresh.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+    assert refresh(app, first["refresh_token"]).status_code == 400
+
+
+def test_token_list_shows_app_name_and_oauth_tokens_do_not_use_the_direct_token_cap(
+    user, client_for, app, allow_reauth
+):
+    connect(user, client_for, app)
+    listed = client_for(user).get("/api/v1/agent-tokens").json()
+    assert listed[0]["client_name"] == "Claude"
+    for i in range(10):
+        res = client_for(user).post(
+            "/api/v1/agent-tokens",
+            {"name": f"t{i}", "scopes": ["resume:read"], "days": 7},
+            content_type="application/json",
+        )
+        assert res.status_code == 201
+    assert client_for(user).get("/api/v1/agent-tokens").json()[-1]["client_name"] == "Claude"
+
+
+def revoke(app, token, **over):
+    return Client().post("/api/agent/oauth/revoke", {"token": token, "client_id": str(app.pk), **over})
+
+
+def test_revoke_endpoint_ends_the_connection_with_either_token(user, client_for, app, allow_reauth):
+    first = connect(user, client_for, app)
+    assert revoke(app, first["refresh_token"]).status_code == 200
+    assert not AgentToken.objects.filter(owner=user, revoked_at__isnull=True).exists()
+    assert AuditEvent.objects.filter(action="agent.oauth.revoke", subject_id=user.pk).exists()
+    second = connect(user, client_for, app)
+    assert revoke(app, second["access_token"]).status_code == 200
+    assert not AgentToken.objects.filter(owner=user, revoked_at__isnull=True).exists()
+
+
+def test_revoke_ignores_other_clients_and_unknown_tokens(user, client_for, app, allow_reauth):
+    other = OAuthClient.objects.create(name="Other", redirect_uris=[CB])
+    first = connect(user, client_for, app)
+    assert revoke(other, first["access_token"]).status_code == 200
+    assert revoke(app, "unknown").status_code == 200
+    assert AgentToken.objects.filter(owner=user, revoked_at__isnull=True).count() == 1

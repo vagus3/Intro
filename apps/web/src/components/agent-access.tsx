@@ -80,7 +80,7 @@ function Row({ token, english, onRevoke, t }: { token: AgentToken; english: bool
   return <div className="setting-row" data-status={status}>
     <div>
       <strong>{token.name}</strong> <span className="agent-status">{label}</span>
-      <p>{scopes} · <code>{token.prefix}…</code></p>
+      <p>{token.client_name ? t(`앱 연결(${token.client_name}) · `, `App connection (${token.client_name}) · `) : ""}{scopes} · <code>{token.prefix}…</code></p>
       <p>{t("만료", "Expires")} {formatDay(token.expires_at, english)} · {token.last_used_at ? t("마지막 사용", "Last used") + " " + formatDay(token.last_used_at, english) : t("아직 쓰지 않았어요", "Not used yet")}</p>
     </div>
     {status === "active" && <button type="button" className="auth-secondary" onClick={() => onRevoke(token)} aria-label={t(`${token.name} 폐기`, `Revoke ${token.name}`)}>
@@ -138,7 +138,7 @@ export function AgentAccess() {
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401 && cause.detail === "reauthentication_required") setReauth(true);
       else if (cause instanceof ApiError && cause.status === 409)
-        setError(t("유효한 토큰이 이미 10개예요. 안 쓰는 토큰을 폐기한 뒤 다시 만드세요.", "You already have 10 active tokens. Revoke one you don't use, then try again."));
+        setError(t("직접 만든 유효한 토큰이 이미 10개예요. 안 쓰는 토큰을 폐기한 뒤 다시 만드세요.", "You already have 10 active tokens. Revoke one you don't use, then try again."));
       else setError(t("토큰을 만들지 못했어요. 잠시 후 다시 시도하세요.", "Could not create the token. Try again shortly."));
     } finally { setBusy(false); }
   }
