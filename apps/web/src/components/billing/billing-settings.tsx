@@ -206,6 +206,7 @@ export function BillingSettings() {
               <div><strong>{t("자동 갱신", "Auto-renewal")}</strong>
                 <p>{me.card ? t(`${me.card.company} ${me.card.number} 카드로 결제해요.`, `Charges ${me.card.company} ${me.card.number}.`)
                   : t("등록한 카드가 없어요. 결제 화면에서 ‘자동 갱신’을 고르면 카드를 등록해요.", "No card on file. Choose auto-renew at checkout to add one.")}</p>
+                {me.card && <p className="billing-note">{t("카드 번호는 토스페이먼츠에만 있고, intro에는 카드사·가린 번호와 결제용 키만 암호화해 보관해요. 카드를 삭제하면 이 키를 지우고 자동 결제를 멈춰요.", "Card numbers stay with Toss Payments; intro keeps only the issuer, the masked number and a payment key, encrypted. Removing the card deletes the key and stops automatic payments.")}</p>}
                 {me.card && (
                   <p style={{ display: "flex", gap: ".9rem", marginTop: ".4rem" }}>
                     <button type="button" className="text-action" disabled={busy} onClick={() => void changeCard()}>{t("카드 바꾸기", "Change card")}</button>
