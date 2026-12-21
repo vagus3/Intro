@@ -83,7 +83,19 @@ class NextPaymentOut(Schema):
     amount: int
 
 
+class PaymentIssueOut(Schema):
+    reason: Literal["card_unusable", "insufficient", "temporary"] = Field(
+        description="card_unusable: 카드 교체 필요, insufficient: 한도·잔액 부족, temporary: 그 밖."
+    )
+    message: str
+    retry_at: datetime | None = Field(description="다음 결제 시도 시각(없으면 null).")
+    ends_at: datetime | None = Field(description="이 시각까지 해결하지 않으면 유료 등급이 끝날 수 있는 날.")
+
+
 class PlanStatusOut(Schema):
+    payment_issue: PaymentIssueOut | None = Field(
+        default=None, description="자동 결제가 실패해 다시 시도하는 중이면 사유(아니면 null)."
+    )
     plan: PlanId = Field(description="지금 등급. 구독이 없거나 끝났으면 free.")
     plan_name: str
     status: Literal["free", "active", "past_due", "trial"]

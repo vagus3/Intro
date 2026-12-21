@@ -308,6 +308,8 @@ class FakeGateway:
             )
             if idempotency_key in self.idempotent:
                 return self.idempotent[idempotency_key]
+            if "stopped" in billing_key:
+                raise GatewayError("INVALID_STOPPED_CARD", "정지된 카드 입니다.", 400)
             if "decline" in billing_key:
                 raise GatewayError("REJECT_CARD_PAYMENT", "잔액이 부족하거나 카드사가 거절했어요.", 400)
             data = self._store(f"fake_billing_{uuid.uuid4().hex}", order_id, amount, "카드", "")

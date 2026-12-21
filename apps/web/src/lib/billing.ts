@@ -119,6 +119,8 @@ export type PlanStatus = {
   period_end: string | null;
   auto_renew: boolean;
   card: { company: string; number: string } | null;
+  /** 자동 결제가 실패해 다시 시도하는 중이면 사유. card_unusable은 카드를 바꿔야 한다. */
+  payment_issue?: { reason: "card_unusable" | "insufficient" | "temporary"; message: string; retry_at: string | null; ends_at: string | null } | null;
   next_payment: { at: string; amount: number } | null;
   usage: Usage;
   identity: { verified: boolean; verified_at: string | null; adult: boolean | null };

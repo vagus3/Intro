@@ -42,11 +42,65 @@ RETRY_DELAYS = (timedelta(days=1), timedelta(days=2))  # 첫 실패 뒤 1일, �
 class BillingError(Exception):
     """화면에 그대로 보여 줄 수 있는 오류. code로 화면이 다음 행동(본인확인 등)을 고른다."""
 
-    def __init__(self, status: int, code: str, message: str) -> None:
+    def __init__(self, status: int, code: str, message: str, gateway_code: str = "") -> None:
         super().__init__(message)
         self.status = status
         self.code = code
         self.message = message
+        self.gateway_code = gateway_code  # 결제 대행사가 준 오류 코드(없으면 빈 값)
+
+
+# 결제 실패 사유. 같은 카드로 다시 시도해도 소용없는 것(card_unusable)은 재시도를 건너뛰고 카드 교체를 청한다.
+CARD_UNUSABLE = frozenset(
+    {
+        "INVALID_STOPPED_CARD",
+        "INVALID_CARD_LOST_OR_STOLEN",
+        "INVALID_REJECT_CARD",
+        "INVALID_CARD_EXPIRATION",
+        "INVALID_CARD_NUMBER",
+        "INVALID_BILL_KEY_REQUEST",
+        "NOT_REGISTERED_CARD_COMPANY",
+        "NOT_SUPPORTED_CARD_TYPE",
+        "EXCEED_MAX_AUTH_COUNT",
+    }
+)
+INSUFFICIENT = frozenset(
+    {
+        "REJECT_CARD_PAYMENT",
+        "REJECT_ACCOUNT_PAYMENT",
+        "EXCEED_MAX_PAYMENT_AMOUNT",
+        "EXCEED_MAX_DAILY_PAYMENT_COUNT",
+        "EXCEED_MAX_MONTHLY_PAYMENT_AMOUNT",
+        "EXCEED_MAX_AMOUNT",
+        "EXCEED_MAX_ONE_DAY_AMOUNT",
+    }
+)
+
+
+def failure_reason(code: str) -> str:
+    """토스 오류 코드 → card_unusable(정지·분실·만료) · insufficient(잔액·한도) · temporary(그 밖)."""
+    if code in CARD_UNUSABLE:
+        return "card_unusable"
+    if code in INSUFFICIENT:
+        return "insufficient"
+    return "temporary"
+
+
+REASON_TEXT = {
+    "card_unusable": "등록한 카드를 쓸 수 없어요(정지·분실·유효기간 만료 등). 다른 카드로 바꿔 주세요.",
+    "insufficient": "한도를 넘었거나 잔액이 부족해요. 체크카드면 잔액을 채우거나 카드를 바꿔 주세요.",
+    "temporary": "결제를 마치지 못했어요. 잠시 뒤 다시 시도해요.",
+}
+
+
+def latest_failure_reason(owner_id) -> str:
+    """가장 최근에 실패한 갱신 결제의 사유. 없으면 빈 값."""
+    payment = (
+        Payment.objects.filter(owner_id=owner_id, kind=Payment.Kind.RENEWAL, status=Payment.Status.FAILED)
+        .order_by("-created_at")
+        .first()
+    )
+    return failure_reason(payment.failure_code) if payment else ""
 
 
 def _idem(*parts: object) -> str:
@@ -450,7 +504,9 @@ def _charge(sub: Subscription, user, *, plan_id: str, period: str, kind: str, no
             subject_id=sub.owner_id,
             meta={"code": exc.code, "kind": kind},
         )
-        raise BillingError(402, "payment_failed", exc.message or "자동 결제를 마치지 못했어요.") from exc
+        raise BillingError(
+            402, "payment_failed", exc.message or "자동 결제를 마치지 못했어요.", gateway_code=exc.code
+        ) from exc
     if result.status != "DONE" or result.total_amount != payment.amount:
         payment.status = Payment.Status.FAILED
         payment.failure_code = f"status_{result.status}"[:80]
@@ -521,9 +577,10 @@ def start_card_change(user, now: datetime | None = None) -> Subscription:
     now = now or timezone.now()
     require_identity(user, adult=True)
     sub = subscription_for(user)
-    if sub.status not in (Subscription.Status.ACTIVE, Subscription.Status.PAST_DUE) or (
-        sub.current_period_end is not None and sub.current_period_end <= now
-    ):
+    running = sub.status == Subscription.Status.ACTIVE and (
+        sub.current_period_end is None or sub.current_period_end > now
+    )
+    if not (running or sub.status == Subscription.Status.PAST_DUE):
         raise BillingError(
             409, "no_subscription", "이용 중인 유료 등급이 없어요. 결제 화면에서 카드를 등록하세요."
         )
@@ -603,8 +660,12 @@ def renew(sub: Subscription, now: datetime | None = None) -> Payment | None:
     user = get_user_model().objects.filter(pk=sub.owner_id).first()
     try:
         return _charge(sub, user, plan_id=sub.plan, period=sub.period, kind=Payment.Kind.RENEWAL, now=now)
-    except BillingError:
+    except BillingError as failure:
+        reason = failure_reason(failure.gateway_code)
         sub.retry_count += 1
+        if reason == "card_unusable":
+            # 같은 카드로 다시 시도해도 소용없다. 유예가 끝나는 날까지 두고, 카드를 바꾸면 바로 결제한다.
+            sub.retry_count = max(sub.retry_count, len(RETRY_DELAYS))
         if sub.retry_count >= len(RETRY_DELAYS) + 1:
             sub.status = Subscription.Status.EXPIRED
             sub.auto_renew = False
@@ -613,22 +674,38 @@ def renew(sub: Subscription, now: datetime | None = None) -> Payment | None:
             sync_clock(sub)
             _notify(
                 user,
-                "[intro] 자동 결제가 세 번 실패해 Free로 바뀌었어요",
-                "등록한 카드로 결제하지 못해 유료 등급을 끝냈어요. "
-                "다시 쓰려면 요금제 화면에서 결제해 주세요.",
+                "[intro] 자동 결제가 실패해 Free로 바뀌었어요",
+                f"{REASON_TEXT[reason]}\n유료 등급을 끝냈어요. 다시 쓰려면 요금제 화면에서 결제해 주세요.",
             )
             return None
         sub.status = Subscription.Status.PAST_DUE
-        sub.next_retry_at = now + RETRY_DELAYS[sub.retry_count - 1]
+        if reason == "card_unusable":
+            deadline = (sub.current_period_end or now) + sum(RETRY_DELAYS, timedelta())
+            sub.next_retry_at = deadline if deadline > now else now + timedelta(days=1)
+        else:
+            sub.next_retry_at = now + RETRY_DELAYS[sub.retry_count - 1]
         sub.save()
         sync_clock(sub)
-        _notify(
-            user,
-            "[intro] 자동 결제에 실패했어요",
-            f"등록한 카드로 결제하지 못했어요. "
-            f"{timezone.localtime(sub.next_retry_at):%m월 %d일}에 다시 시도해요.",
-        )
+        when = f"{timezone.localtime(sub.next_retry_at):%m월 %d일}"
+        if reason == "card_unusable":
+            body = (
+                f"{REASON_TEXT[reason]}\n"
+                f"{when}까지 카드를 바꾸지 않으면 유료 등급이 끝나요. 그때까지는 지금 등급을 그대로 써요.\n"
+                f"카드 바꾸기: {_settings_url()}"
+            )
+        else:
+            body = (
+                f"{REASON_TEXT[reason]}\n{when}에 다시 시도해요. 그 전에 카드를 바꾸면 바로 결제해요.\n"
+                f"카드 바꾸기: {_settings_url()}"
+            )
+        _notify(user, "[intro] 자동 결제에 실패했어요", body)
         return None
+
+
+def _settings_url() -> str:
+    from django.conf import settings
+
+    return f"{(settings.FRONTEND_URL or '').rstrip('/')}/settings/billing"
 
 
 def expire(sub: Subscription, now: datetime | None = None) -> None:
