@@ -88,6 +88,8 @@ const nextConfig: NextConfig = {
         async rewrites() {
           return [
             { source: "/api/v1/:path*", destination: `${API_ORIGIN}/api/v1/:path*` },
+            // AI 에이전트용 API(Bearer 토큰). 사용자가 에이전트에게 알려 주는 주소가 웹과 같은 출처다
+            { source: "/api/agent/:path*", destination: `${API_ORIGIN}/api/agent/:path*` },
             { source: "/_allauth/:path*", destination: `${API_ORIGIN}/_allauth/:path*` },
             { source: "/accounts/:path*", destination: `${API_ORIGIN}/accounts/:path*` },
           ];
