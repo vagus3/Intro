@@ -11,6 +11,9 @@ import {
   CATALOG, billingApi, fakePaymentKey, formatDay, loadTossPayments, normalizeInvite, planOf, refreshPlan, returnUrl, setPlan, won,
   type PaymentRecord, type PlanStatus, type RefundQuote,
 } from "@/lib/billing";
+import { Alert } from "@/components/ui-feedback";
+import { Button } from "@/components/ui";
+import { issueCopy } from "./payment-issue";
 import { useBillingConfig, usePlan } from "./plan-cards";
 import { useQuery } from "./checkout";
 import { InviteSection, useReferral } from "./referral";
@@ -186,6 +189,16 @@ export function BillingSettings() {
       {heading}
       {(notice || startedTrial) && <p className="billing-note" role="status">{notice || t("체험을 시작했어요.", "Your trial has started.")}</p>}
 
+      {me.payment_issue && (() => {
+        const copy = issueCopy(me.payment_issue, t);
+        return (
+          <Alert tone={copy.tone} title={copy.title}
+            action={<Button variant="primary" size="sm" disabled={busy} onClick={() => void changeCard()}>{copy.cta}</Button>}>
+            {copy.body}
+          </Alert>
+        );
+      })()}
+
       <section className="settings-group"><h2>{t("지금 등급", "Current plan")}</h2><div className="settings-list">
         <div className="billing-plan">
           <div>
@@ -201,7 +214,7 @@ export function BillingSettings() {
           </div>
         </div>
         {paid && (
-          <div className="setting-row">
+          <div className="setting-row" id="card">
             <div className="account-identity"><CreditCard size={20} aria-hidden="true" />
               <div><strong>{t("자동 갱신", "Auto-renewal")}</strong>
                 <p>{me.card ? t(`${me.card.company} ${me.card.number} 카드로 결제해요.`, `Charges ${me.card.company} ${me.card.number}.`)
