@@ -1,4 +1,5 @@
 import { EyeOff, House, KeyRound, Layers, LockKeyhole, NotebookPen, Paperclip, Pencil, PanelsTopLeft, Ruler } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { FeatureIndex } from "@/components/landing/feature-index";
@@ -11,13 +12,36 @@ import { MatchDemo } from "@/components/landing/match-demo";
 import { RuleDemo } from "@/components/landing/rule-demo";
 import { SiteList } from "@/components/landing/site-list";
 import { AiMark } from "@/components/ui";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import "./landing.css";
 import "./landing-features.css";
 import "./landing-hero.css";
 
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+// 검색 결과에 앱 정보를 보여 주기 위한 구조화 데이터(JSON-LD)
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: SITE_URL, name: SITE_NAME, inLanguage: "ko-KR" },
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${SITE_URL}/#app`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      description: SITE_DESCRIPTION,
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      inLanguage: "ko-KR",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "KRW" },
+    },
+  ],
+};
+
 export default function LandingPage() {
   return (
     <div className="landing">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <a className="skip-link" href="#main">본문으로 이동</a>
       <LandingHeader />
 
