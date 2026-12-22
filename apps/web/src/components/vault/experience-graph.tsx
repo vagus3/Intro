@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, Crosshair, Maximize, Minus, Plus, RotateCcw, Settings2, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useCopy, useDisplayPreference } from "@/components/display-preferences";
@@ -34,6 +35,8 @@ const KIND_ORDER: GraphKind[] = ["career", "project", "activity", "skill", "trai
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 4;
 const DRAG_SLOP = 3;
+
+type MenuItem = { label: string; run: () => void };
 
 // --- 설정 저장소(이 브라우저). 검색어는 저장하지 않는다 --------------------------------
 
@@ -91,6 +94,8 @@ export function ExperienceGraph() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [local, setLocal] = useState({ on: false, depth: 1 });
+  const [menu, setMenu] = useState<{ x: number; y: number; label: string; items: MenuItem[] } | null>(null);
+  const router = useRouter();
 
   const graph = useMemo(() => buildGraph(cards, { tags: settings.tags }), [cards, settings.tags]);
   const filtered = useMemo(() => filterGraph(graph, { query, orphans: settings.orphans }), [graph, query, settings.orphans]);
@@ -341,6 +346,24 @@ export function ExperienceGraph() {
     if (!drag.moved) setSelected(drag.id === selected ? null : drag.id);
   }
 
+  /** 우클릭(또는 메뉴 키·Shift+F10): 점 위면 그 점의 메뉴, 바탕이면 화면 메뉴. 브라우저 기본 메뉴는 막는다. */
+  function onContextMenu(event: React.MouseEvent<SVGSVGElement>) {
+    event.preventDefault();
+    const box = containerRef.current?.getBoundingClientRect();
+    if (!box) return;
+    const nodeEl = (event.target as Element).closest("[data-node]");
+    const nodeId = nodeEl?.getAttribute("data-node") ?? null;
+    let { clientX, clientY } = event;
+    if (nodeEl && event.button === 0 && clientX === 0 && clientY === 0) {
+      // 키보드로 연 메뉴: 점의 자리에 띄운다
+      const rect = nodeEl.getBoundingClientRect();
+      clientX = rect.left + rect.width / 2;
+      clientY = rect.top + rect.height / 2;
+    }
+    dragRef.current = null;
+    setMenu({ x: clientX - box.left, y: clientY - box.top, label: (nodeId && byId.get(nodeId)?.label) || t("그래프", "Graph"), items: menuItems(nodeId) });
+  }
+
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return;
     const step = event.shiftKey ? 120 : 40;
@@ -353,6 +376,32 @@ export function ExperienceGraph() {
 
   function update(patch: Partial<GraphSettings>) {
     saveStored({ ...stored, ...patch });
+  }
+
+  function menuItems(nodeId: string | null): MenuItem[] {
+    const node = nodeId ? byId.get(nodeId) : undefined;
+    if (!node) {
+      return [
+        { label: t("화면에 맞추기", "Fit to screen"), run: () => { touchedRef.current = false; fit(); } },
+        { label: t("확대", "Zoom in"), run: () => zoomCenter(1.25) },
+        { label: t("축소", "Zoom out"), run: () => zoomCenter(0.8) },
+        ...(local.on ? [{ label: t("전체 그래프 보기", "Show the whole graph"), run: () => setLocal((value) => ({ ...value, on: false })) }] : []),
+        { label: t("그래프 설정 열기", "Open graph settings"), run: () => setSettingsOpen(true) },
+      ];
+    }
+    const items: MenuItem[] = [
+      { label: selected === node.id ? t("선택 해제", "Deselect") : t("내용과 이어진 항목 보기", "Show details and links"), run: () => setSelected(selected === node.id ? null : node.id) },
+      { label: t("이 점 둘레만 보기", "Show only around this node"), run: () => { setSelected(node.id); setLocal((value) => ({ ...value, on: true })); } },
+    ];
+    if (node.kind === "tag") {
+      items.push({ label: t("이 태그로 찾기", "Search this tag"), run: () => { setQuery(node.label.replace(/^#/, "")); setLocal((value) => ({ ...value, on: false })); } });
+    }
+    if (node.card) {
+      const card = node.card;
+      const href = card.source === "bank" ? `/vault?edit=${card.id}` : `/dashboard#entry-${card.id}`;
+      items.push({ label: card.source === "bank" ? t("보관함에서 수정", "Edit in library") : t("이력서에서 수정", "Edit in résumé"), run: () => router.push(href, { scroll: false }) });
+    }
+    return items;
   }
 
   const nodeCount = shown.nodes.length;
@@ -409,6 +458,7 @@ export function ExperienceGraph() {
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerUp}
+              onContextMenu={onContextMenu}
             >
               <g ref={viewportRef}>
                 <g aria-hidden="true">
@@ -488,6 +538,18 @@ export function ExperienceGraph() {
               ))}
               <li>{t("· 크기 = 연결 수", "· size = links")}</li>
             </ul>
+
+            {menu && (
+              <GraphContextMenu
+                key={`${menu.x}|${menu.y}|${menu.label}`}
+                x={menu.x}
+                y={menu.y}
+                container={containerRef}
+                label={menu.label}
+                items={menu.items}
+                onClose={() => setMenu(null)}
+              />
+            )}
 
             {settingsOpen && (
               <GraphSettingsPanel settings={settings} onChange={update} onReset={() => saveStored({ ...DEFAULT_GRAPH_SETTINGS })} onClose={() => setSettingsOpen(false)} />
@@ -642,5 +704,74 @@ function SettingsGroup({ title, children }: { title: string; children: ReactNode
       <legend className="pr-2 text-2xs font-semibold uppercase tracking-wide text-ink-soft">{title}</legend>
       {children}
     </fieldset>
+  );
+}
+
+/** 우클릭 메뉴. 화살표·Home·End로 옮기고 Enter로 고르며, Esc나 바깥을 누르면 닫는다. 컨테이너 안에 머물도록 자리를 맞춘다. */
+function GraphContextMenu({ x, y, container, label, items, onClose }: {
+  x: number;
+  y: number;
+  container: React.RefObject<HTMLDivElement | null>;
+  label: string;
+  items: MenuItem[];
+  onClose: () => void;
+}) {
+  const t = useCopy();
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: x, top: y });
+
+  useLayoutEffect(() => {
+    const menu = ref.current;
+    const box = container.current?.getBoundingClientRect();
+    if (!menu || !box) return;
+    setPos({
+      left: Math.max(4, Math.min(x, box.width - menu.offsetWidth - 4)),
+      top: Math.max(4, Math.min(y, box.height - menu.offsetHeight - 4)),
+    });
+    menu.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true });
+  }, [x, y, container]);
+
+  useEffect(() => {
+    const onOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !ref.current?.contains(event.target)) onClose();
+    };
+    document.addEventListener("pointerdown", onOutside, true);
+    return () => document.removeEventListener("pointerdown", onOutside, true);
+  }, [onClose]);
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const buttons = [...(ref.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+    const index = buttons.indexOf(document.activeElement as HTMLElement);
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); containerFocus(); return; }
+    if (event.key === "Tab") { event.preventDefault(); onClose(); return; }
+    const move: Record<string, number> = { ArrowDown: (index + 1) % buttons.length, ArrowUp: (index - 1 + buttons.length) % buttons.length, Home: 0, End: buttons.length - 1 };
+    if (event.key in move) { event.preventDefault(); buttons[move[event.key]]?.focus(); }
+  }
+  function containerFocus() {
+    container.current?.focus({ preventScroll: true });
+  }
+
+  return (
+    <div
+      ref={ref}
+      role="menu"
+      aria-label={t(`${label} 메뉴`, `${label} menu`)}
+      onKeyDown={onKeyDown}
+      onContextMenu={(event) => event.preventDefault()}
+      style={{ left: pos.left, top: pos.top }}
+      className="absolute z-10 flex min-w-48 max-w-64 flex-col rounded-sheet border border-rule bg-sheet p-1 shadow-lg"
+    >
+      {items.map((item) => (
+        <button
+          key={item.label}
+          type="button"
+          role="menuitem"
+          onClick={() => { onClose(); item.run(); }}
+          className="rounded-control px-3 py-2 text-left text-sm hover:bg-desk focus-visible:bg-desk"
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
   );
 }

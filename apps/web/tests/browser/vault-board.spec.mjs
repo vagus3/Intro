@@ -190,6 +190,43 @@ test("경험 그래프: 마우스를 올리면 이어진 점만 밝히고, 바�
   expect(await viewport.getAttribute("transform")).not.toBe(before);
 });
 
+test("경험 그래프: 우클릭 메뉴(점·바탕), 키보드로 고르기, Esc로 닫기", async ({ page }) => {
+  await seed(page, { "intro.display.reduceMotion": "1" });
+  await page.goto("/vault/graph");
+  const graph = page.getByRole("group", { name: "경험 그래프" });
+  const nodes = graph.locator("[data-node]");
+  await expect(nodes).toHaveCount(9);
+  await page.waitForLoadState("networkidle");
+
+  // 점 위 우클릭: 그 점의 메뉴. 이 점 둘레만 보기를 고르면 #협업과 이어진 항목만 남는다
+  await graph.getByRole("button", { name: /^#협업, 태그/ }).locator("circle").first().click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "#협업 메뉴" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "이 태그로 찾기" })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "이 점 둘레만 보기" }).click();
+  await expect(menu).toBeHidden();
+  await expect(nodes).toHaveCount(3);
+  await expect(page.getByRole("complementary", { name: "고른 점" }).getByRole("heading", { name: "#협업" })).toBeVisible();
+
+  // 바탕 우클릭: 화면 메뉴. 전체 그래프 보기로 되돌린다
+  const box = await graph.boundingBox();
+  await page.mouse.click(box.x + 14, box.y + 14, { button: "right" });
+  const bgMenu = page.getByRole("menu", { name: "그래프 메뉴" });
+  await expect(bgMenu).toBeVisible();
+  await bgMenu.getByRole("menuitem", { name: "전체 그래프 보기" }).click();
+  await expect(nodes).toHaveCount(9);
+
+  // 카드 점: 수정 항목. 화살표로 옮기고 Esc로 닫는다
+  await graph.getByRole("button", { name: /^교내 해커톤 우수상,/ }).locator("circle").first().click({ button: "right" });
+  const cardMenu = page.getByRole("menu", { name: "교내 해커톤 우수상 메뉴" });
+  await expect(cardMenu.getByRole("menuitem", { name: "보관함에서 수정" })).toBeVisible();
+  await expect(cardMenu.getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(cardMenu.getByRole("menuitem").nth(1)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(cardMenu).toBeHidden();
+});
+
 test("경험 그래프: 움직이다가 가만두면 멈춘다(애니메이션)", async ({ page }) => {
   await seed(page);
   await page.goto("/vault/graph");
