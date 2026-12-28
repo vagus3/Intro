@@ -16,7 +16,7 @@
     "build:wasm": "wasm-pack build ../../crates/textrules-wasm --target web --release --out-dir ../../apps/web/public/wasm/textrules --out-name textrules_wasm"
   },
   "dependencies": {
-    "@fontsource-variable/hahmlet": "^5.3.0",
+    "@fontsource-variable/hahmlet": "^5.3.1",
     "@fontsource/ibm-plex-sans-kr": "^5.3.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.84.0",
